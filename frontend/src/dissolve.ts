@@ -1,6 +1,54 @@
 const SIZE = 192
-const BLOCK = 6
-const FRAMES = 16
+const FRAMES = 12
+const OCTAVES: [number, number][] = [
+  [5, 0.6],
+  [11, 0.28],
+  [23, 0.12],
+]
+
+function smoothNoise(): Float32Array {
+  const field = new Float32Array(SIZE * SIZE)
+  const target = document.createElement('canvas')
+  target.width = SIZE
+  target.height = SIZE
+  const context = target.getContext('2d', { willReadFrequently: true })
+  if (!context) {
+    return field
+  }
+  context.imageSmoothingEnabled = true
+  context.imageSmoothingQuality = 'high'
+  for (const [cells, weight] of OCTAVES) {
+    const seed = document.createElement('canvas')
+    seed.width = cells
+    seed.height = cells
+    const seedContext = seed.getContext('2d')
+    if (!seedContext) {
+      continue
+    }
+    const pixels = seedContext.createImageData(cells, cells)
+    for (let i = 0; i < cells * cells; i++) {
+      const value = Math.floor(Math.random() * 256)
+      pixels.data[i * 4] = value
+      pixels.data[i * 4 + 1] = value
+      pixels.data[i * 4 + 2] = value
+      pixels.data[i * 4 + 3] = 255
+    }
+    seedContext.putImageData(pixels, 0, 0)
+    context.clearRect(0, 0, SIZE, SIZE)
+    context.drawImage(seed, 0, 0, SIZE, SIZE)
+    const scaled = context.getImageData(0, 0, SIZE, SIZE).data
+    for (let i = 0; i < field.length; i++) {
+      field[i] += (scaled[i * 4] / 255) * weight
+    }
+  }
+  const sorted = Float32Array.from(field).sort()
+  const low = sorted[Math.floor(sorted.length * 0.01)]
+  const high = sorted[Math.floor(sorted.length * 0.99)]
+  for (let i = 0; i < field.length; i++) {
+    field[i] = Math.min(1, Math.max(0, (field[i] - low) / (high - low)))
+  }
+  return field
+}
 
 function buildFrames(): string[] {
   const canvas = document.createElement('canvas')
@@ -10,15 +58,13 @@ function buildFrames(): string[] {
   if (!context) {
     return []
   }
-  const blocks = SIZE / BLOCK
-  const cells = Array.from({ length: blocks * blocks }, () => Math.random())
-  const noise = Array.from({ length: SIZE * SIZE }, (_, i) => cells[Math.floor(Math.floor(i / SIZE) / BLOCK) * blocks + Math.floor((i % SIZE) / BLOCK)])
+  const noise = smoothNoise()
   const image = context.createImageData(SIZE, SIZE)
   const frames: string[] = []
   for (let frame = 0; frame <= FRAMES; frame++) {
     const threshold = frame / FRAMES
     noise.forEach((value, i) => {
-      image.data[i * 4 + 3] = value >= threshold ? 255 : 0
+      image.data[i * 4 + 3] = Math.round(Math.min(1, Math.max(0, (value - threshold) * 24 + 0.5)) * 255)
     })
     context.putImageData(image, 0, 0)
     frames.push(canvas.toDataURL('image/png'))

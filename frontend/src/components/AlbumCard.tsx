@@ -17,7 +17,14 @@ export function AlbumCard({ album, showArtist = true, style }: { album: Album; s
   }
 
   return (
-    <Link to={`/albums/${album.id}`} className="album-card" style={style}>
+    <Link
+      to={`/albums/${album.id}`}
+      className="album-card"
+      style={style}
+      onMouseEnter={(event) => {
+        event.currentTarget.dataset.touched = '1'
+      }}
+    >
       <div className="album-card__art">
         <Cover albumId={album.id} version={album.cover_v} hasCover={album.has_cover} title={album.title} />
         <MiniCover src={album.has_cover ? coverUrl(album.id, album.cover_v) : null} />

@@ -3638,13 +3638,16 @@ img.artist-mosaic__tile {
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
-  image-rendering: auto;
-  animation: dissolve-in 0.55s linear reverse both;
+  animation: none;
   transition: transform 0.2s;
+}
+
+.album-card[data-touched] .album-card__mini {
+  animation: dissolve-in 0.28s ease-in reverse both;
 }
 
 .album-card:hover .album-card__mini,
 .album-card:focus-visible .album-card__mini {
   opacity: 1;
-  animation: dissolve-out 0.6s linear both;
+  animation: dissolve-out 0.28s ease-out both;
 }
