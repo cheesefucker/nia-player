@@ -180,7 +180,7 @@ h2 {
   border: 1px solid var(--border);
   background: var(--bg-elevated);
   font-weight: 600;
-  font-size: 14px;
+  font-size: 15px;
   transition: background 0.15s, transform 0.1s;
 }
 
@@ -233,7 +233,7 @@ h2 {
   position: absolute;
   top: 3px;
   right: 3px;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
 }
 
@@ -256,7 +256,7 @@ h2 {
   border: 1px solid var(--border);
   background: transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -303,7 +303,7 @@ h2 {
 
 .scan-status pre {
   white-space: pre-wrap;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -375,7 +375,7 @@ h2 {
 .album-card__title,
 .artist-card__name {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 15px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -383,7 +383,7 @@ h2 {
 
 .album-card__sub,
 .artist-card__sub {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
   margin-top: 3px;
   white-space: nowrap;
@@ -443,7 +443,7 @@ h2 {
 }
 
 .eyebrow {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -460,7 +460,7 @@ h2 {
 }
 
 .track-list__disc {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--muted);
   padding: 18px 12px 6px;
@@ -491,7 +491,7 @@ h2 {
 
 .track-row__num {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -499,7 +499,7 @@ h2 {
 .track-row__cover {
   width: 40px;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .track-row__main {
@@ -514,7 +514,7 @@ h2 {
 }
 
 .track-row__sub {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -526,7 +526,7 @@ h2 {
 }
 
 .track-row__format {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--muted);
@@ -545,7 +545,7 @@ h2 {
 
 .track-row__time {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -622,14 +622,14 @@ h2 {
 
 .player-bar__title {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 15px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .player-bar__artist {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -662,7 +662,7 @@ h2 {
   border-radius: 6px;
   padding: 4px 6px;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .controls {
@@ -725,7 +725,7 @@ h2 {
 }
 
 .progress__time {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   min-width: 38px;
   text-align: center;
@@ -827,7 +827,7 @@ h2 {
 .queue-item__cover {
   width: 40px;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .queue-item__meta {
@@ -835,7 +835,7 @@ h2 {
 }
 
 .queue-item__title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -844,7 +844,7 @@ h2 {
 
 .queue-item__artist,
 .queue-item__time {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -877,7 +877,7 @@ h2 {
   .nav-link {
     flex-direction: column;
     gap: 3px;
-    font-size: 10px;
+    font-size: 12px;
     padding: 8px 4px;
     flex: 1;
     background: none !important;
@@ -1013,7 +1013,7 @@ h2 {
   border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 14px;
+  font-size: 15px;
   word-break: break-word;
 }
 
@@ -1060,7 +1060,7 @@ h2 {
   align-items: center;
   gap: 8px;
   margin-top: 6px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
 }
 
@@ -1069,7 +1069,7 @@ h2 {
 }
 
 .tag {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1110,7 +1110,7 @@ h2 {
 }
 
 .small {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .actions--tight {
@@ -1155,7 +1155,7 @@ h2 {
 }
 
 .candidate__sub {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
   margin-top: 3px;
   white-space: nowrap;
@@ -1173,7 +1173,7 @@ h2 {
 .candidate__tracks {
   margin: 10px 0 0;
   padding-left: 22px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
   columns: 2;
 }
@@ -1235,7 +1235,7 @@ h2 {
 
 .yt-badge {
   display: inline-block;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   border: 1px solid;
   border-radius: 3px;
@@ -1270,7 +1270,7 @@ h2 {
   background: var(--pal-surface0);
   color: var(--text);
   border: 1px solid var(--accent-line);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   box-shadow: 0 8px 24px var(--shadow);
   max-width: calc(100vw - 32px);
@@ -1309,12 +1309,12 @@ h2 {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .install-banner__text span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .install-banner .button {
@@ -1372,7 +1372,7 @@ h2 {
   gap: 6px;
   margin-top: 8px !important;
   color: var(--accent) !important;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .button--outline-accent {
@@ -1415,7 +1415,7 @@ h2 {
   border-radius: 999px;
   background: color-mix(in srgb, var(--pal-crust) 80%, transparent);
   backdrop-filter: blur(6px);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -1428,7 +1428,7 @@ h2 {
 }
 
 .editions .chip {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .cover {
@@ -1587,7 +1587,7 @@ body.no-scroll {
   padding: 0 16px 10px;
   margin-bottom: 6px;
   border-bottom: 1px solid var(--border);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -1636,7 +1636,7 @@ body.no-scroll {
 }
 
 .stat-tile span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
 }
 
@@ -1763,7 +1763,7 @@ body.no-scroll {
 }
 
 .now-playing__context span {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -1771,7 +1771,7 @@ body.no-scroll {
 }
 
 .now-playing__context strong {
-  font-size: 14px;
+  font-size: 15px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1850,7 +1850,7 @@ body.no-scroll {
   align-items: center;
   gap: 12px;
   margin-bottom: 6px;
-  font-size: 12px;
+  font-size: 14px;
   letter-spacing: 0.04em;
   color: var(--muted);
   text-transform: uppercase;
@@ -1870,7 +1870,7 @@ body.no-scroll {
   align-items: baseline;
   gap: 0 10px;
   margin-top: 8px;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.02em;
@@ -1933,7 +1933,7 @@ body.no-scroll {
 }
 
 .up-next__header .link-button {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -1979,7 +1979,7 @@ body.no-scroll {
 }
 
 .up-next__title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -1987,7 +1987,7 @@ body.no-scroll {
 }
 
 .up-next__artist {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -1995,7 +1995,7 @@ body.no-scroll {
 }
 
 .up-next__time {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -2331,7 +2331,7 @@ body.no-scroll {
 }
 
 .artist-stat__label {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -2587,7 +2587,7 @@ body.no-scroll {
 
 .missing__title {
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2654,7 +2654,7 @@ body.no-scroll {
 
 .missing-card__title {
   overflow: hidden;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2662,7 +2662,7 @@ body.no-scroll {
 
 .missing-card__sub {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2683,7 +2683,7 @@ body.no-scroll {
   display: flex;
   align-items: center;
   gap: 14px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
 }
 
@@ -2774,7 +2774,7 @@ h2 {
 .album-card__sub,
 .track-row__sub,
 .missing-card__sub {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .logo span {
