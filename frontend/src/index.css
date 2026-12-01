@@ -3625,3 +3625,10 @@ img.cover:not(.is-loaded) {
 .mosaic-page .artist-mosaic {
   opacity: 0.14;
 }
+
+img.album-card__mini,
+img.artist-mosaic__tile {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

@@ -1,46 +1,86 @@
-import { useContext, useMemo } from 'react'
+import { useContext, useEffect, useMemo } from 'react'
+import type { CoverLines, Rgb } from '../coverLines'
 import { displayColor, useCoverLines } from '../coverLines'
 import { CoverRemapContext, matchClusters } from '../coverRemap'
-import { hsl, toHsl } from '../coverTheme'
+import { hsl, toHsl } from '../color'
+
+const FALLBACK = '#8c8c8c'
+const STROKE_TIERS: Record<number, { width: number; opacity: number }> = {
+  1: { width: 1, opacity: 0.75 },
+  2: { width: 1.5, opacity: 1 },
+}
+const images = new Map<string, { url: string; users: number }>()
+
+function buildSvg(lines: CoverLines, target: Rgb[]): string {
+  const mapping = matchClusters(lines.centers, lines.weights, target)
+  const background = target[mapping[lines.dominant]]
+  const { h, s } = toHsl(background[0], background[1], background[2])
+  const fills = lines.centers.map((_, i) => displayColor(target[mapping[i]], [0.3, 0.55]) ?? FALLBACK)
+  const strokes = lines.centers.map((_, i) => displayColor(target[mapping[i]], [0.62, 0.82]) ?? FALLBACK)
+  const shapes = lines.shapes.map((shape) => `<path d="${shape.d}" fill="${fills[shape.cluster]}" fill-rule="evenodd"/>`).join('')
+  const outlines = lines.strokes
+    .filter((stroke) => stroke.tier > 0)
+    .map((stroke) => {
+      const tier = STROKE_TIERS[stroke.tier]
+      return `<path d="${stroke.d}" stroke="${strokes[stroke.cluster]}" stroke-width="${tier.width}" stroke-opacity="${tier.opacity}"/>`
+    })
+    .join('')
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${lines.width} ${lines.height}" preserveAspectRatio="xMidYMid slice">` +
+    `<rect width="100%" height="100%" fill="${hsl(h, Math.min(0.5, s), 0.14)}"/>` +
+    `<g opacity="0.78">${shapes}</g>` +
+    `<g fill="none" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke">${outlines}</g>` +
+    `</svg>`
+  )
+}
+
+function acquire(key: string, lines: CoverLines, target: Rgb[]): string {
+  const existing = images.get(key)
+  if (existing) {
+    existing.users += 1
+    return existing.url
+  }
+  const url = URL.createObjectURL(new Blob([buildSvg(lines, target)], { type: 'image/svg+xml' }))
+  images.set(key, { url, users: 1 })
+  return url
+}
+
+function release(key: string): void {
+  const entry = images.get(key)
+  if (!entry) {
+    return
+  }
+  entry.users -= 1
+  if (entry.users <= 0) {
+    window.setTimeout(() => {
+      const current = images.get(key)
+      if (current && current.users <= 0) {
+        URL.revokeObjectURL(current.url)
+        images.delete(key)
+      }
+    }, 30000)
+  }
+}
 
 export function MiniCover({ src, className = 'album-card__mini', native = false }: { src: string | null; className?: string; native?: boolean }) {
   const context = useContext(CoverRemapContext)
   const lines = useCoverLines(native || context ? src : null)
   const target = native ? lines?.centers ?? null : context
+  const ready = !!lines && !!target && lines.centers.length === target.length
+  const key = ready && src ? `${src}|${target.map((c) => c.map(Math.round).join(',')).join(';')}` : null
+  const url = useMemo(() => (key && lines && target ? acquire(key, lines, target) : null), [key, lines, target])
 
-  const art = useMemo(() => {
-    if (!lines || !target || lines.centers.length !== target.length) {
-      return null
+  useEffect(() => {
+    if (!key) {
+      return
     }
-    const mapping = matchClusters(lines.centers, lines.weights, target)
-    const background = target[mapping[lines.dominant]]
-    const { h, s } = toHsl(background[0], background[1], background[2])
-    return {
-      background: hsl(h, Math.min(0.5, s), 0.14),
-      fills: lines.centers.map((_, i) => displayColor(target[mapping[i]], [0.3, 0.55]) ?? 'currentColor'),
-      strokes: lines.centers.map((_, i) => displayColor(target[mapping[i]], [0.62, 0.82]) ?? 'currentColor'),
+    return () => {
+      release(key)
     }
-  }, [lines, target])
+  }, [key])
 
-  if (!lines || !art) {
+  if (!url) {
     return null
   }
-  return (
-    <div className={`cover ${className}`} style={{ background: art.background }}>
-      <svg viewBox={`0 0 ${lines.width} ${lines.height}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <g className="album-card__mini-shapes">
-          {lines.shapes.map((shape, i) => (
-            <path key={i} d={shape.d} fill={art.fills[shape.cluster]} fillRule="evenodd" />
-          ))}
-        </g>
-        <g className="album-card__mini-strokes">
-          {lines.strokes
-            .filter((stroke) => stroke.tier > 0)
-            .map((stroke, i) => (
-              <path key={i} d={stroke.d} stroke={art.strokes[stroke.cluster]} className={`album-card__mini-tier-${stroke.tier}`} />
-            ))}
-        </g>
-      </svg>
-    </div>
-  )
+  return <img className={`cover ${className} is-loaded`} src={url} alt="" decoding="async" />
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
+import { BANDS } from './bands'
 
-export const BANDS = 4
+export { BANDS }
 
 const FFT_SIZE = 2048
 const BAND_EDGES = [30, 160, 700, 3000, 12000]
