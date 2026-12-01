@@ -4,10 +4,12 @@ import { api, formatDuration, isYoutube, trackCover, trackQuality } from '../api
 import { usePlayer } from '../player/PlayerContext'
 import { THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useFetch } from '../useFetch'
+import { useCoverLines } from '../coverLines'
 import { Backdrop } from './Backdrop'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
 import { Controls, ProgressBar, TrackActions } from './PlayerControls'
+import { SpectrumBars } from './SpectrumBars'
 
 const UP_NEXT_LIMIT = 30
 
@@ -16,6 +18,7 @@ export function NowPlaying({ onClose, onOpenQueue }: { onClose: () => void; onOp
   const albumId = current && !isYoutube(current) ? current.album_id : null
   const album = useFetch(() => (albumId ? api.album(albumId) : Promise.resolve(null)), [albumId])
   useCoverTheme(current ? trackCover(current) : null, THEME_PRIORITY.nowPlaying)
+  const lines = useCoverLines(current ? trackCover(current) : null)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -45,6 +48,7 @@ export function NowPlaying({ onClose, onOpenQueue }: { onClose: () => void; onOp
   return (
     <div className="now-playing" role="dialog" aria-label="Сейчас играет">
       <Backdrop src={cover} className="now-playing__backdrop" />
+      <SpectrumBars colors={lines?.colors ?? []} active={playing} />
 
       <div className="now-playing__header">
         <button className="icon-button" onClick={onClose} aria-label="Свернуть" title="Свернуть (Esc)">

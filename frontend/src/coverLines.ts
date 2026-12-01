@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BANDS } from './audioAnalyser'
 import { hsl, toHsl } from './coverTheme'
 
 const SIZE = 640
@@ -14,6 +15,7 @@ const CLUSTER_ITERATIONS = 10
 const FIELD_SIZE = 112
 const FIELD_BLUR = 2
 const MIN_SHAPE_POINTS = 8
+const MAX_SHAPES = 140
 const GRAY_SATURATION = 0.1
 const NEIGHBORS: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]]
 const cache = new Map<string, CoverLines | null>()
@@ -21,8 +23,9 @@ const cache = new Map<string, CoverLines | null>()
 export interface CoverLines {
   width: number
   height: number
-  shapes: { d: string; fill: string }[]
-  strokes: { d: string; stroke: string; tier: number }[]
+  shapes: { d: string; fill: string; band: number }[]
+  strokes: { d: string; stroke: string; tier: number; band: number }[]
+  colors: string[]
 }
 
 interface EdgeMap {
@@ -438,10 +441,41 @@ function displayColor(color: Rgb, lightness: [number, number]): string | null {
   return hsl(h, Math.min(0.95, Math.max(0.5, s * 1.4)), Math.min(lightness[1], Math.max(lightness[0], l)))
 }
 
-function buildShapes(centers: Rgb[], labels: Uint8Array, fieldWidth: number, fieldHeight: number, scale: number): CoverLines['shapes'] {
+function polygonArea(loop: Point[]): number {
+  let area = 0
+  for (let i = 0; i < loop.length; i++) {
+    const [x1, y1] = loop[i]
+    const [x2, y2] = loop[(i + 1) % loop.length]
+    area += x1 * y2 - x2 * y1
+  }
+  return Math.abs(area) / 2
+}
+
+function contains(loop: Point[], [px, py]: Point): boolean {
+  let inside = false
+  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+    const [xi, yi] = loop[i]
+    const [xj, yj] = loop[j]
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) {
+      inside = !inside
+    }
+  }
+  return inside
+}
+
+function luminanceBands(centers: Rgb[]): number[] {
+  const order = centers.map((center, i) => ({ i, luma: center[0] * 0.299 + center[1] * 0.587 + center[2] * 0.114 })).sort((a, b) => a.luma - b.luma)
+  const bands = new Array(centers.length).fill(0)
+  order.forEach(({ i }, rank) => {
+    bands[i] = Math.min(BANDS - 1, Math.floor((rank * BANDS) / centers.length))
+  })
+  return bands
+}
+
+function buildShapes(centers: Rgb[], bands: number[], labels: Uint8Array, fieldWidth: number, fieldHeight: number, scale: number): CoverLines['shapes'] {
   const counts = centers.map((_, i) => labels.filter((label) => label === i).length)
   const dominant = counts.indexOf(Math.max(...counts))
-  const shapes: CoverLines['shapes'] = []
+  const candidates: { d: string; fill: string; band: number; area: number }[] = []
   centers.forEach((center, i) => {
     if (i === dominant || counts[i] === 0) {
       return
@@ -452,33 +486,56 @@ function buildShapes(centers: Rgb[], labels: Uint8Array, fieldWidth: number, fie
       mask[index] = label === i ? 1 : 0
     })
     const field = blur(mask, fieldWidth, fieldHeight, FIELD_BLUR)
-    const d = traceContours(field, fieldWidth, fieldHeight)
-      .map((loop) => toClosedPath(simplify(loop), scale))
-      .join('')
-    if (d) {
-      shapes.push({ d, fill })
+    const loops = traceContours(field, fieldWidth, fieldHeight)
+      .map((loop) => simplify(loop))
+      .filter((loop) => loop.length >= 3)
+      .map((loop) => ({ loop, area: polygonArea(loop) }))
+      .sort((a, b) => b.area - a.area)
+    const outers: { loop: Point[]; area: number; d: string }[] = []
+    for (const item of loops) {
+      const parent = outers.find((outer) => contains(outer.loop, item.loop[0]))
+      const path = toClosedPath(item.loop, scale)
+      if (parent) {
+        parent.d += path
+      } else {
+        outers.push({ loop: item.loop, area: item.area, d: path })
+      }
+    }
+    for (const outer of outers) {
+      candidates.push({ d: outer.d, fill, band: bands[i], area: outer.area })
     }
   })
-  return shapes
+  return candidates
+    .sort((a, b) => b.area - a.area)
+    .slice(0, MAX_SHAPES)
+    .map(({ d, fill, band }) => ({ d, fill, band }))
 }
 
 function vectorize(map: EdgeMap): CoverLines {
   const { colors, fieldWidth, fieldHeight, scale } = sampleField(map)
   const { centers, labels } = cluster(colors)
-  const groups = new Map<string, { d: string; stroke: string; tier: number }>()
+  const bands = luminanceBands(centers)
+  const groups = new Map<string, { d: string; stroke: string; tier: number; band: number }>()
   for (const chain of walkChains(map)) {
     const tier = chain.weight < TIER_LIMITS[0] ? 0 : chain.weight < TIER_LIMITS[1] ? 1 : 2
-    const stroke = displayColor(centers[nearest(chain.color, centers)], [0.62, 0.8]) ?? 'currentColor'
-    const key = `${stroke}|${tier}`
-    const group = groups.get(key) ?? { d: '', stroke, tier }
+    const label = nearest(chain.color, centers)
+    const stroke = displayColor(centers[label], [0.62, 0.8]) ?? 'currentColor'
+    const key = `${label}|${tier}`
+    const group = groups.get(key) ?? { d: '', stroke, tier, band: bands[label] }
     group.d += toPath(simplify(smoothPoints(chain.points)))
     groups.set(key, group)
   }
+  const palette = centers
+    .map((center) => ({ color: displayColor(center, [0.55, 0.72]), luma: center[0] + center[1] + center[2] }))
+    .filter((entry): entry is { color: string; luma: number } => entry.color !== null)
+    .sort((a, b) => a.luma - b.luma)
+    .map((entry) => entry.color)
   return {
     width: map.width,
     height: map.height,
-    shapes: buildShapes(centers, labels, fieldWidth, fieldHeight, scale),
+    shapes: buildShapes(centers, bands, labels, fieldWidth, fieldHeight, scale),
     strokes: [...groups.values()].sort((a, b) => a.tier - b.tier),
+    colors: palette,
   }
 }
 

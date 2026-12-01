@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import { api, streamUrl, trackCover } from '../api'
 import type { Quality, Track } from '../api'
+import { connectAnalyser } from '../audioAnalyser'
 
 type RepeatMode = 'off' | 'all' | 'one'
 
@@ -194,6 +195,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     audioRef.current.volume = volume
   }, [volume])
+
+  useEffect(() => {
+    const audio = audioRef.current
+    const onPlay = () => connectAnalyser(audio)
+    audio.addEventListener('play', onPlay)
+    return () => {
+      audio.removeEventListener('play', onPlay)
+    }
+  }, [])
 
   useEffect(() => {
     const audio = audioRef.current
