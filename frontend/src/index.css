@@ -3864,3 +3864,13 @@ img.artist-mosaic__tile {
     justify-content: center;
   }
 }
+
+@media (min-width: 761px) {
+  .now-playing__dock {
+    padding: 12px 22px 10px;
+    border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--pal-crust) 82%, transparent);
+    box-shadow: 0 18px 50px rgb(0 0 0 / 0.45);
+  }
+}
