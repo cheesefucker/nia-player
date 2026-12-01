@@ -145,7 +145,7 @@ function MissingCard({ artist, release }: { artist: string; release: ExternalRel
     .filter(Boolean)
     .join(', ')
   return (
-    <Link to={`/search?${query.toString()}`} className="missing-card" title="Найти в YouTube Music">
+    <Link to={`/?${query.toString()}`} className="missing-card" title="Найти в YouTube Music">
       <div className="missing-card__art">
         <Cover src={`/api/mb/cover/${release.id}`} title={release.title} />
         <span className="missing-card__find">

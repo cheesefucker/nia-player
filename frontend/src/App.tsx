@@ -1,4 +1,4 @@
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useCoverThemeRoot } from './coverTheme'
 import { Icon } from './components/Icon'
 import { InstallBanner } from './components/InstallBanner'
@@ -9,14 +9,12 @@ import { ArtistPage } from './pages/ArtistPage'
 import { ArtistsPage } from './pages/ArtistsPage'
 import { DownloadsPage } from './pages/DownloadsPage'
 import { HomePage } from './pages/HomePage'
-import { SearchPage } from './pages/SearchPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { YtmAlbumPage } from './pages/YtmAlbumPage'
 import { YtmArtistPage } from './pages/YtmArtistPage'
 
 const NAV = [
   { to: '/', label: 'Главная', icon: 'home' },
-  { to: '/search', label: 'Поиск', icon: 'search' },
   { to: '/albums', label: 'Альбомы', icon: 'albums' },
   { to: '/artists', label: 'Артисты', icon: 'artists' },
   { to: '/downloads', label: 'Загрузки', icon: 'download' },
@@ -46,7 +44,7 @@ export default function App() {
         <InstallBanner />
         <Routes>
           <Route path="/" element={<HomePage />} />
-          <Route path="/search" element={<SearchPage />} />
+          <Route path="/search" element={<SearchRedirect />} />
           <Route path="/albums" element={<AlbumsPage />} />
           <Route path="/albums/:id" element={<AlbumPage />} />
           <Route path="/artists" element={<ArtistsPage />} />
@@ -61,4 +59,9 @@ export default function App() {
       <PlayerBar />
     </div>
   )
+}
+
+function SearchRedirect() {
+  const location = useLocation()
+  return <Navigate to={`/${location.search}`} replace />
 }

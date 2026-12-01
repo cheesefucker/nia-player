@@ -82,7 +82,7 @@ export function SoulseekSettings() {
 
       {online && !editing && (
         <div className="actions">
-          <Link to="/search" className="button button--accent">
+          <Link to="/" className="button button--accent">
             Искать музыку
           </Link>
           <button className="button" onClick={() => setEditing(true)} disabled={busy}>

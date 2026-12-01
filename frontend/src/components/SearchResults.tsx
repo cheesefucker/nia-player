@@ -1,0 +1,94 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../api'
+import type { SearchResult } from '../api'
+import { AlbumGrid } from './AlbumCard'
+import { Cover } from './Cover'
+import { RemoteSearch } from './RemoteSearch'
+import { TrackList } from './TrackList'
+import { YtmSearchResults } from './YtmSearchResults'
+
+export type SearchTab = 'library' | 'ytm'
+
+export function SearchResults({ query, tab, onTab }: { query: string; tab: SearchTab; onTab: (tab: SearchTab) => void }) {
+  const [result, setResult] = useState<SearchResult | null>(null)
+
+  useEffect(() => {
+    if (!query || tab === 'ytm') {
+      return
+    }
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      api
+        .search(query)
+        .then((data) => {
+          if (!cancelled) {
+            setResult(data)
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setResult(null)
+          }
+        })
+    }, 200)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [query, tab])
+
+  if (tab === 'ytm') {
+    return <YtmSearchResults query={query} />
+  }
+
+  const empty = result && !result.artists.length && !result.albums.length && !result.tracks.length
+
+  return (
+    <div className="search-results">
+      {empty && <p className="muted">В библиотеке ничего нет — можно поискать в YouTube Music или скачать ниже.</p>}
+
+      {result && result.artists.length > 0 && (
+        <section>
+          <h2>Артисты</h2>
+          <div className="shelf">
+            {result.artists.map((artist) => (
+              <Link key={artist.id} to={`/artists/${artist.id}`} className="album-card shelf__item">
+                <div className="album-card__art">
+                  <Cover albumId={artist.cover_album_id} version={artist.cover_v} hasCover={!!artist.cover_album_id} title={artist.name} />
+                </div>
+                <div className="album-card__title">{artist.name}</div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {result && result.tracks.length > 0 && (
+        <section>
+          <h2>Треки</h2>
+          <TrackList tracks={result.tracks} showAlbum showCover />
+        </section>
+      )}
+
+      {result && result.albums.length > 0 && (
+        <section>
+          <h2>Альбомы</h2>
+          <AlbumGrid albums={result.albums} />
+        </section>
+      )}
+
+      {query.length >= 3 && (
+        <p className="muted small ytm-hint">
+          Нет нужного?{' '}
+          <button className="link-button" onClick={() => onTab('ytm')}>
+            Поищи в YouTube Music
+          </button>{' '}
+          — там вся дискография артистов.
+        </p>
+      )}
+
+      {query.length >= 3 && <RemoteSearch query={query} />}
+    </div>
+  )
+}
