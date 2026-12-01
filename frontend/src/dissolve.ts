@@ -1,5 +1,7 @@
 const SIZE = 192
 const FRAMES = 12
+const SOFTNESS = 24
+const EDGE = 0.5 / SOFTNESS + 0.01
 const OCTAVES: [number, number][] = [
   [5, 0.6],
   [11, 0.28],
@@ -62,9 +64,9 @@ function buildFrames(): string[] {
   const image = context.createImageData(SIZE, SIZE)
   const frames: string[] = []
   for (let frame = 0; frame <= FRAMES; frame++) {
-    const threshold = frame / FRAMES
+    const threshold = -EDGE + (frame / FRAMES) * (1 + EDGE * 2)
     noise.forEach((value, i) => {
-      image.data[i * 4 + 3] = Math.round(Math.min(1, Math.max(0, (value - threshold) * 24 + 0.5)) * 255)
+      image.data[i * 4 + 3] = Math.round(Math.min(1, Math.max(0, (value - threshold) * SOFTNESS + 0.5)) * 255)
     })
     context.putImageData(image, 0, 0)
     frames.push(canvas.toDataURL('image/png'))
