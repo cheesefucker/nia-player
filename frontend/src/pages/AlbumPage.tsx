@@ -8,6 +8,7 @@ import { Cover } from '../components/Cover'
 import { Icon } from '../components/Icon'
 import { TrackList } from '../components/TrackList'
 import { usePlayer } from '../player/PlayerContext'
+import { useCoverPalette } from '../useCoverPalette'
 import { useFetch } from '../useFetch'
 
 export function AlbumPage() {
@@ -16,6 +17,7 @@ export function AlbumPage() {
   const album = useFetch(() => api.album(id), [id])
   const artistId = album.data ? album.data.artists[0]?.id ?? album.data.artist_id : null
   const artist = useFetch(() => (artistId ? api.artist(artistId) : Promise.resolve(null)), [artistId])
+  const palette = useCoverPalette(album.data?.has_cover ? coverUrl(album.data.id, album.data.cover_v) : null)
 
   if (album.error) {
     return <div className="page muted">Альбом не найден</div>
@@ -29,7 +31,7 @@ export function AlbumPage() {
   const more = (artist.data?.albums ?? []).filter((a) => a.id !== data.id)
 
   return (
-    <div className="page">
+    <div className={`page cover-theme ${palette ? 'is-ready' : ''}`}>
       <Backdrop src={cover} className="page-backdrop" />
       <header className="detail-header">
         <Cover albumId={data.id} version={data.cover_v} hasCover={data.has_cover} title={data.title} className="detail-header__cover" />

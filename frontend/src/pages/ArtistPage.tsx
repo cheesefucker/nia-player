@@ -6,20 +6,21 @@ import { Backdrop } from '../components/Backdrop'
 import { Cover } from '../components/Cover'
 import { Icon } from '../components/Icon'
 import { usePlayer } from '../player/PlayerContext'
+import { useCoverPalette } from '../useCoverPalette'
 import { useFetch } from '../useFetch'
 
 export function ArtistPage() {
   const { id = '' } = useParams()
   const { playTracks } = usePlayer()
   const artist = useFetch(() => api.artist(id), [id])
+  const coverAlbum = artist.data ? artist.data.albums.find((a) => a.has_cover) ?? artist.data.appears_on.find((a) => a.has_cover) : undefined
+  const backdrop = coverAlbum ? coverUrl(coverAlbum.id, coverAlbum.cover_v) : null
+  const palette = useCoverPalette(backdrop)
 
   if (!artist.data) {
     return <div className="page" />
   }
   const data = artist.data
-  const coverAlbum = data.albums.find((a) => a.has_cover) ?? data.appears_on.find((a) => a.has_cover)
-
-  const backdrop = coverAlbum ? coverUrl(coverAlbum.id, coverAlbum.cover_v) : null
 
   const playAll = async (shuffle: boolean) => {
     const tracks: Track[] = await api.artistTracks(data.id)
@@ -27,7 +28,7 @@ export function ArtistPage() {
   }
 
   return (
-    <div className="page">
+    <div className={`page cover-theme ${palette ? 'is-ready' : ''}`}>
       <Backdrop src={backdrop} className="page-backdrop" />
       <header className="detail-header">
         <Cover albumId={coverAlbum?.id} version={coverAlbum?.cover_v} hasCover={!!coverAlbum} title={data.name} className="detail-header__cover detail-header__cover--round" />

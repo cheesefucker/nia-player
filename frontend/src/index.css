@@ -2203,3 +2203,20 @@ a.now-playing__artist:hover,
 .cover.detail-header__cover--round {
   border-radius: 50%;
 }
+
+.cover-theme .page-backdrop {
+  height: 720px;
+  filter: saturate(1.2) brightness(0.75);
+}
+
+.cover-theme .page-backdrop.is-ready {
+  opacity: 0.55;
+}
+
+[data-flavor='latte'] .cover-theme .page-backdrop {
+  filter: saturate(1.1) brightness(1.15);
+}
+
+[data-flavor='latte'] .cover-theme .page-backdrop.is-ready {
+  opacity: 0.35;
+}
