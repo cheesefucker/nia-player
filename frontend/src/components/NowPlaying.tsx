@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { api, formatDuration, isYoutube, trackCover, trackQuality } from '../api'
 import { usePlayer } from '../player/PlayerContext'
+import { THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useFetch } from '../useFetch'
 import { Backdrop } from './Backdrop'
 import { Cover } from './Cover'
@@ -14,6 +15,7 @@ export function NowPlaying({ onClose, onOpenQueue }: { onClose: () => void; onOp
   const { current, queue, index, playAt, playing } = usePlayer()
   const albumId = current && !isYoutube(current) ? current.album_id : null
   const album = useFetch(() => (albumId ? api.album(albumId) : Promise.resolve(null)), [albumId])
+  useCoverTheme(current ? trackCover(current) : null, THEME_PRIORITY.nowPlaying)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

@@ -1,4 +1,5 @@
 import { NavLink, Route, Routes } from 'react-router-dom'
+import { useCoverThemeRoot } from './coverTheme'
 import { Icon } from './components/Icon'
 import { InstallBanner } from './components/InstallBanner'
 import { PlayerBar } from './components/PlayerBar'
@@ -23,6 +24,7 @@ const NAV = [
 ]
 
 export default function App() {
+  useCoverThemeRoot()
   return (
     <div className="app">
       <nav className="sidebar">

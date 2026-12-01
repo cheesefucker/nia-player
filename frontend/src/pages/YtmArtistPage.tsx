@@ -4,12 +4,14 @@ import { Icon } from '../components/Icon'
 import { TrackList } from '../components/TrackList'
 import { YtmAlbumGrid, YtmArtistRow } from '../components/Ytm'
 import { usePlayer } from '../player/PlayerContext'
+import { THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useFetch } from '../useFetch'
 
 export function YtmArtistPage() {
   const { id = '' } = useParams()
   const { playTracks, startRadio } = usePlayer()
   const artist = useFetch(() => api.ytmArtist(id), [id])
+  useCoverTheme(artist.data?.thumbnail ? remoteImage(artist.data.thumbnail) : null, THEME_PRIORITY.page)
 
   if (artist.error) {
     return <div className="page notice notice--error">{artist.error}</div>

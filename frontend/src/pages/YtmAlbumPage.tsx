@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon'
 import { TrackList } from '../components/TrackList'
 import { usePlayer } from '../player/PlayerContext'
 import { TYPE_LABELS } from '../components/Ytm'
+import { THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useFetch } from '../useFetch'
 
 function useAlbumDownload(browseId: string): [Download | null, () => void] {
@@ -46,6 +47,7 @@ export function YtmAlbumPage() {
   const album = useFetch(() => api.ytmAlbum(id), [id])
   const [download, refresh] = useAlbumDownload(id)
   const [error, setError] = useState<string | null>(null)
+  useCoverTheme(album.data?.thumbnail ? remoteImage(album.data.thumbnail) : null, THEME_PRIORITY.page)
 
   if (album.error) {
     return <div className="page notice notice--error">{album.error}</div>

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { isYoutube, trackCover } from '../api'
+import { THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { usePlayer } from '../player/PlayerContext'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
@@ -12,6 +13,7 @@ const NOW_PLAYING_PARAM = 'np'
 
 export function PlayerBar() {
   const { current, playing, toggle, next, quality, setQuality, radioLoading, radioError } = usePlayer()
+  useCoverTheme(current ? trackCover(current) : null, THEME_PRIORITY.playing)
   const [queueOpen, setQueueOpen] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
   const openedHereRef = useRef(false)
