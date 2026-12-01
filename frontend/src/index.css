@@ -26,7 +26,11 @@
   --mobile-player-height: 64px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Unbounded Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  font-family: var(--font-mono);
+  font-feature-settings: 'zero' 0, 'calt' 1;
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -1700,20 +1704,7 @@ body.no-scroll {
   gap: 2px;
 }
 
-.quality-pill {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-  color: var(--text);
-}
 
-.quality-pill:first-child {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
 
 .now-playing {
   position: fixed;
@@ -1843,32 +1834,60 @@ body.no-scroll {
   min-width: 0;
 }
 
-.now-playing__eyebrow {
-  margin-bottom: 4px;
-}
 
 .now-playing__title {
-  font-size: clamp(28px, 3vw, 52px);
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3.4vw, 60px);
   font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 
-.now-playing__artist {
-  font-size: clamp(17px, 1.4vw, 22px);
-  font-weight: 600;
-  color: var(--text);
-}
-
-.now-playing__album {
-  font-size: 15px;
+.now-playing__index {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
   color: var(--muted);
+  text-transform: uppercase;
 }
 
-a.now-playing__artist:hover,
-.now-playing__album a:hover {
-  text-decoration: underline;
+.now-playing__position {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.now-playing__credits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.now-playing__credits a:first-child {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.now-playing__credits a:hover {
+  color: var(--accent);
+}
+
+.now-playing__slash {
+  color: var(--accent);
+  opacity: 0.7;
 }
 
 .now-playing__actions {
@@ -1884,11 +1903,6 @@ a.now-playing__artist:hover,
   background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
-.now-playing__quality {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 
 .now-playing__transport {
   display: none;
@@ -2111,15 +2125,7 @@ a.now-playing__artist:hover,
   }
 
   .now-playing__title {
-    font-size: 24px;
-  }
-
-  .now-playing__eyebrow {
-    display: none;
-  }
-
-  .now-playing__artist {
-    font-size: 17px;
+    font-size: 26px;
   }
 
   .now-playing__transport {
@@ -2708,4 +2714,73 @@ a.now-playing__artist:hover,
 body.now-playing-open .content,
 body.now-playing-open .sidebar {
   visibility: hidden;
+}
+
+h1,
+h2,
+.detail-header h1,
+.artist-hero__name,
+.discography__label,
+.artist-stat__value {
+  font-family: var(--font-display);
+}
+
+h1 {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.detail-header h1,
+.artist-hero__name {
+  font-weight: 900;
+  line-height: 0.98;
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+}
+
+.detail-header h1 {
+  font-size: clamp(30px, 3.8vw, 68px);
+}
+
+.artist-hero__name {
+  font-size: clamp(40px, 6.4vw, 108px);
+}
+
+.artist-stat__value {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.eyebrow,
+.track-list__header,
+.missing__title,
+.artist-stat__label {
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+}
+
+.album-card__title,
+.track-row__title {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.album-card__sub,
+.track-row__sub,
+.missing-card__sub {
+  font-size: 12px;
+}
+
+.logo span {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
 }

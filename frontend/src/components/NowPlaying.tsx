@@ -71,39 +71,34 @@ export function NowPlaying({ onClose, onOpenQueue }: { onClose: () => void; onOp
         <div className="now-playing__side">
           <div className="now-playing__meta-row">
             <div className="now-playing__meta">
-              <span className="eyebrow now-playing__eyebrow">
-                {youtube ? 'YouTube Music' : position > 0 ? `Трек ${position} из ${albumData?.track_count}` : 'Трек'}
-              </span>
+              <div className="now-playing__index">
+                {position > 0 && albumData ? (
+                  <span className="now-playing__position">
+                    {String(position).padStart(2, '0')}/{String(albumData.track_count).padStart(2, '0')}
+                  </span>
+                ) : null}
+                {trackQuality(current).join(' · ')}
+              </div>
               <div className="now-playing__title">{current.title}</div>
-              {youtube ? (
-                <span className="now-playing__artist">{current.artist}</span>
-              ) : (
-                <Link to={`/artists/${current.album_artist_id}`} className="now-playing__artist">
-                  {current.artist}
-                </Link>
-              )}
-              {current.album && (
-                <div className="now-playing__album">
-                  {youtube ? (
-                    current.album
-                  ) : (
-                    <Link to={`/albums/${current.album_id}`}>
-                      {current.album}
-                    </Link>
-                  )}
-                  {albumData?.year ? ` · ${albumData.year}` : ''}
-                </div>
-              )}
+              <div className="now-playing__credits">
+                {youtube ? <span>{current.artist}</span> : <Link to={`/artists/${current.album_artist_id}`}>{current.artist}</Link>}
+                {current.album && (
+                  <>
+                    <span className="now-playing__slash">/</span>
+                    {youtube ? <span>{current.album}</span> : <Link to={`/albums/${current.album_id}`}>{current.album}</Link>}
+                  </>
+                )}
+                {albumData?.year ? (
+                  <>
+                    <span className="now-playing__slash">/</span>
+                    <span>{albumData.year}</span>
+                  </>
+                ) : null}
+              </div>
             </div>
             <div className="now-playing__actions">
               <TrackActions track={current} />
             </div>
-          </div>
-
-          <div className="now-playing__quality">
-            {trackQuality(current).map((part) => (
-              <span key={part} className="quality-pill">{part}</span>
-            ))}
           </div>
 
           <div className="now-playing__transport">
