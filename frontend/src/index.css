@@ -3838,3 +3838,25 @@ img.artist-mosaic__tile {
 .now-playing__marquee {
   z-index: 1;
 }
+
+.now-playing__marquee {
+  top: 6px;
+  transform: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.now-playing__marquee-track {
+  animation: route-fade 0.8s var(--ease-out) both;
+}
+
+@media (max-width: 760px) {
+  .now-playing__marquee {
+    top: 6px;
+  }
+}
+
+.now-playing__marquee-probe,
+.now-playing__marquee-track span {
+  font-size: clamp(64px, 10vh, 140px);
+}
