@@ -21,12 +21,14 @@ export function ArtistsPage() {
         </h1>
         <input className="input input--small" placeholder="Фильтр" value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
-      <div className="artist-grid">
+      <div className="album-grid">
         {visible.map((artist) => (
-          <Link key={artist.id} to={`/artists/${artist.id}`} className="artist-card">
-            <Cover albumId={artist.cover_album_id} version={artist.cover_v} hasCover={!!artist.cover_album_id} title={artist.name} className="artist-card__image" />
-            <div className="artist-card__name">{artist.name}</div>
-            <div className="artist-card__sub">{artist.album_count} альб.</div>
+          <Link key={artist.id} to={`/artists/${artist.id}`} className="album-card">
+            <div className="album-card__art">
+              <Cover albumId={artist.cover_album_id} version={artist.cover_v} hasCover={!!artist.cover_album_id} title={artist.name} />
+            </div>
+            <div className="album-card__title">{artist.name}</div>
+            <div className="album-card__sub">{artist.album_count} альб.</div>
           </Link>
         ))}
       </div>
