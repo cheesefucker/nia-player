@@ -6,8 +6,9 @@ import { Cover } from './Cover'
 import { Icon } from './Icon'
 import { popDelay } from '../popDelay'
 import { MiniCover } from './MiniCover'
+import { markTouched } from '../touched'
 
-export function AlbumCard({ album, showArtist = true, style }: { album: Album; showArtist?: boolean; style?: React.CSSProperties }) {
+export function AlbumCard({ album, showArtist = true, style, stylized = false }: { album: Album; showArtist?: boolean; style?: React.CSSProperties; stylized?: boolean }) {
   const { playTracks } = usePlayer()
 
   const play = async (event: React.MouseEvent) => {
@@ -21,13 +22,11 @@ export function AlbumCard({ album, showArtist = true, style }: { album: Album; s
       to={`/albums/${album.id}`}
       className="album-card"
       style={style}
-      onMouseEnter={(event) => {
-        event.currentTarget.dataset.touched = '1'
-      }}
+      onMouseEnter={markTouched}
     >
       <div className="album-card__art">
         <Cover albumId={album.id} version={album.cover_v} hasCover={album.has_cover} title={album.title} />
-        <MiniCover src={album.has_cover ? coverUrl(album.id, album.cover_v) : null} />
+        <MiniCover src={album.has_cover ? coverUrl(album.id, album.cover_v) : null} native={stylized} />
         {(album.edition_count ?? 1) > 1 && <span className="album-card__badge">{album.edition_count} изд.</span>}
         <button className="album-card__play" onClick={play} aria-label="Играть">
           <Icon name="play" size={22} />
@@ -47,13 +46,14 @@ interface AlbumGridProps {
   showArtist?: boolean
   clamp?: boolean
   pop?: boolean
+  stylized?: boolean
 }
 
-export function AlbumGrid({ albums, showArtist = true, clamp = false, pop = false }: AlbumGridProps) {
+export function AlbumGrid({ albums, showArtist = true, clamp = false, pop = false, stylized = false }: AlbumGridProps) {
   return (
     <div className={`album-grid ${clamp ? 'album-grid--clamp' : ''} ${pop ? 'album-grid--pop' : ''}`}>
       {albums.map((album) => (
-        <AlbumCard key={album.id} album={album} showArtist={showArtist} style={pop ? popDelay() : undefined} />
+        <AlbumCard key={album.id} album={album} showArtist={showArtist} style={pop ? popDelay() : undefined} stylized={stylized} />
       ))}
     </div>
   )

@@ -3642,12 +3642,19 @@ img.artist-mosaic__tile {
   transition: transform 0.2s;
 }
 
-.album-card[data-touched] .album-card__mini {
+.album-card[data-touched] .album-card__mini,
+.tile[data-touched] .album-card__mini {
   animation: dissolve-in 0.28s ease-in reverse both;
 }
 
 .album-card:hover .album-card__mini,
-.album-card:focus-visible .album-card__mini {
+.album-card:focus-visible .album-card__mini,
+.tile:hover .album-card__mini,
+.tile:focus-visible .album-card__mini {
   opacity: 1;
   animation: dissolve-out 0.28s ease-out both;
+}
+
+.tile__art {
+  z-index: 0;
 }

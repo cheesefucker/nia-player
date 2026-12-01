@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, coverUrl, formatLongDuration } from '../api'
 import type { Album } from '../api'
 import { ArtistMosaic } from '../components/ArtistMosaic'
+import { MiniCover } from '../components/MiniCover'
+import { markTouched } from '../touched'
 import { Cover } from '../components/Cover'
 import { Icon } from '../components/Icon'
 import { SearchResults } from '../components/SearchResults'
@@ -219,6 +221,7 @@ function TileWall({ picks }: { picks: Pick[] }) {
             key={album.id}
             to={`/albums/${album.id}`}
             className={`tile tile--${kind}`}
+            onMouseEnter={markTouched}
             style={{
               gridColumn: `${placement.column + 1} / span ${placement.width}`,
               gridRow: `${placement.row + 1} / span ${placement.height}`,
@@ -227,6 +230,7 @@ function TileWall({ picks }: { picks: Pick[] }) {
           >
             <span className="tile__art">
               <Cover albumId={album.id} version={album.cover_v} hasCover={album.has_cover} title={album.title} />
+              <MiniCover src={album.has_cover ? coverUrl(album.id, album.cover_v) : null} native />
             </span>
             {reason !== 'random' && <span className="tile__badge">{REASON_LABELS[reason]}</span>}
             <span className="tile__info">

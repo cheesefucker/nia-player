@@ -4,6 +4,8 @@ import { api, coverUrl } from '../api'
 import { popDelay } from '../popDelay'
 import { ArtistMosaic } from '../components/ArtistMosaic'
 import { Cover } from '../components/Cover'
+import { MiniCover } from '../components/MiniCover'
+import { markTouched } from '../touched'
 import { useFetch } from '../useFetch'
 
 export function ArtistsPage() {
@@ -35,9 +37,10 @@ export function ArtistsPage() {
       </div>
       <div className="album-grid album-grid--pop">
         {visible.map((artist) => (
-          <Link key={artist.id} to={`/artists/${artist.id}`} className="album-card" style={popDelay()}>
+          <Link key={artist.id} to={`/artists/${artist.id}`} className="album-card" style={popDelay()} onMouseEnter={markTouched}>
             <div className="album-card__art">
               <Cover albumId={artist.cover_album_id} version={artist.cover_v} hasCover={!!artist.cover_album_id} title={artist.name} />
+              <MiniCover src={artist.cover_album_id ? coverUrl(artist.cover_album_id, artist.cover_v) : null} native />
             </div>
             <div className="album-card__title">{artist.name}</div>
             <div className="album-card__sub">{artist.album_count} альб.</div>
