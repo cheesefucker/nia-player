@@ -2135,3 +2135,39 @@ a.now-playing__artist:hover,
 }
 
 
+
+.more-section .album-card__art {
+  isolation: isolate;
+}
+
+.more-section .album-card__art .cover {
+  filter: grayscale(1) contrast(1.08) brightness(0.92);
+  transition: transform 0.2s, filter 0.35s;
+}
+
+.more-section .album-card__art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  z-index: 1;
+  background: var(--accent);
+  mix-blend-mode: color;
+  pointer-events: none;
+  transition: opacity 0.35s;
+}
+
+.more-section .album-card__play,
+.more-section .album-card__badge {
+  z-index: 2;
+}
+
+.more-section .album-card:hover .album-card__art .cover,
+.more-section .album-card:focus-visible .album-card__art .cover {
+  filter: none;
+}
+
+.more-section .album-card:hover .album-card__art::before,
+.more-section .album-card:focus-visible .album-card__art::before {
+  opacity: 0;
+}
