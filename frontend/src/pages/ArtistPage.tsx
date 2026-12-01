@@ -9,7 +9,7 @@ import { Cover } from '../components/Cover'
 import { Icon } from '../components/Icon'
 import { TrackList } from '../components/TrackList'
 import { usePlayer } from '../player/PlayerContext'
-import { COVER_SEPARATOR, THEME_PRIORITY, useCoverTheme } from '../coverTheme'
+import { NEUTRAL_THEME, THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useFetch } from '../useFetch'
 
 const FRESH_TRACKS = 10
@@ -25,7 +25,7 @@ export function ArtistPage() {
   const own = artist.data ? artist.data.albums.filter((a) => a.has_cover) : []
   const source = own.length > 0 ? own : artist.data ? artist.data.appears_on.filter((a) => a.has_cover) : []
   const covers = source.map((a) => coverUrl(a.id, a.cover_v)).filter((url): url is string => url !== null)
-  useCoverTheme(covers.length > 0 ? covers.join(COVER_SEPARATOR) : null, THEME_PRIORITY.page)
+  useCoverTheme(NEUTRAL_THEME, THEME_PRIORITY.page)
 
   if (!artist.data) {
     return <div className="page" />

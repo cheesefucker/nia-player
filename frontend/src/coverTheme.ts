@@ -5,6 +5,7 @@ const HUE_BUCKETS = 18
 const TRANSITION = '0.7s ease'
 
 export const COVER_SEPARATOR = '\n'
+export const NEUTRAL_THEME = 'neutral:'
 
 export const THEME_PRIORITY = {
   playing: 0,
@@ -241,7 +242,7 @@ export function useCoverThemeRoot(): void {
   const url = useSyncExternalStore(subscribe, activeUrl)
 
   useEffect(() => {
-    if (!url) {
+    if (!url || url === NEUTRAL_THEME) {
       applyPalette(buildPalette(DEFAULT_SEED))
       return
     }
