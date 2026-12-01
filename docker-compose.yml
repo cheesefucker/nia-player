@@ -1,0 +1,51 @@
+services:
+  ponos:
+    build: .
+    container_name: ponos
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
+    ports:
+      - "8765:8765"
+    environment:
+      PONOS_MUSIC_DIR: /mnt/data/music
+      PONOS_DOWNLOADS_DIR: /mnt/data/downloads
+      PONOS_QBIT_URL: http://qbittorrent:8766
+      PONOS_QBIT_PASSWORD: ${QBIT_PASSWORD}
+      PONOS_SLSKD_URL: http://slskd:5030
+      PONOS_SLSKD_API_KEY: ${SLSKD_API_KEY}
+    volumes:
+      - /mnt/data:/mnt/data
+      - ./data:/data
+    depends_on:
+      - qbittorrent
+      - slskd
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: ponos-qbittorrent
+    restart: unless-stopped
+    environment:
+      PUID: ${UID:-1000}
+      PGID: ${GID:-1000}
+      TZ: America/Montevideo
+      WEBUI_PORT: 8766
+      TORRENTING_PORT: 6881
+    ports:
+      - "127.0.0.1:8766:8766"
+      - "6881:6881"
+      - "6881:6881/udp"
+    volumes:
+      - ./data/qbittorrent:/config
+      - /mnt/data:/mnt/data
+
+  slskd:
+    image: slskd/slskd:latest
+    container_name: ponos-slskd
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
+    ports:
+      - "127.0.0.1:5030:5030"
+      - "50300:50300"
+    volumes:
+      - ./data/slskd:/app
+      - /mnt/data:/mnt/data

@@ -1,0 +1,91 @@
+{
+  "name": "ponos music",
+  "short_name": "ponos music",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1e1e2e",
+  "theme_color": "#181825",
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "torrent",
+          "accept": [
+            "application/x-bittorrent",
+            ".torrent"
+          ]
+        }
+      ]
+    }
+  },
+  "protocol_handlers": [
+    {
+      "protocol": "magnet",
+      "url": "/downloads?magnet=%s"
+    }
+  ],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "description": "Личная музыкальная библиотека: плеер, радио по треку, загрузки с RuTracker, Soulseek и YouTube",
+  "categories": [
+    "music",
+    "entertainment"
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/player_mobile.png",
+      "sizes": "400x860",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Поиск и плеер"
+    },
+    {
+      "src": "/screenshots/nowplaying_mobile.png",
+      "sizes": "400x860",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Сейчас играет"
+    },
+    {
+      "src": "/screenshots/dlmob.png",
+      "sizes": "400x860",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Загрузки"
+    },
+    {
+      "src": "/screenshots/desktop.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Радио по треку"
+    }
+  ]
+}

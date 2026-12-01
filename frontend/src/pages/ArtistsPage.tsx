@@ -1,0 +1,33 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../api'
+import { Cover } from '../components/Cover'
+import { useFetch } from '../useFetch'
+
+export function ArtistsPage() {
+  const artists = useFetch(api.artists, [])
+  const [filter, setFilter] = useState('')
+
+  const visible = useMemo(() => {
+    const query = filter.trim().toLowerCase()
+    return (artists.data ?? []).filter((a) => !query || a.name.toLowerCase().includes(query))
+  }, [artists.data, filter])
+
+  return (
+    <div className="page">
+      <div className="section-header">
+        <h1>Артисты</h1>
+        <input className="input input--small" placeholder="Фильтр" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      </div>
+      <div className="artist-grid">
+        {visible.map((artist) => (
+          <Link key={artist.id} to={`/artists/${artist.id}`} className="artist-card">
+            <Cover albumId={artist.cover_album_id} version={artist.cover_v} hasCover={!!artist.cover_album_id} title={artist.name} className="artist-card__image" />
+            <div className="artist-card__name">{artist.name}</div>
+            <div className="artist-card__sub">{artist.album_count} альб.</div>
+          </Link>
+        ))}
+      </div>
+    </div>
+  )
+}

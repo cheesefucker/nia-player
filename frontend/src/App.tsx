@@ -1,0 +1,62 @@
+import { NavLink, Route, Routes } from 'react-router-dom'
+import { Icon } from './components/Icon'
+import { InstallBanner } from './components/InstallBanner'
+import { PlayerBar } from './components/PlayerBar'
+import { AlbumPage } from './pages/AlbumPage'
+import { AlbumsPage } from './pages/AlbumsPage'
+import { ArtistPage } from './pages/ArtistPage'
+import { ArtistsPage } from './pages/ArtistsPage'
+import { DownloadsPage } from './pages/DownloadsPage'
+import { HomePage } from './pages/HomePage'
+import { SearchPage } from './pages/SearchPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { YtmAlbumPage } from './pages/YtmAlbumPage'
+import { YtmArtistPage } from './pages/YtmArtistPage'
+
+const NAV = [
+  { to: '/', label: 'Главная', icon: 'home' },
+  { to: '/search', label: 'Поиск', icon: 'search' },
+  { to: '/albums', label: 'Альбомы', icon: 'albums' },
+  { to: '/artists', label: 'Артисты', icon: 'artists' },
+  { to: '/downloads', label: 'Загрузки', icon: 'download' },
+  { to: '/settings', label: 'Настройки', icon: 'settings' },
+]
+
+export default function App() {
+  return (
+    <div className="app">
+      <nav className="sidebar">
+        <div className="logo">
+          <img className="logo__dot" src="/logo.svg" alt="" />
+          <span>
+            ponos <span className="logo__sub">music</span>
+          </span>
+        </div>
+        {NAV.map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.to === '/'} className="nav-link">
+            <Icon name={item.icon} />
+            <span>{item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      <main className="content">
+        <InstallBanner />
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/search" element={<SearchPage />} />
+          <Route path="/albums" element={<AlbumsPage />} />
+          <Route path="/albums/:id" element={<AlbumPage />} />
+          <Route path="/artists" element={<ArtistsPage />} />
+          <Route path="/artists/:id" element={<ArtistPage />} />
+          <Route path="/ytm/artist/:id" element={<YtmArtistPage />} />
+          <Route path="/ytm/album/:id" element={<YtmAlbumPage />} />
+          <Route path="/downloads" element={<DownloadsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Routes>
+      </main>
+
+      <PlayerBar />
+    </div>
+  )
+}
