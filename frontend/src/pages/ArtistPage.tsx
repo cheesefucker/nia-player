@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, coverUrl, formatLongDuration } from '../api'
 import type { Album, Track } from '../api'
 import { AlbumCard } from '../components/AlbumCard'
+import { ArtistAbout, ArtistFacts, MissingReleases } from '../components/ArtistExternal'
 import { ArtistMosaic } from '../components/ArtistMosaic'
 import { Cover } from '../components/Cover'
 import { Icon } from '../components/Icon'
@@ -18,6 +19,7 @@ export function ArtistPage() {
   const { playTracks } = usePlayer()
   const artist = useFetch(() => api.artist(id), [id])
   const tracks = useFetch(() => api.artistTracks(id), [id])
+  const external = useFetch(() => api.artistExternal(id), [id])
   const own = artist.data ? artist.data.albums.filter((a) => a.has_cover) : []
   const source = own.length > 0 ? own : artist.data ? artist.data.appears_on.filter((a) => a.has_cover) : []
   const covers = source.map((a) => coverUrl(a.id, a.cover_v)).filter((url): url is string => url !== null)
@@ -35,6 +37,7 @@ export function ArtistPage() {
   const duration = tracks.data ? tracks.data.reduce((sum, t) => sum + (t.duration ?? 0), 0) : data.albums.reduce((sum, a) => sum + a.duration, 0)
   const latest = newest(data.albums.length > 0 ? data.albums : data.appears_on)
   const fresh = freshTracks(tracks.data ?? [], all)
+  const info = external.data?.available ? external.data : null
 
   const playAll = (shuffle: boolean) => {
     const list: Track[] = tracks.data ?? []
@@ -53,6 +56,7 @@ export function ArtistPage() {
         <div className="artist-hero__main">
           <span className="eyebrow">Артист</span>
           <h1 className="artist-hero__name">{data.name}</h1>
+          {info && <ArtistFacts info={info} />}
           <div className="artist-stats">
             <Stat value={data.albums.length} label={plural(data.albums.length, 'альбом', 'альбома', 'альбомов')} />
             <Stat value={trackCount} label={plural(trackCount, 'трек', 'трека', 'треков')} />
@@ -93,6 +97,8 @@ export function ArtistPage() {
         )}
       </section>
 
+      {info && <ArtistAbout info={info} />}
+
       {fresh.length > 0 && (
         <section className="artist-panel">
           <div className="section-header">
@@ -106,6 +112,7 @@ export function ArtistPage() {
       )}
 
       {data.albums.length > 0 && <Discography title="Дискография" albums={data.albums} />}
+      {info?.releases && <MissingReleases artist={data.name} releases={info.releases} />}
       {data.appears_on.length > 0 && <Discography title="Участвует в" albums={data.appears_on} />}
     </div>
   )

@@ -12,7 +12,7 @@ from .library_build import album_base_key, album_base_title, compact, rebuild, s
 
 log = logging.getLogger("ponos.musicbrainz")
 
-API_URL = "https://musicbrainz.org/ws/2/release/"
+API_ROOT = "https://musicbrainz.org/ws/2/"
 USER_AGENT = "ponos-music/0.1 ( self-hosted personal music library )"
 REQUEST_INTERVAL = 1.6
 MIN_SCORE = 90
@@ -32,6 +32,7 @@ class MbStatus:
 
 status = MbStatus()
 _lock = threading.Lock()
+_request_lock = threading.Lock()
 _last_request = 0.0
 _client = httpx.Client(timeout=30, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
 
@@ -40,20 +41,25 @@ def _escape(text: str) -> str:
     return LUCENE_SPECIAL_RE.sub(r"\\\1", text)
 
 
-def _get(params: dict) -> dict:
+def get_json(path: str, params: dict) -> dict:
     global _last_request
-    for attempt in range(4):
-        wait = REQUEST_INTERVAL - (time.time() - _last_request)
-        if wait > 0:
-            time.sleep(wait)
-        _last_request = time.time()
-        response = _client.get(API_URL, params={**params, "fmt": "json"})
-        if response.status_code == 503:
-            time.sleep(5 * (attempt + 1))
-            continue
-        response.raise_for_status()
-        return response.json()
+    with _request_lock:
+        for attempt in range(4):
+            wait = REQUEST_INTERVAL - (time.time() - _last_request)
+            if wait > 0:
+                time.sleep(wait)
+            _last_request = time.time()
+            response = _client.get(API_ROOT + path, params={**params, "fmt": "json"})
+            if response.status_code == 503:
+                time.sleep(5 * (attempt + 1))
+                continue
+            response.raise_for_status()
+            return response.json()
     raise RuntimeError("MusicBrainz перегружен (503)")
+
+
+def _get(params: dict) -> dict:
+    return get_json("release/", params)
 
 
 def _credits(release: dict) -> list[dict]:

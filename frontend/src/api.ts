@@ -73,6 +73,28 @@ export interface ArtistDetails {
   appears_on: Album[]
 }
 
+export interface ExternalRelease {
+  id: string
+  title: string
+  type: string | null
+  secondary: string[]
+  year: number | null
+  owned: boolean
+}
+
+export interface ArtistExternal {
+  available: boolean
+  type?: string | null
+  country?: string | null
+  begin_area?: string | null
+  begin?: number | null
+  end?: number | null
+  genres?: string[]
+  links?: { label: string; url: string }[]
+  bio?: { text: string; url: string | null; lang: string } | null
+  releases?: ExternalRelease[]
+}
+
 export interface MbStatus {
   running: boolean
   processed: number
@@ -254,6 +276,7 @@ export const api = {
   search: (q: string) => get<SearchResult>(`/api/search?q=${encodeURIComponent(q)}`),
   randomTracks: (limit = 50) => get<Track[]>(`/api/tracks/random?limit=${limit}`),
   artistTracks: (id: number | string) => get<Track[]>(`/api/artists/${id}/tracks`),
+  artistExternal: (id: number | string) => get<ArtistExternal>(`/api/artists/${id}/external`),
   musicbrainzStatus: () => get<MbStatus>('/api/musicbrainz/status'),
   musicbrainzSync: (force = false) => post<{ started: boolean }>(`/api/musicbrainz/sync?force=${force}`),
   scanStatus: () => get<ScanStatus>('/api/library/status'),

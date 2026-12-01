@@ -1,13 +1,23 @@
+import re
 import sqlite3
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
-from .. import covers, musicbrainz, scanner
+from .. import artist_info, covers, musicbrainz, scanner
+from ..library_build import album_base_key
 from ..db import get_db, normalize
 
 router = APIRouter(prefix="/api", tags=["library"])
+
+TRANSLIT = str.maketrans({
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ж": "zh", "з": "z", "и": "i", "й": "y",
+    "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
+    "ф": "f", "х": "h", "ц": "c", "ч": "ch", "ш": "sh", "щ": "sch", "ъ": "", "ы": "y", "ь": "", "э": "e",
+    "ю": "yu", "я": "ya",
+})
+VOLUME_RE = re.compile(r"(vol(ume)?|част[ьи]|pt|part)(?=\d)")
 
 ALBUM_COLUMNS = """
     a.id, a.title, a.year, a.has_cover, substr(a.key, 1, 10) AS cover_v, a.added_at, a.artist_id,
@@ -94,6 +104,43 @@ def get_artist(artist_id: int, db: sqlite3.Connection = Depends(get_db)) -> dict
         ))
 
     return {**dict(artist), "albums": primary_albums(own_groups), "appears_on": primary_albums(feature_groups)}
+
+
+@router.get("/artists/{artist_id}/external")
+def artist_external(artist_id: int, db: sqlite3.Connection = Depends(get_db)) -> dict:
+    artist = db.execute("SELECT mbid FROM artists WHERE id = ?", (artist_id,)).fetchone()
+    if artist is None:
+        raise HTTPException(404, "artist not found")
+    if not artist["mbid"]:
+        return {"available": False}
+    info = artist_info.get(artist["mbid"])
+    if info is None:
+        return {"available": False}
+    local = db.execute(
+        """SELECT DISTINCT a.title, a.mb_release_group_id FROM albums a
+           WHERE a.id IN (SELECT album_id FROM album_artists WHERE artist_id = ?)
+              OR a.id IN (SELECT t.album_id FROM tracks t JOIN track_artists ta ON ta.track_id = t.id WHERE ta.artist_id = ?)""",
+        (artist_id, artist_id),
+    ).fetchall()
+    group_ids = {row["mb_release_group_id"] for row in local if row["mb_release_group_id"]}
+    title_keys = {_release_key(row["title"]) for row in local}
+    releases = [
+        {**release, "owned": release["id"] in group_ids or _release_key(release["title"]) in title_keys}
+        for release in info["releases"]
+    ]
+    return {**info, "available": True, "releases": releases}
+
+
+def _release_key(title: str) -> str:
+    return VOLUME_RE.sub("", album_base_key(title).translate(TRANSLIT))
+
+
+@router.get("/mb/cover/{release_group_id}")
+def release_group_cover(release_group_id: str) -> Response:
+    data = artist_info.cover(release_group_id)
+    if data is None:
+        raise HTTPException(404, "no cover")
+    return Response(data, media_type=covers.sniff_media_type(data), headers={"Cache-Control": "public, max-age=604800"})
 
 
 @router.get("/artists/{artist_id}/tracks")

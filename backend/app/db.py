@@ -76,6 +76,12 @@ CREATE TABLE IF NOT EXISTS tracks (
     search TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS artist_info (
+    mbid TEXT PRIMARY KEY,
+    fetched_at REAL NOT NULL,
+    data TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS mb_cache (
     album_key TEXT PRIMARY KEY,
     checked_at REAL NOT NULL,
