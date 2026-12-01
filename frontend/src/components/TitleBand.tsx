@@ -5,6 +5,8 @@ const GAP = 0.6
 const MAX_VH = 0.1
 const MAX_PX = 140
 const SIDE_PADDING = 32
+const DOCK_WIDTH = 560
+const MOBILE = 760
 
 export function TitleBand({ artist, title }: { artist: string; title: string }) {
   const rootRef = useRef<HTMLDivElement>(null)
@@ -21,9 +23,13 @@ export function TitleBand({ artist, title }: { artist: string; title: string }) 
         return
       }
       root.style.setProperty('--band-size', `${BASE}px`)
-      const total = left.getBoundingClientRect().width + right.getBoundingClientRect().width + BASE * GAP
+      const leftWidth = left.getBoundingClientRect().width
+      const rightWidth = right.getBoundingClientRect().width
       const available = root.clientWidth - SIDE_PADDING * 2
-      const fitted = (BASE * available) / Math.max(1, total)
+      const docked = window.innerWidth > MOBILE
+      const fitted = docked
+        ? (BASE * (available - DOCK_WIDTH) / 2) / Math.max(1, leftWidth, rightWidth)
+        : (BASE * available) / Math.max(1, leftWidth + rightWidth + BASE * GAP)
       setSize(Math.min(fitted, Math.min(MAX_PX, window.innerHeight * MAX_VH)))
     }
     measure()

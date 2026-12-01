@@ -53,6 +53,10 @@ export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose:
       <Backdrop src={cover} className="now-playing__backdrop" />
       <SpectrumBars colors={lines?.colors ?? []} active={playing} />
       <TitleBand artist={current.artist} title={current.title} />
+      <div className="now-playing__dock">
+        <ProgressBar />
+        <Controls large />
+      </div>
 
       <div className="now-playing__header">
         <button className="icon-button" onClick={onClose} aria-label="Свернуть" title="Свернуть (Esc)">
