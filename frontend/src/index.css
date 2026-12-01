@@ -2788,17 +2788,10 @@ h2 {
 .home-hero {
   display: flex;
   flex-direction: column;
-  gap: 22px;
-  min-height: min(36vh, 320px);
-  justify-content: center;
-  margin: 8px 0 36px;
-  transition: min-height 0.3s;
+  gap: 14px;
+  margin: 0 0 22px;
 }
 
-.home-hero--compact {
-  min-height: 0;
-  margin-bottom: 24px;
-}
 
 
 .home-search {
@@ -2890,9 +2883,6 @@ h2 {
   font-weight: 700;
 }
 
-.home-shelf {
-  margin-bottom: 40px;
-}
 
 .shelf {
   display: flex;
@@ -2911,14 +2901,10 @@ h2 {
   scroll-snap-align: start;
 }
 
-.home .artist-mosaic {
-  opacity: 0.14;
-}
 
 @media (max-width: 760px) {
   .home-hero {
-    min-height: 0;
-    margin-top: 12px;
+    margin-top: 4px;
   }
 
   .home-search {
@@ -2943,6 +2929,217 @@ h2 {
   }
 }
 
-.home:has(.home-hero--compact) .artist-mosaic {
+
+.content:has(.home--fit) {
+  padding-bottom: 0;
+}
+
+.home--fit {
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.home-search {
+  max-width: none;
+}
+
+.home-random {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 8px 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.home-random:hover {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.tile-wall {
+  display: grid;
+}
+
+.tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  animation: tile-in 0.5s ease both;
+}
+
+.tile .cover {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  transition: transform 0.35s ease, filter 0.35s ease;
+}
+
+.tile {
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  outline: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  outline-offset: -1px;
+}
+
+.tile--featured {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+.tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0.25) 38%, rgb(0 0 0 / 0) 60%);
+  transition: opacity 0.25s;
+}
+
+.tile:hover .cover {
+  transform: scale(1.05);
+}
+
+.tile:hover {
+  outline-color: var(--accent);
+}
+
+.tile__info {
+  position: absolute;
+  left: 12px;
+  right: 56px;
+  bottom: 10px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tile__badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tile--featured .tile__info {
+  left: 20px;
+  right: 84px;
+  bottom: 18px;
+}
+
+.tile--featured .tile__title {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2vw, 34px);
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.tile--featured .tile__artist {
+  font-size: 14px;
+}
+
+.tile--featured .tile__play {
+  width: 56px;
+  height: 56px;
+  right: 18px;
+  bottom: 18px;
+  opacity: 1;
+  transform: none;
+}
+
+.tile--featured .tile__badge {
+  top: 16px;
+  left: 16px;
+  font-size: 12px;
+}
+
+.tile__title {
+  overflow: hidden;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile__artist {
+  overflow: hidden;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile__play {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 0.25s, transform 0.25s;
+}
+
+.tile:hover .tile__play {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@media (max-width: 760px) {
+  .tile {
+    border-radius: 8px;
+  }
+
+  .home-random {
+    margin-left: 0;
+  }
+}
+
+.home .artist-mosaic {
+  opacity: 0.16;
+}
+
+.home:not(.home--fit) .artist-mosaic {
   opacity: 0.06;
+}
+
+.tile-wall {
+  grid-auto-flow: dense;
 }

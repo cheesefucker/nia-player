@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { api, streamUrl, trackCover } from '../api'
+import { api, isYoutube, streamUrl, trackCover } from '../api'
 import type { Quality, Track } from '../api'
 import { connectAnalyser } from '../audioAnalyser'
+import { recordAlbum } from '../history'
 
 type RepeatMode = 'off' | 'all' | 'one'
 
@@ -498,6 +499,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
     })
   }, [current, toggle, next, prev, seek])
+
+  useEffect(() => {
+    if (playing && current && !isYoutube(current) && current.album_id) {
+      recordAlbum(current.album_id)
+    }
+  }, [playing, current])
 
   useEffect(() => {
     if ('mediaSession' in navigator) {
