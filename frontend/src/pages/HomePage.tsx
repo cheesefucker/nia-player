@@ -40,6 +40,7 @@ interface Placement {
   row: number
   width: number
   height: number
+  delay: number
 }
 
 type TileKind = 'big' | 'wide' | 'tall' | 'small'
@@ -221,7 +222,7 @@ function TileWall({ picks }: { picks: Pick[] }) {
             style={{
               gridColumn: `${placement.column + 1} / span ${placement.width}`,
               gridRow: `${placement.row + 1} / span ${placement.height}`,
-              animationDelay: `${Math.min(index, 40) * 18}ms`,
+              animationDelay: `${placement.delay}ms`,
             }}
           >
             <span className="tile__art">
@@ -303,7 +304,7 @@ function pack(columns: number, rows: number, seed: number): Placement[] {
           taken[y][x] = true
         }
       }
-      placements.push({ column, row, width, height })
+      placements.push({ column, row, width, height, delay: Math.round(random() * 600) })
     }
   }
   return placements

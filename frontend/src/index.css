@@ -2973,7 +2973,7 @@ h2 {
   position: relative;
   overflow: hidden;
   border-radius: 12px;
-  animation: tile-in 0.5s ease both;
+  animation: pop-in 0.5s var(--ease-spring) both;
 }
 
 .tile .cover {
