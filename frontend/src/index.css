@@ -1515,10 +1515,9 @@ body.no-scroll {
 }
 
 .page-backdrop {
-  --lines-fade: linear-gradient(to bottom, #000 35%, transparent);
-  position: absolute;
-  inset: 0 0 auto;
-  height: 820px;
+  --lines-fade: linear-gradient(to bottom, #000 55%, rgb(0 0 0 / 0.55));
+  position: fixed;
+  inset: 0 0 0 var(--sidebar-width);
   z-index: -1;
 }
 
@@ -2000,7 +1999,7 @@ a.now-playing__artist:hover,
 
 @media (max-width: 760px) {
   .page-backdrop {
-    height: 560px;
+    left: 0;
   }
 
   .detail-header {
