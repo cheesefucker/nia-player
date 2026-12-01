@@ -2,20 +2,22 @@ import { useParams } from 'react-router-dom'
 import { api, coverUrl } from '../api'
 import type { Track } from '../api'
 import { AlbumGrid } from '../components/AlbumCard'
-import { Backdrop } from '../components/Backdrop'
-import { Cover } from '../components/Cover'
+import { ArtistMosaic } from '../components/ArtistMosaic'
 import { Icon } from '../components/Icon'
 import { usePlayer } from '../player/PlayerContext'
-import { THEME_PRIORITY, useCoverTheme } from '../coverTheme'
+import { useCombinedCenters } from '../artistPalette'
+import { COVER_SEPARATOR, THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useFetch } from '../useFetch'
 
 export function ArtistPage() {
   const { id = '' } = useParams()
   const { playTracks } = usePlayer()
   const artist = useFetch(() => api.artist(id), [id])
-  const coverAlbum = artist.data ? artist.data.albums.find((a) => a.has_cover) ?? artist.data.appears_on.find((a) => a.has_cover) : undefined
-  const backdrop = coverAlbum ? coverUrl(coverAlbum.id, coverAlbum.cover_v) : null
-  useCoverTheme(backdrop, THEME_PRIORITY.page)
+  const own = artist.data ? artist.data.albums.filter((a) => a.has_cover) : []
+  const source = own.length > 0 ? own : artist.data ? artist.data.appears_on.filter((a) => a.has_cover) : []
+  const covers = source.map((a) => coverUrl(a.id, a.cover_v)).filter((url): url is string => url !== null)
+  useCoverTheme(covers.length > 0 ? covers.join(COVER_SEPARATOR) : null, THEME_PRIORITY.page)
+  const centers = useCombinedCenters(covers)
 
   if (!artist.data) {
     return <div className="page" />
@@ -29,9 +31,8 @@ export function ArtistPage() {
 
   return (
     <div className="page cover-theme">
-      <Backdrop src={backdrop} className="page-backdrop" />
-      <header className="detail-header">
-        <Cover albumId={coverAlbum?.id} version={coverAlbum?.cover_v} hasCover={!!coverAlbum} title={data.name} className="detail-header__cover detail-header__cover--round" />
+      <ArtistMosaic covers={covers} centers={centers} />
+      <header className="detail-header artist-header">
         <div className="detail-header__meta">
           <span className="eyebrow">Артист</span>
           <h1>{data.name}</h1>

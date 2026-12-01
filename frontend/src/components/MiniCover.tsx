@@ -3,7 +3,7 @@ import { displayColor, useCoverLines } from '../coverLines'
 import { CoverRemapContext, matchClusters } from '../coverRemap'
 import { hsl, toHsl } from '../coverTheme'
 
-export function MiniCover({ src }: { src: string | null }) {
+export function MiniCover({ src, className = 'album-card__mini' }: { src: string | null; className?: string }) {
   const target = useContext(CoverRemapContext)
   const lines = useCoverLines(target ? src : null)
 
@@ -25,7 +25,7 @@ export function MiniCover({ src }: { src: string | null }) {
     return null
   }
   return (
-    <div className="cover album-card__mini" style={{ background: art.background }}>
+    <div className={`cover ${className}`} style={{ background: art.background }}>
       <svg viewBox={`0 0 ${lines.width} ${lines.height}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <g className="album-card__mini-shapes">
           {lines.shapes.map((shape, i) => (

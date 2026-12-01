@@ -4,6 +4,8 @@ const SIZE = 32
 const HUE_BUCKETS = 18
 const TRANSITION = '0.7s ease'
 
+export const COVER_SEPARATOR = '\n'
+
 export const THEME_PRIORITY = {
   playing: 0,
   page: 1,
@@ -137,7 +139,7 @@ function readPixels(image: HTMLImageElement): Uint8ClampedArray | null {
   return context.getImageData(0, 0, SIZE, SIZE).data
 }
 
-function loadPixels(url: string): Promise<Uint8ClampedArray | null> {
+export function loadPixels(url: string): Promise<Uint8ClampedArray | null> {
   if (pixelCache.has(url)) {
     return Promise.resolve(pixelCache.get(url) ?? null)
   }
@@ -244,10 +246,22 @@ export function useCoverThemeRoot(): void {
       return
     }
     let cancelled = false
-    loadPixels(url).then((pixels) => {
-      if (!cancelled) {
-        applyPalette(buildPalette(pixels ? seedFromPixels(pixels) : DEFAULT_SEED))
+    Promise.all(url.split(COVER_SEPARATOR).map(loadPixels)).then((results) => {
+      const loaded = results.filter((pixels): pixels is Uint8ClampedArray => pixels !== null)
+      if (cancelled) {
+        return
       }
+      if (loaded.length === 0) {
+        applyPalette(buildPalette(DEFAULT_SEED))
+        return
+      }
+      const merged = new Uint8ClampedArray(loaded.reduce((sum, pixels) => sum + pixels.length, 0))
+      let offset = 0
+      for (const pixels of loaded) {
+        merged.set(pixels, offset)
+        offset += pixels.length
+      }
+      applyPalette(buildPalette(seedFromPixels(merged)))
     })
     return () => {
       cancelled = true
