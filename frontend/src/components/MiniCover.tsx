@@ -3,9 +3,10 @@ import { displayColor, useCoverLines } from '../coverLines'
 import { CoverRemapContext, matchClusters } from '../coverRemap'
 import { hsl, toHsl } from '../coverTheme'
 
-export function MiniCover({ src, className = 'album-card__mini' }: { src: string | null; className?: string }) {
-  const target = useContext(CoverRemapContext)
-  const lines = useCoverLines(target ? src : null)
+export function MiniCover({ src, className = 'album-card__mini', native = false }: { src: string | null; className?: string; native?: boolean }) {
+  const context = useContext(CoverRemapContext)
+  const lines = useCoverLines(native || context ? src : null)
+  const target = native ? lines?.centers ?? null : context
 
   const art = useMemo(() => {
     if (!lines || !target || lines.centers.length !== target.length) {

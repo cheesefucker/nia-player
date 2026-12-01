@@ -5,7 +5,6 @@ import { AlbumGrid } from '../components/AlbumCard'
 import { ArtistMosaic } from '../components/ArtistMosaic'
 import { Icon } from '../components/Icon'
 import { usePlayer } from '../player/PlayerContext'
-import { useCombinedCenters } from '../artistPalette'
 import { COVER_SEPARATOR, THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useFetch } from '../useFetch'
 
@@ -17,7 +16,6 @@ export function ArtistPage() {
   const source = own.length > 0 ? own : artist.data ? artist.data.appears_on.filter((a) => a.has_cover) : []
   const covers = source.map((a) => coverUrl(a.id, a.cover_v)).filter((url): url is string => url !== null)
   useCoverTheme(covers.length > 0 ? covers.join(COVER_SEPARATOR) : null, THEME_PRIORITY.page)
-  const centers = useCombinedCenters(covers)
 
   if (!artist.data) {
     return <div className="page" />
@@ -31,7 +29,7 @@ export function ArtistPage() {
 
   return (
     <div className="page cover-theme">
-      <ArtistMosaic covers={covers} centers={centers} />
+      <ArtistMosaic covers={covers} />
       <header className="detail-header artist-header">
         <div className="detail-header__meta">
           <span className="eyebrow">Артист</span>
