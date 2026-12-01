@@ -66,10 +66,20 @@ function release(key: string): void {
   }
 }
 
-export function MiniCover({ src, className = 'album-card__mini', native = false }: { src: string | null; className?: string; native?: boolean }) {
+export function MiniCover({
+  src,
+  className = 'album-card__mini',
+  native = false,
+  always = false,
+}: {
+  src: string | null
+  className?: string
+  native?: boolean
+  always?: boolean
+}) {
   const context = useContext(CoverRemapContext)
   const stylizedEnabled = useStylizedCovers()
-  const active = native ? stylizedEnabled : !!context
+  const active = native ? stylizedEnabled || always : !!context
   const lines = useCoverLines(active ? src : null)
   const target = native ? lines?.centers ?? null : context
   const ready = active && !!lines && !!target && lines.centers.length === target.length

@@ -12,7 +12,7 @@ export function ArtistMosaic({ covers }: { covers: string[] }) {
       <div className="artist-mosaic__grid">
         {tiles.map((src, i) => (
           <div key={i} className="artist-mosaic__cell">
-            <MiniCover src={src} className="artist-mosaic__tile" native />
+            <MiniCover src={src} className="artist-mosaic__tile" native always />
           </div>
         ))}
       </div>
