@@ -3731,9 +3731,15 @@ img.artist-mosaic__tile {
 .now-playing__marquee-track {
   display: flex;
   width: max-content;
-  animation: marquee 48s linear infinite, route-fade 0.8s var(--ease-out) both;
+  animation: marquee var(--marquee-duration, 48s) linear infinite, route-fade 0.8s var(--ease-out) both;
 }
 
+.now-playing__marquee-probe {
+  position: absolute;
+  visibility: hidden;
+}
+
+.now-playing__marquee-probe,
 .now-playing__marquee-track span {
   padding-right: 0.5em;
   font-family: var(--font-display);
