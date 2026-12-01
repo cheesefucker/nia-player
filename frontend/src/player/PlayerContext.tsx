@@ -106,6 +106,44 @@ function resumeOnGesture(audio: HTMLAudioElement, onSettled: () => void): void {
   events.forEach((name) => window.addEventListener(name, onGesture, true))
 }
 
+function applyMediaMetadata(track: Track | null): void {
+  if (!('mediaSession' in navigator) || !track) {
+    return
+  }
+  const cover = trackCover(track)
+  const artworkUrl = cover ? new URL(cover, location.origin).href : null
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: track.title,
+    artist: track.artist,
+    album: track.album ?? '',
+    artwork: artworkUrl
+      ? [
+          { src: artworkUrl, sizes: '512x512' },
+          { src: artworkUrl, sizes: '256x256' },
+        ]
+      : [],
+  })
+}
+
+function applyPositionState(audio: HTMLAudioElement, fallbackDuration: number): void {
+  if (!('mediaSession' in navigator) || !('setPositionState' in navigator.mediaSession)) {
+    return
+  }
+  const duration = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : fallbackDuration
+  if (!(duration > 0)) {
+    return
+  }
+  try {
+    navigator.mediaSession.setPositionState({
+      duration,
+      playbackRate: audio.playbackRate || 1,
+      position: Math.min(Math.max(0, audio.currentTime), duration),
+    })
+  } catch {
+    navigator.mediaSession.setPositionState()
+  }
+}
+
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const persisted = useMemo(() => loadPersisted(), [])
   const initialResume = useMemo(() => loadResume(), [])
@@ -130,10 +168,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const lastSaveRef = useRef(0)
   const fallbackDurationRef = useRef(0)
   const currentKeyRef = useRef<string | null>(null)
+  const currentTrackRef = useRef<Track | null>(null)
 
   const current = queue[index] ?? null
   fallbackDurationRef.current = current?.duration ?? 0
   currentKeyRef.current = trackKey(current)
+  currentTrackRef.current = current
 
   useEffect(() => {
     const data: Persisted = { queue, index, volume, quality, repeat, shuffle }
@@ -245,6 +285,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setPlaying(true)
       saveResume()
     }
+    const onPlaying = () => {
+      applyMediaMetadata(currentTrackRef.current)
+      applyPositionState(audio, fallbackDurationRef.current)
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.playbackState = 'playing'
+      }
+    }
+    const onPositionChange = () => {
+      applyPositionState(audio, fallbackDurationRef.current)
+    }
     const onPause = () => {
       setPlaying(false)
       saveResume()
@@ -262,6 +312,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.addEventListener('timeupdate', onTime)
     audio.addEventListener('timeupdate', onProgress)
     audio.addEventListener('seeked', saveResume)
+    audio.addEventListener('seeked', onPositionChange)
+    audio.addEventListener('durationchange', onPositionChange)
+    audio.addEventListener('playing', onPlaying)
     window.addEventListener('pagehide', saveResume)
     audio.addEventListener('durationchange', onTime)
     audio.addEventListener('play', onPlay)
@@ -272,6 +325,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener('timeupdate', onTime)
       audio.removeEventListener('timeupdate', onProgress)
       audio.removeEventListener('seeked', saveResume)
+      audio.removeEventListener('seeked', onPositionChange)
+      audio.removeEventListener('durationchange', onPositionChange)
+      audio.removeEventListener('playing', onPlaying)
       window.removeEventListener('pagehide', saveResume)
       audio.removeEventListener('durationchange', onTime)
       audio.removeEventListener('play', onPlay)
@@ -420,17 +476,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!('mediaSession' in navigator) || !current) {
       return
     }
-    const cover = trackCover(current)
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: current.title,
-      artist: current.artist,
-      album: current.album,
-      artwork: cover ? [{ src: new URL(cover, location.origin).href, sizes: '512x512' }] : [],
-    })
+    applyMediaMetadata(current)
     navigator.mediaSession.setActionHandler('play', toggle)
     navigator.mediaSession.setActionHandler('pause', toggle)
     navigator.mediaSession.setActionHandler('nexttrack', next)
     navigator.mediaSession.setActionHandler('previoustrack', prev)
+    navigator.mediaSession.setActionHandler('stop', () => audioRef.current.pause())
     navigator.mediaSession.setActionHandler('seekto', (details) => {
       if (details.seekTime !== undefined) {
         seek(details.seekTime)
