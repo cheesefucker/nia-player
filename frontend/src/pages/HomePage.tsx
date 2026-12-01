@@ -72,7 +72,6 @@ export function HomePage() {
     <div className="page home">
       <ArtistMosaic covers={mosaic} />
       <section className={`home-hero ${trimmed ? 'home-hero--compact' : ''}`}>
-        {!trimmed && <h1 className="home-hero__title">Что послушаем?</h1>}
         <label className="home-search">
           <Icon name="search" size={22} />
           <input
