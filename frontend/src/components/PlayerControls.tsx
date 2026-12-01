@@ -43,7 +43,7 @@ export function Controls({ large = false }: { large?: boolean }) {
       <button className="icon-button" onClick={prev} aria-label="Назад">
         <Icon name="prev" size={large ? 30 : 22} />
       </button>
-      <button className="play-button" onClick={toggle} aria-label={playing ? 'Пауза' : 'Играть'}>
+      <button className="play-button" data-toggle-play onClick={toggle} aria-label={playing ? 'Пауза' : 'Играть'}>
         <Icon name={playing ? 'pause' : 'play'} size={large ? 32 : 22} />
       </button>
       <button className="icon-button" onClick={next} aria-label="Вперёд">

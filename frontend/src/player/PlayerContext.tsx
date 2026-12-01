@@ -38,6 +38,8 @@ interface PlayerTime {
 }
 
 const STORAGE_KEY = 'ponos.player.v2'
+const RESUME_KEY = 'ponos.player.resume'
+const RESUME_SAVE_INTERVAL = 2000
 
 const PlayerContext = createContext<PlayerState | null>(null)
 const PlayerTimeContext = createContext<PlayerTime>({ position: 0, duration: 0 })
@@ -48,6 +50,26 @@ interface Persisted {
   volume: number
   quality: Quality
   repeat: RepeatMode
+  shuffle: boolean
+}
+
+interface Resume {
+  key: string
+  position: number
+  playing: boolean
+}
+
+function trackKey(track: Track | null): string | null {
+  return track ? `${track.source ?? 'local'}:${track.video_id ?? track.id}` : null
+}
+
+function loadResume(): Resume | null {
+  try {
+    const resume = JSON.parse(localStorage.getItem(RESUME_KEY) ?? 'null') as Resume | null
+    return resume && typeof resume.key === 'string' && typeof resume.position === 'number' ? resume : null
+  } catch {
+    return null
+  }
 }
 
 function loadPersisted(): Partial<Persisted> {
@@ -67,8 +89,26 @@ function shuffled<T>(items: T[]): T[] {
   return result
 }
 
+function resumeOnGesture(audio: HTMLAudioElement, onSettled: () => void): void {
+  const events = ['pointerdown', 'keydown'] as const
+  const stop = () => {
+    onSettled()
+    events.forEach((name) => window.removeEventListener(name, onGesture, true))
+  }
+  const onGesture = (event: Event) => {
+    stop()
+    const target = event.target as Element | null
+    if (target?.closest?.('[data-toggle-play]') || !audio.paused) {
+      return
+    }
+    audio.play().catch(() => undefined)
+  }
+  events.forEach((name) => window.addEventListener(name, onGesture, true))
+}
+
 export function PlayerProvider({ children }: { children: ReactNode }) {
-  const persisted = useMemo(loadPersisted, [])
+  const persisted = useMemo(() => loadPersisted(), [])
+  const initialResume = useMemo(() => loadResume(), [])
   const audioRef = useRef<HTMLAudioElement>(new Audio())
   const loadedTrackRef = useRef<string | null>(null)
   const unshuffledRef = useRef<Track[] | null>(null)
@@ -76,23 +116,40 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<Track[]>(persisted.queue ?? [])
   const [index, setIndex] = useState(persisted.index ?? 0)
   const [playing, setPlaying] = useState(false)
-  const [shuffle, setShuffle] = useState(false)
+  const [shuffle, setShuffle] = useState(persisted.shuffle ?? false)
   const [repeat, setRepeat] = useState<RepeatMode>(persisted.repeat ?? 'off')
   const [volume, setVolumeState] = useState(persisted.volume ?? 1)
   const [quality, setQualityState] = useState<Quality>(persisted.quality ?? 'original')
   const [time, setTime] = useState<PlayerTime>({ position: 0, duration: 0 })
   const [radioLoading, setRadioLoading] = useState(false)
   const [radioError, setRadioError] = useState<string | null>(null)
-  const autoplayRef = useRef(false)
+  const autoplayRef = useRef(initialResume?.playing ?? false)
+  const resumeRef = useRef<Resume | null>(initialResume)
+  const restoringRef = useRef(false)
+  const awaitingGestureRef = useRef(false)
+  const lastSaveRef = useRef(0)
   const fallbackDurationRef = useRef(0)
+  const currentKeyRef = useRef<string | null>(null)
 
   const current = queue[index] ?? null
   fallbackDurationRef.current = current?.duration ?? 0
+  currentKeyRef.current = trackKey(current)
 
   useEffect(() => {
-    const data: Persisted = { queue, index, volume, quality, repeat }
+    const data: Persisted = { queue, index, volume, quality, repeat, shuffle }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
-  }, [queue, index, volume, quality, repeat])
+  }, [queue, index, volume, quality, repeat, shuffle])
+
+  const saveResume = useCallback(() => {
+    const key = currentKeyRef.current
+    const audio = audioRef.current
+    if (!key || restoringRef.current) {
+      return
+    }
+    lastSaveRef.current = Date.now()
+    const resume: Resume = { key, position: audio.currentTime, playing: awaitingGestureRef.current || !audio.paused }
+    localStorage.setItem(RESUME_KEY, JSON.stringify(resume))
+  }, [])
 
   useEffect(() => {
     audioRef.current.volume = volume
@@ -111,9 +168,33 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
     loadedTrackRef.current = source
     audio.src = source
-    setTime({ position: 0, duration: current.duration ?? 0 })
+    const resume = resumeRef.current
+    resumeRef.current = null
+    const position = resume && resume.key === trackKey(current) ? resume.position : 0
+    setTime({ position, duration: current.duration ?? 0 })
+    restoringRef.current = position > 0
+    if (position > 0) {
+      audio.addEventListener(
+        'loadedmetadata',
+        () => {
+          if (loadedTrackRef.current === source) {
+            audio.currentTime = position
+            restoringRef.current = false
+          }
+        },
+        { once: true },
+      )
+    }
     if (autoplayRef.current) {
-      audio.play().catch(() => setPlaying(false))
+      audio.play().catch((error: Error) => {
+        setPlaying(false)
+        if (error.name === 'NotAllowedError' && !awaitingGestureRef.current) {
+          awaitingGestureRef.current = true
+          resumeOnGesture(audio, () => {
+            awaitingGestureRef.current = false
+          })
+        }
+      })
     }
   }, [current, quality])
 
@@ -160,14 +241,28 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         duration: isFinite(audio.duration) && audio.duration > 0 ? audio.duration : fallbackDurationRef.current,
       })
     }
-    const onPlay = () => setPlaying(true)
-    const onPause = () => setPlaying(false)
+    const onPlay = () => {
+      setPlaying(true)
+      saveResume()
+    }
+    const onPause = () => {
+      setPlaying(false)
+      saveResume()
+    }
+    const onProgress = () => {
+      if (Date.now() - lastSaveRef.current > RESUME_SAVE_INTERVAL) {
+        saveResume()
+      }
+    }
     const onEnded = () => advanceRef.current(1, true)
     const onError = () => {
       setPlaying(false)
       window.setTimeout(() => advanceRef.current(1, true), 1500)
     }
     audio.addEventListener('timeupdate', onTime)
+    audio.addEventListener('timeupdate', onProgress)
+    audio.addEventListener('seeked', saveResume)
+    window.addEventListener('pagehide', saveResume)
     audio.addEventListener('durationchange', onTime)
     audio.addEventListener('play', onPlay)
     audio.addEventListener('pause', onPause)
@@ -175,13 +270,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.addEventListener('error', onError)
     return () => {
       audio.removeEventListener('timeupdate', onTime)
+      audio.removeEventListener('timeupdate', onProgress)
+      audio.removeEventListener('seeked', saveResume)
+      window.removeEventListener('pagehide', saveResume)
       audio.removeEventListener('durationchange', onTime)
       audio.removeEventListener('play', onPlay)
       audio.removeEventListener('pause', onPause)
       audio.removeEventListener('ended', onEnded)
       audio.removeEventListener('error', onError)
     }
-  }, [])
+  }, [saveResume])
 
   const playTracks = useCallback((tracks: Track[], startIndex = 0) => {
     if (tracks.length === 0) {
@@ -310,7 +408,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   )
 
   const setQuality = useCallback((nextQuality: Quality) => {
+    const key = currentKeyRef.current
     autoplayRef.current = !audioRef.current.paused
+    if (key) {
+      resumeRef.current = { key, position: audioRef.current.currentTime, playing: autoplayRef.current }
+    }
     setQualityState(nextQuality)
   }, [])
 

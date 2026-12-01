@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { isYoutube, trackCover } from '../api'
 import { usePlayer } from '../player/PlayerContext'
 import { Cover } from './Cover'
@@ -7,11 +8,46 @@ import { NowPlaying } from './NowPlaying'
 import { Controls, MiniProgress, ProgressBar, TrackActions, VolumeControl } from './PlayerControls'
 import { QueuePanel } from './QueuePanel'
 
+const NOW_PLAYING_PARAM = 'np'
+
 export function PlayerBar() {
   const { current, playing, toggle, next, quality, setQuality, radioLoading, radioError } = usePlayer()
   const [queueOpen, setQueueOpen] = useState(false)
-  const [expanded, setExpanded] = useState(false)
-  const close = useCallback(() => setExpanded(false), [])
+  const [searchParams, setSearchParams] = useSearchParams()
+  const openedHereRef = useRef(false)
+  const expanded = searchParams.get(NOW_PLAYING_PARAM) === '1'
+
+  const open = useCallback(() => {
+    openedHereRef.current = true
+    setSearchParams((params) => {
+      params.set(NOW_PLAYING_PARAM, '1')
+      return params
+    })
+  }, [setSearchParams])
+
+  const close = useCallback(() => {
+    if (openedHereRef.current) {
+      openedHereRef.current = false
+      history.back()
+      return
+    }
+    setSearchParams(
+      (params) => {
+        params.delete(NOW_PLAYING_PARAM)
+        return params
+      },
+      { replace: true },
+    )
+  }, [setSearchParams])
+
+  const toggleExpanded = () => {
+    if (expanded) {
+      close()
+    } else {
+      open()
+    }
+  }
+
   const openQueue = useCallback(() => setQueueOpen(true), [])
 
   if (!current) {
@@ -22,7 +58,7 @@ export function PlayerBar() {
     <>
       <div className={`player-bar ${expanded ? 'player-bar--expanded' : ''}`}>
         <MiniProgress />
-        <div className="player-bar__track" onClick={() => setExpanded((e) => !e)} title={expanded ? 'Свернуть' : 'Сейчас играет'}>
+        <div className="player-bar__track" onClick={toggleExpanded} title={expanded ? 'Свернуть' : 'Сейчас играет'}>
           <div className="player-bar__art">
             <Cover src={trackCover(current)} title={current.album || current.title} className="player-bar__cover" />
             <span className="player-bar__expand">
@@ -60,7 +96,7 @@ export function PlayerBar() {
           </button>
           <button
             className={`icon-button ${expanded ? 'icon-button--on' : ''}`}
-            onClick={() => setExpanded((e) => !e)}
+            onClick={toggleExpanded}
             aria-label="Сейчас играет"
             title="Сейчас играет"
           >
@@ -72,6 +108,7 @@ export function PlayerBar() {
         <div className="player-bar__mobile-actions">
           <button
             className="icon-button"
+            data-toggle-play
             onClick={(e) => {
               e.stopPropagation()
               toggle()

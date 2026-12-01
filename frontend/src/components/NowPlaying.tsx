@@ -72,7 +72,7 @@ export function NowPlaying({ onClose, onOpenQueue }: { onClose: () => void; onOp
               {youtube ? (
                 <span className="now-playing__artist">{current.artist}</span>
               ) : (
-                <Link to={`/artists/${current.album_artist_id}`} onClick={onClose} className="now-playing__artist">
+                <Link to={`/artists/${current.album_artist_id}`} className="now-playing__artist">
                   {current.artist}
                 </Link>
               )}
@@ -81,7 +81,7 @@ export function NowPlaying({ onClose, onOpenQueue }: { onClose: () => void; onOp
                   {youtube ? (
                     current.album
                   ) : (
-                    <Link to={`/albums/${current.album_id}`} onClick={onClose}>
+                    <Link to={`/albums/${current.album_id}`}>
                       {current.album}
                     </Link>
                   )}
