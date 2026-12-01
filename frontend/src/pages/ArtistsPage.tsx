@@ -16,7 +16,9 @@ export function ArtistsPage() {
   return (
     <div className="page">
       <div className="section-header">
-        <h1>Артисты</h1>
+        <h1>
+          Артисты {artists.data && <span className="count">{visible.length}</span>}
+        </h1>
         <input className="input input--small" placeholder="Фильтр" value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
       <div className="artist-grid">

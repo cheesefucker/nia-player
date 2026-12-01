@@ -17,7 +17,9 @@ export function AlbumsPage() {
   return (
     <div className="page">
       <div className="section-header">
-        <h1>Альбомы</h1>
+        <h1>
+          Альбомы {albums.data && <span className="count">{albums.data.length}</span>}
+        </h1>
         <div className="chips">
           {SORTS.map((s) => (
             <button key={s.id} className={`chip ${sort === s.id ? 'chip--active' : ''}`} onClick={() => setSort(s.id)}>

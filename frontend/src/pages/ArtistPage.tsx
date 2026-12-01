@@ -1,7 +1,8 @@
 import { useParams } from 'react-router-dom'
-import { api } from '../api'
+import { api, coverUrl } from '../api'
 import type { Track } from '../api'
 import { AlbumGrid } from '../components/AlbumCard'
+import { Backdrop } from '../components/Backdrop'
 import { Cover } from '../components/Cover'
 import { Icon } from '../components/Icon'
 import { usePlayer } from '../player/PlayerContext'
@@ -18,6 +19,8 @@ export function ArtistPage() {
   const data = artist.data
   const coverAlbum = data.albums.find((a) => a.has_cover) ?? data.appears_on.find((a) => a.has_cover)
 
+  const backdrop = coverAlbum ? coverUrl(coverAlbum.id, coverAlbum.cover_v) : null
+
   const playAll = async (shuffle: boolean) => {
     const tracks: Track[] = await api.artistTracks(data.id)
     playTracks(shuffle ? [...tracks].sort(() => Math.random() - 0.5) : tracks)
@@ -25,6 +28,7 @@ export function ArtistPage() {
 
   return (
     <div className="page">
+      <Backdrop src={backdrop} className="page-backdrop" />
       <header className="detail-header">
         <Cover albumId={coverAlbum?.id} version={coverAlbum?.cover_v} hasCover={!!coverAlbum} title={data.name} className="detail-header__cover detail-header__cover--round" />
         <div className="detail-header__meta">

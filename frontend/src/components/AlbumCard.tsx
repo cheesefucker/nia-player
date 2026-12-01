@@ -32,9 +32,15 @@ export function AlbumCard({ album, showArtist = true }: { album: Album; showArti
   )
 }
 
-export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; showArtist?: boolean }) {
+interface AlbumGridProps {
+  albums: Album[]
+  showArtist?: boolean
+  clamp?: boolean
+}
+
+export function AlbumGrid({ albums, showArtist = true, clamp = false }: AlbumGridProps) {
   return (
-    <div className="album-grid">
+    <div className={`album-grid ${clamp ? 'album-grid--clamp' : ''}`}>
       {albums.map((album) => (
         <AlbumCard key={album.id} album={album} showArtist={showArtist} />
       ))}

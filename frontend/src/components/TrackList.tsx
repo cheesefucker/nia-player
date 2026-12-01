@@ -9,15 +9,25 @@ interface TrackListProps {
   tracks: Track[]
   showAlbum?: boolean
   showCover?: boolean
+  header?: boolean
 }
 
-export function TrackList({ tracks, showAlbum = false, showCover = false }: TrackListProps) {
+export function TrackList({ tracks, showAlbum = false, showCover = false, header = false }: TrackListProps) {
   const { current, playing, playTracks, addToQueue, startRadio } = usePlayer()
   const discs = new Set(tracks.map((t) => t.disc_no ?? 1))
   const multiDisc = discs.size > 1
 
   return (
     <div className="track-list">
+      {header && (
+        <div className="track-list__header">
+          <span>#</span>
+          <span>Название</span>
+          <span className="track-list__header-time">
+            <Icon name="clock" size={16} />
+          </span>
+        </div>
+      )}
       {tracks.map((track, i) => {
         const active = current?.id === track.id
         const showDisc = multiDisc && (i === 0 || (tracks[i - 1].disc_no ?? 1) !== (track.disc_no ?? 1))

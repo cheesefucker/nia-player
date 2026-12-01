@@ -1,7 +1,9 @@
 import { Fragment } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, formatLongDuration } from '../api'
+import { api, coverUrl, formatLongDuration } from '../api'
 import type { Edition } from '../api'
+import { AlbumGrid } from '../components/AlbumCard'
+import { Backdrop } from '../components/Backdrop'
 import { Cover } from '../components/Cover'
 import { Icon } from '../components/Icon'
 import { TrackList } from '../components/TrackList'
@@ -12,6 +14,8 @@ export function AlbumPage() {
   const { id = '' } = useParams()
   const { playTracks, addToQueue, playNext } = usePlayer()
   const album = useFetch(() => api.album(id), [id])
+  const artistId = album.data ? album.data.artists[0]?.id ?? album.data.artist_id : null
+  const artist = useFetch(() => (artistId ? api.artist(artistId) : Promise.resolve(null)), [artistId])
 
   if (album.error) {
     return <div className="page muted">Альбом не найден</div>
@@ -21,9 +25,12 @@ export function AlbumPage() {
   }
   const data = album.data
   const formats = [...new Set(data.tracks.map((t) => t.format.toUpperCase()))].join(', ')
+  const cover = data.has_cover ? coverUrl(data.id, data.cover_v) : null
+  const more = (artist.data?.albums ?? []).filter((a) => a.id !== data.id)
 
   return (
     <div className="page">
+      <Backdrop src={cover} className="page-backdrop" />
       <header className="detail-header">
         <Cover albumId={data.id} version={data.cover_v} hasCover={data.has_cover} title={data.title} className="detail-header__cover" />
         <div className="detail-header__meta">
@@ -64,14 +71,25 @@ export function AlbumPage() {
             <button className="button" onClick={() => playTracks([...data.tracks].sort(() => Math.random() - 0.5))}>
               <Icon name="shuffle" /> Вперемешку
             </button>
-            <button className="button" onClick={() => playNext(data.tracks)}>Следующим</button>
+            <button className="button" onClick={() => playNext(data.tracks)}>
+              <Icon name="next" size={16} /> Следующим
+            </button>
             <button className="button" onClick={() => addToQueue(data.tracks)}>
               <Icon name="plus" /> В очередь
             </button>
           </div>
         </div>
       </header>
-      <TrackList tracks={data.tracks} />
+      <TrackList tracks={data.tracks} header />
+      {more.length > 0 && artist.data && (
+        <section className="more-section">
+          <div className="section-header">
+            <h2>Ещё от {artist.data.name}</h2>
+            <Link to={`/artists/${artist.data.id}`} className="muted small">Все альбомы</Link>
+          </div>
+          <AlbumGrid albums={more} showArtist={false} />
+        </section>
+      )}
     </div>
   )
 }

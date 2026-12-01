@@ -354,3 +354,20 @@ export function formatBytes(bytes: number | null | undefined): string {
   }
   return `${size.toFixed(size >= 100 || unit === 0 ? 0 : 1)} ${units[unit]}`
 }
+
+export function trackQuality(track: Track): string[] {
+  if (isYoutube(track)) {
+    return ['YouTube']
+  }
+  const parts = [track.format.toUpperCase()]
+  if (track.bit_depth && track.bit_depth > 16) {
+    parts.push(`${track.bit_depth} bit`)
+  }
+  if (track.sample_rate) {
+    parts.push(`${(track.sample_rate / 1000).toFixed(1).replace('.0', '')} kHz`)
+  }
+  if (track.bitrate) {
+    parts.push(`${track.bitrate} kbps`)
+  }
+  return parts
+}
