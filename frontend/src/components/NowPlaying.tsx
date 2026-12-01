@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, formatDuration, isYoutube, trackCover, trackQuality } from '../api'
 import { usePlayer } from '../player/PlayerContext'
@@ -12,6 +12,7 @@ import { Controls, ProgressBar, TrackActions } from './PlayerControls'
 import { SpectrumBars } from './SpectrumBars'
 
 const UP_NEXT_LIMIT = 30
+const PANEL_KEY = 'ponos.nowPlayingPanel'
 
 export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose: () => void; onOpenQueue: () => void; closing?: boolean }) {
   const { current, queue, index, playAt, playing } = usePlayer()
@@ -19,6 +20,14 @@ export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose:
   const album = useFetch(() => (albumId ? api.album(albumId) : Promise.resolve(null)), [albumId])
   useCoverTheme(current ? trackCover(current) : null, THEME_PRIORITY.nowPlaying)
   const lines = useCoverLines(current ? trackCover(current) : null)
+  const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem(PANEL_KEY) !== '0')
+
+  const togglePanel = () => {
+    setPanelOpen((open) => {
+      localStorage.setItem(PANEL_KEY, open ? '0' : '1')
+      return !open
+    })
+  }
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -69,13 +78,17 @@ export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose:
         <button className="icon-button" onClick={onClose} aria-label="Свернуть" title="Свернуть (Esc)">
           <Icon name="down" size={26} />
         </button>
-        <span className="now-playing__label">сейчас играет</span>
-        <button className="icon-button now-playing__queue-button" onClick={onOpenQueue} aria-label="Очередь">
+        <button
+          className={`icon-button now-playing__queue-button ${panelOpen ? 'icon-button--on' : ''}`}
+          onClick={togglePanel}
+          aria-label="Информация и очередь"
+          title="Информация и очередь"
+        >
           <Icon name="queue" />
         </button>
       </div>
 
-      <div className="now-playing__body">
+      <div className={`now-playing__body ${panelOpen ? '' : 'is-panel-hidden'}`}>
         <div className="now-playing__art">
           <Cover src={cover} title={current.album || current.title} className={`now-playing__cover ${playing ? '' : 'now-playing__cover--paused'}`} />
         </div>

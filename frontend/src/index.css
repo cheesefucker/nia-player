@@ -3785,3 +3785,49 @@ img.artist-mosaic__tile {
     transform: translateX(-50%);
   }
 }
+
+@media (min-width: 761px) {
+  .now-playing__body {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding-right: calc(clamp(24px, 5vw, 96px) + 460px);
+    transition: padding-right 0.45s var(--ease-out);
+  }
+
+  .now-playing__body.is-panel-hidden {
+    padding-right: clamp(24px, 5vw, 96px);
+  }
+
+  .now-playing__side {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    width: 440px;
+    max-height: none;
+    padding: 24px 24px 24px 28px;
+    border-left: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+    background: color-mix(in srgb, var(--pal-crust) 72%, transparent);
+    justify-content: center;
+    transition: transform 0.45s var(--ease-out), opacity 0.3s;
+  }
+
+  .is-panel-hidden .now-playing__side {
+    transform: translateX(100%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .now-playing__side .up-next {
+    flex: 0 1 auto;
+    min-height: 0;
+    background: none;
+    border: none;
+    padding: 0;
+  }
+
+  .now-playing__header {
+    justify-content: space-between;
+  }
+}
