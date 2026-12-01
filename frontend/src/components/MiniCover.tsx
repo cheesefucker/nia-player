@@ -3,6 +3,7 @@ import type { CoverLines, Rgb } from '../coverLines'
 import { displayColor, useCoverLines } from '../coverLines'
 import { CoverRemapContext, matchClusters } from '../coverRemap'
 import { hsl, toHsl } from '../color'
+import { installDissolve } from '../dissolve'
 
 const FALLBACK = '#8c8c8c'
 const STROKE_TIERS: Record<number, { width: number; opacity: number }> = {
@@ -10,6 +11,8 @@ const STROKE_TIERS: Record<number, { width: number; opacity: number }> = {
   2: { width: 1.5, opacity: 1 },
 }
 const images = new Map<string, { url: string; users: number }>()
+
+installDissolve()
 
 function buildSvg(lines: CoverLines, target: Rgb[]): string {
   const mapping = matchClusters(lines.centers, lines.weights, target)
