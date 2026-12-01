@@ -212,7 +212,7 @@ function TileWall({ picks }: { picks: Pick[] }) {
           : undefined
       }
     >
-      {items.map(({ placement, pick: { album, reason } }, index) => {
+      {items.map(({ placement, pick: { album, reason } }) => {
         const kind = tileKind(placement)
         return (
           <Link
