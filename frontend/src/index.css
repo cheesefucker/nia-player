@@ -3277,3 +3277,335 @@ h2 {
     display: none;
   }
 }
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.route {
+  animation: route-fade 0.35s var(--ease-out) both;
+}
+
+.page > :is(header, section, h1, h2, .section-header, .track-list, .album-grid, .detail-header, .artist-hero, .home-hero, .tile-wall, .card, .notice, .search-results) {
+  animation: rise-in 0.5s var(--ease-out) both;
+}
+
+.page > :nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.page > :nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.page > :nth-child(4) {
+  animation-delay: 120ms;
+}
+
+.page > :nth-child(5) {
+  animation-delay: 160ms;
+}
+
+.page > :nth-child(n + 6) {
+  animation-delay: 200ms;
+}
+
+.album-grid > *,
+.shelf > *,
+.discography__year,
+.missing__row > *,
+.artist-stats > *,
+.artist-about__links > *,
+.track-list > .track-row {
+  animation: rise-in 0.45s var(--ease-out) both;
+}
+
+.album-grid > :nth-child(1),
+.track-list > .track-row:nth-child(1) { animation-delay: 60ms; }
+.album-grid > :nth-child(2),
+.track-list > .track-row:nth-child(2) { animation-delay: 90ms; }
+.album-grid > :nth-child(3),
+.track-list > .track-row:nth-child(3) { animation-delay: 120ms; }
+.album-grid > :nth-child(4),
+.track-list > .track-row:nth-child(4) { animation-delay: 150ms; }
+.album-grid > :nth-child(5),
+.track-list > .track-row:nth-child(5) { animation-delay: 180ms; }
+.album-grid > :nth-child(6),
+.track-list > .track-row:nth-child(6) { animation-delay: 210ms; }
+.album-grid > :nth-child(7),
+.track-list > .track-row:nth-child(7) { animation-delay: 240ms; }
+.album-grid > :nth-child(8),
+.track-list > .track-row:nth-child(8) { animation-delay: 270ms; }
+.album-grid > :nth-child(9),
+.track-list > .track-row:nth-child(9) { animation-delay: 300ms; }
+.album-grid > :nth-child(10),
+.track-list > .track-row:nth-child(10) { animation-delay: 330ms; }
+.album-grid > :nth-child(n + 11),
+.track-list > .track-row:nth-child(n + 11) { animation-delay: 360ms; }
+
+.artist-stats > :nth-child(2),
+.discography__year:nth-child(2),
+.missing__row > :nth-child(2),
+.shelf > :nth-child(2) { animation-delay: 50ms; }
+.artist-stats > :nth-child(3),
+.discography__year:nth-child(3),
+.missing__row > :nth-child(3),
+.shelf > :nth-child(3) { animation-delay: 100ms; }
+.artist-stats > :nth-child(4),
+.discography__year:nth-child(4),
+.missing__row > :nth-child(4),
+.shelf > :nth-child(4) { animation-delay: 150ms; }
+.discography__year:nth-child(n + 5),
+.missing__row > :nth-child(n + 5),
+.shelf > :nth-child(n + 5) { animation-delay: 200ms; }
+
+.cover {
+  transition: opacity 0.4s var(--ease-out), transform 0.35s var(--ease-out), filter 0.35s;
+}
+
+img.cover:not(.is-loaded) {
+  opacity: 0;
+}
+
+.button,
+.chip,
+.icon-button,
+.home-random,
+.home-search__tabs button,
+.artist-about__refresh {
+  transition: background 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.25s var(--ease-spring);
+}
+
+.button:hover:not(:disabled),
+.home-random:hover {
+  transform: translateY(-2px);
+}
+
+.button:active:not(:disabled),
+.chip:active,
+.icon-button:active,
+.home-random:active,
+.home-search__tabs button:active {
+  transform: scale(0.94);
+  transition-duration: 0.08s;
+}
+
+.button--accent:hover:not(:disabled) {
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.icon-button:hover {
+  transform: scale(1.08);
+}
+
+.nav-link {
+  position: relative;
+  transition: background 0.25s, color 0.2s, padding-left 0.25s var(--ease-out);
+}
+
+.nav-link:hover {
+  padding-left: 16px;
+}
+
+.nav-link svg {
+  transition: transform 0.3s var(--ease-spring);
+}
+
+.nav-link:hover svg {
+  transform: scale(1.15) rotate(-6deg);
+}
+
+.nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 25%;
+  bottom: 25%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+  animation: nav-mark 0.35s var(--ease-spring) both;
+}
+
+.track-row {
+  transition: background 0.2s, transform 0.25s var(--ease-out);
+}
+
+.track-row:hover {
+  transform: translateX(4px);
+}
+
+.album-card .album-card__art .cover,
+.missing-card__art,
+.artist-latest {
+  transition: transform 0.35s var(--ease-out), box-shadow 0.35s, border-color 0.2s, filter 0.3s;
+}
+
+.album-card:hover .album-card__art .cover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+}
+
+.album-card__play {
+  transition: opacity 0.25s, transform 0.3s var(--ease-spring);
+}
+
+.missing-card:hover .missing-card__art {
+  transform: translateY(-3px);
+}
+
+.artist-stat {
+  transition: transform 0.3s var(--ease-spring), border-color 0.2s;
+}
+
+.artist-stat:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent-line);
+}
+
+.tile {
+  transition: transform 0.35s var(--ease-out), box-shadow 0.35s, outline-color 0.2s;
+}
+
+.tile:hover {
+  z-index: 2;
+  transform: translateY(-3px);
+  box-shadow: 0 22px 50px rgb(0 0 0 / 0.5);
+}
+
+.tile__art .cover {
+  transition: opacity 0.4s var(--ease-out), transform 0.6s var(--ease-out);
+}
+
+.now-playing {
+  animation: np-in 0.42s var(--ease-out) both;
+}
+
+.now-playing.is-closing {
+  animation: np-out 0.26s ease-in both;
+  pointer-events: none;
+}
+
+.now-playing__cover {
+  animation: np-cover 0.6s var(--ease-out) 0.05s both;
+}
+
+.now-playing__side > * {
+  animation: rise-in 0.5s var(--ease-out) both;
+}
+
+.now-playing__side > :nth-child(2) { animation-delay: 80ms; }
+.now-playing__side > :nth-child(3) { animation-delay: 140ms; }
+.now-playing__side > :nth-child(4) { animation-delay: 200ms; }
+
+.queue-panel {
+  animation: panel-in 0.35s var(--ease-out) both;
+}
+
+.queue-panel.is-closing {
+  animation: panel-out 0.22s ease-in both;
+  pointer-events: none;
+}
+
+.queue-panel .track-row,
+.queue-panel li {
+  animation: rise-in 0.4s var(--ease-out) both;
+}
+
+.home-search {
+  transition: border-color 0.25s, box-shadow 0.35s var(--ease-out), transform 0.35s var(--ease-out);
+}
+
+.home-search:focus-within {
+  transform: translateY(-2px);
+}
+
+.player-bar__cover {
+  transition: transform 0.3s var(--ease-spring);
+}
+
+.player-bar__track:hover .player-bar__cover {
+  transform: scale(1.06);
+}
+
+.toast {
+  animation: rise-in 0.35s var(--ease-spring) both;
+}
+
+.cover-lines,
+.artist-mosaic {
+  transition: opacity 0.8s var(--ease-out);
+}
+
+.artist-mosaic__tile {
+  animation: mosaic-in 0.9s var(--ease-out) both;
+}
+
+@keyframes route-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes np-out {
+  to {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+
+@keyframes np-cover {
+  from {
+    opacity: 0;
+    transform: scale(0.9) rotate(-2deg);
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+@keyframes nav-mark {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes mosaic-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.now-playing__cover {
+  transition: opacity 0.4s var(--ease-out), transform 0.5s var(--ease-out);
+}

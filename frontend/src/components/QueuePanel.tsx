@@ -3,10 +3,10 @@ import { usePlayer } from '../player/PlayerContext'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
 
-export function QueuePanel({ onClose }: { onClose: () => void }) {
+export function QueuePanel({ onClose, closing = false }: { onClose: () => void; closing?: boolean }) {
   const { queue, index, playAt, removeAt } = usePlayer()
   return (
-    <aside className="queue-panel">
+    <aside className={`queue-panel ${closing ? 'is-closing' : ''}`}>
       <div className="queue-panel__header">
         <h3>Очередь · {queue.length}</h3>
         <button className="icon-button" onClick={onClose} aria-label="Закрыть">

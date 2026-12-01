@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { isYoutube, trackCover } from '../api'
 import { THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { usePlayer } from '../player/PlayerContext'
+import { useExitTransition } from '../useExitTransition'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
 import { NowPlaying } from './NowPlaying'
@@ -51,6 +52,8 @@ export function PlayerBar() {
   }
 
   const openQueue = useCallback(() => setQueueOpen(true), [])
+  const nowPlaying = useExitTransition(expanded && !!current, 260)
+  const queue = useExitTransition(queueOpen, 220)
 
   if (!current) {
     return null
@@ -132,8 +135,8 @@ export function PlayerBar() {
         </div>
       </div>
 
-      {expanded && <NowPlaying onClose={close} onOpenQueue={openQueue} />}
-      {queueOpen && <QueuePanel onClose={() => setQueueOpen(false)} />}
+      {nowPlaying.mounted && <NowPlaying onClose={close} onOpenQueue={openQueue} closing={nowPlaying.closing} />}
+      {queue.mounted && <QueuePanel onClose={() => setQueueOpen(false)} closing={queue.closing} />}
       {(radioLoading || radioError) && (
         <div className={`toast ${radioError ? 'toast--error' : ''}`}>
           {radioLoading ? 'Собираю радио…' : `Радио: ${radioError}`}

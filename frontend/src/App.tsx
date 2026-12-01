@@ -22,6 +22,7 @@ const NAV = [
 ]
 
 export default function App() {
+  const location = useLocation()
   useCoverThemeRoot()
   return (
     <div className="app">
@@ -42,6 +43,7 @@ export default function App() {
 
       <main className="content">
         <InstallBanner />
+        <div key={location.pathname} className="route">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/search" element={<SearchRedirect />} />
@@ -54,6 +56,7 @@ export default function App() {
           <Route path="/downloads" element={<DownloadsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
+        </div>
       </main>
 
       <PlayerBar />

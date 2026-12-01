@@ -13,7 +13,7 @@ import { SpectrumBars } from './SpectrumBars'
 
 const UP_NEXT_LIMIT = 30
 
-export function NowPlaying({ onClose, onOpenQueue }: { onClose: () => void; onOpenQueue: () => void }) {
+export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose: () => void; onOpenQueue: () => void; closing?: boolean }) {
   const { current, queue, index, playAt, playing } = usePlayer()
   const albumId = current && !isYoutube(current) ? current.album_id : null
   const album = useFetch(() => (albumId ? api.album(albumId) : Promise.resolve(null)), [albumId])
@@ -27,12 +27,20 @@ export function NowPlaying({ onClose, onOpenQueue }: { onClose: () => void; onOp
       }
     }
     window.addEventListener('keydown', onKey)
-    document.body.classList.add('no-scroll', 'now-playing-open')
     return () => {
       window.removeEventListener('keydown', onKey)
-      document.body.classList.remove('no-scroll', 'now-playing-open')
     }
   }, [onClose])
+
+  useEffect(() => {
+    if (closing) {
+      return
+    }
+    document.body.classList.add('no-scroll', 'now-playing-open')
+    return () => {
+      document.body.classList.remove('no-scroll', 'now-playing-open')
+    }
+  }, [closing])
 
   if (!current) {
     return null
@@ -46,7 +54,7 @@ export function NowPlaying({ onClose, onOpenQueue }: { onClose: () => void; onOp
   const position = albumData ? albumData.tracks.findIndex((t) => t.id === current.id) + 1 : 0
 
   return (
-    <div className="now-playing" role="dialog" aria-label="Сейчас играет">
+    <div className={`now-playing ${closing ? 'is-closing' : ''}`} role="dialog" aria-label="Сейчас играет">
       <Backdrop src={cover} className="now-playing__backdrop" />
       <SpectrumBars colors={lines?.colors ?? []} active={playing} />
 

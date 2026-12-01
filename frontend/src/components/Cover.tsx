@@ -12,6 +12,7 @@ interface CoverProps {
 
 export function Cover({ albumId, version, src, hasCover = true, title = '', className = '' }: CoverProps) {
   const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
   const url = src ?? (hasCover ? coverUrl(albumId, version) : null)
   if (!url || failed) {
     const letter = title.trim().charAt(0).toUpperCase() || '♪'
@@ -21,5 +22,14 @@ export function Cover({ albumId, version, src, hasCover = true, title = '', clas
       </div>
     )
   }
-  return <img className={`cover ${className}`} src={url} alt="" loading="lazy" onError={() => setFailed(true)} />
+  return (
+    <img
+      className={`cover ${loaded ? 'is-loaded' : ''} ${className}`}
+      src={url}
+      alt=""
+      loading="lazy"
+      onLoad={() => setLoaded(true)}
+      onError={() => setFailed(true)}
+    />
+  )
 }
