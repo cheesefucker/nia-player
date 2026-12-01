@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { hsl, toHsl } from './coverTheme'
 
 const SIZE = 640
 const BLUR_RADIUS = 3
@@ -8,22 +9,37 @@ const MIN_POINTS = 10
 const SMOOTH_RADIUS = 2
 const SIMPLIFY_EPSILON = 0.6
 const TIER_LIMITS = [0.45, 0.75]
+const CLUSTERS = 8
+const CLUSTER_ITERATIONS = 10
+const FIELD_SIZE = 112
+const FIELD_BLUR = 2
+const MIN_SHAPE_POINTS = 8
+const GRAY_SATURATION = 0.1
 const NEIGHBORS: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]]
 const cache = new Map<string, CoverLines | null>()
 
 export interface CoverLines {
   width: number
   height: number
-  tiers: string[]
+  shapes: { d: string; fill: string }[]
+  strokes: { d: string; stroke: string; tier: number }[]
 }
 
 interface EdgeMap {
   strength: Float32Array
+  rgb: Uint8ClampedArray
   width: number
   height: number
 }
 
+interface Chain {
+  points: Point[]
+  weight: number
+  color: Rgb
+}
+
 type Point = [number, number]
+type Rgb = [number, number, number]
 
 function blur(source: Float32Array, width: number, height: number, radius: number): Float32Array {
   const sigma = radius * 0.7
@@ -149,19 +165,20 @@ function traceEdges(image: HTMLImageElement): EdgeMap | null {
     }
   }
   removeShortStrokes(strength, width, height)
-  return { strength, width, height }
+  return { strength, rgb: pixels.data, width, height }
 }
 
-function walkChains(map: EdgeMap): { points: Point[]; weight: number }[] {
-  const { strength, width, height } = map
+function walkChains(map: EdgeMap): Chain[] {
+  const { strength, rgb, width, height } = map
   const visited = new Uint8Array(strength.length)
-  const chains: { points: Point[]; weight: number }[] = []
+  const chains: Chain[] = []
   const isEdge = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && strength[y * width + x] > 0
   const degree = (x: number, y: number) => NEIGHBORS.filter(([dx, dy]) => isEdge(x + dx, y + dy)).length
 
   const walk = (start: number) => {
     const points: Point[] = []
     let weight = 0
+    const color: Rgb = [0, 0, 0]
     let index = start
     while (index >= 0) {
       visited[index] = 1
@@ -169,6 +186,9 @@ function walkChains(map: EdgeMap): { points: Point[]; weight: number }[] {
       const y = (index - x) / width
       points.push([x, y])
       weight += strength[index]
+      color[0] += rgb[index * 4]
+      color[1] += rgb[index * 4 + 1]
+      color[2] += rgb[index * 4 + 2]
       let next = -1
       for (const [dx, dy] of NEIGHBORS) {
         const nx = x + dx
@@ -181,7 +201,7 @@ function walkChains(map: EdgeMap): { points: Point[]; weight: number }[] {
       index = next
     }
     if (points.length >= MIN_POINTS) {
-      chains.push({ points, weight: weight / points.length })
+      chains.push({ points, weight: weight / points.length, color: [color[0] / points.length, color[1] / points.length, color[2] / points.length] })
     }
   }
 
@@ -264,13 +284,202 @@ function toPath(points: Point[]): string {
   return d
 }
 
+function toClosedPath(points: Point[], scale: number): string {
+  const f = (n: number) => (n * scale).toFixed(1)
+  const count = points.length
+  let d = `M${f(points[0][0])} ${f(points[0][1])}`
+  for (let i = 0; i < count; i++) {
+    const p0 = points[(i - 1 + count) % count]
+    const p1 = points[i]
+    const p2 = points[(i + 1) % count]
+    const p3 = points[(i + 2) % count]
+    d += `C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`
+  }
+  return `${d}Z`
+}
+
+function sampleField(map: EdgeMap): { colors: Rgb[]; fieldWidth: number; fieldHeight: number; scale: number } {
+  const scale = Math.max(map.width, map.height) / FIELD_SIZE
+  const fieldWidth = Math.max(2, Math.round(map.width / scale))
+  const fieldHeight = Math.max(2, Math.round(map.height / scale))
+  const colors: Rgb[] = []
+  for (let y = 0; y < fieldHeight; y++) {
+    for (let x = 0; x < fieldWidth; x++) {
+      const sx = Math.min(map.width - 1, Math.floor((x + 0.5) * scale))
+      const sy = Math.min(map.height - 1, Math.floor((y + 0.5) * scale))
+      const index = (sy * map.width + sx) * 4
+      colors.push([map.rgb[index], map.rgb[index + 1], map.rgb[index + 2]])
+    }
+  }
+  return { colors, fieldWidth, fieldHeight, scale: map.width / fieldWidth }
+}
+
+function distance(a: Rgb, b: Rgb): number {
+  return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
+}
+
+function nearest(color: Rgb, centers: Rgb[]): number {
+  let best = 0
+  for (let i = 1; i < centers.length; i++) {
+    if (distance(color, centers[i]) < distance(color, centers[best])) {
+      best = i
+    }
+  }
+  return best
+}
+
+function cluster(colors: Rgb[]): { centers: Rgb[]; labels: Uint8Array } {
+  let centers: Rgb[] = [colors[Math.floor(colors.length / 2)]]
+  const closest = colors.map((color) => distance(color, centers[0]))
+  while (centers.length < CLUSTERS) {
+    let farthest = 0
+    for (let i = 1; i < colors.length; i++) {
+      if (closest[i] > closest[farthest]) {
+        farthest = i
+      }
+    }
+    const center = colors[farthest]
+    centers.push(center)
+    colors.forEach((color, i) => {
+      closest[i] = Math.min(closest[i], distance(color, center))
+    })
+  }
+  const labels = new Uint8Array(colors.length)
+  for (let iteration = 0; iteration < CLUSTER_ITERATIONS; iteration++) {
+    const sums = centers.map(() => [0, 0, 0, 0])
+    colors.forEach((color, i) => {
+      const label = nearest(color, centers)
+      labels[i] = label
+      sums[label][0] += color[0]
+      sums[label][1] += color[1]
+      sums[label][2] += color[2]
+      sums[label][3] += 1
+    })
+    centers = centers.map((center, i) => (sums[i][3] > 0 ? [sums[i][0] / sums[i][3], sums[i][1] / sums[i][3], sums[i][2] / sums[i][3]] : center))
+  }
+  return { centers, labels }
+}
+
+function traceContours(field: Float32Array, width: number, height: number): Point[][] {
+  const gw = width + 2
+  const gh = height + 2
+  const at = (x: number, y: number) => (x <= 0 || y <= 0 || x > width || y > height ? 0 : field[(y - 1) * width + (x - 1)])
+  const hId = (x: number, y: number) => (y * (gw + 1) + x) * 2
+  const vId = (x: number, y: number) => (y * (gw + 1) + x) * 2 + 1
+  const positions = new Map<number, Point>()
+  const links = new Map<number, number[]>()
+  const crossing = (a: number, b: number) => (0.5 - a) / (b - a)
+  const edgePoint = (id: number, x: number, y: number, horizontal: boolean): number => {
+    if (!positions.has(id)) {
+      positions.set(id, horizontal ? [x + crossing(at(x, y), at(x + 1, y)) - 1, y - 1] : [x - 1, y + crossing(at(x, y), at(x, y + 1)) - 1])
+    }
+    return id
+  }
+  const link = (a: number, b: number) => {
+    links.set(a, [...(links.get(a) ?? []), b])
+    links.set(b, [...(links.get(b) ?? []), a])
+  }
+  const table: Record<number, [string, string][]> = {
+    1: [['L', 'B']], 2: [['B', 'R']], 3: [['L', 'R']], 4: [['T', 'R']], 5: [['L', 'T'], ['B', 'R']], 6: [['T', 'B']], 7: [['L', 'T']],
+    8: [['L', 'T']], 9: [['T', 'B']], 10: [['T', 'R'], ['L', 'B']], 11: [['T', 'R']], 12: [['L', 'R']], 13: [['B', 'R']], 14: [['L', 'B']],
+  }
+  for (let y = 0; y < gh - 1; y++) {
+    for (let x = 0; x < gw - 1; x++) {
+      const code = (at(x, y) > 0.5 ? 8 : 0) | (at(x + 1, y) > 0.5 ? 4 : 0) | (at(x + 1, y + 1) > 0.5 ? 2 : 0) | (at(x, y + 1) > 0.5 ? 1 : 0)
+      const segments = table[code]
+      if (!segments) {
+        continue
+      }
+      const resolve = (edge: string) => {
+        if (edge === 'T') {
+          return edgePoint(hId(x, y), x, y, true)
+        }
+        if (edge === 'B') {
+          return edgePoint(hId(x, y + 1), x, y + 1, true)
+        }
+        if (edge === 'L') {
+          return edgePoint(vId(x, y), x, y, false)
+        }
+        return edgePoint(vId(x + 1, y), x + 1, y, false)
+      }
+      for (const [a, b] of segments) {
+        link(resolve(a), resolve(b))
+      }
+    }
+  }
+  const visited = new Set<number>()
+  const loops: Point[][] = []
+  for (const start of links.keys()) {
+    if (visited.has(start)) {
+      continue
+    }
+    const loop: Point[] = []
+    let previous = -1
+    let current = start
+    while (current >= 0 && !visited.has(current)) {
+      visited.add(current)
+      loop.push(positions.get(current) as Point)
+      const next = (links.get(current) ?? []).find((id) => id !== previous && !visited.has(id))
+      previous = current
+      current = next ?? -1
+    }
+    if (loop.length >= MIN_SHAPE_POINTS) {
+      loops.push(loop)
+    }
+  }
+  return loops
+}
+
+function displayColor(color: Rgb, lightness: [number, number]): string | null {
+  const { h, s, l } = toHsl(color[0], color[1], color[2])
+  if (s < GRAY_SATURATION) {
+    return null
+  }
+  return hsl(h, Math.min(0.95, Math.max(0.5, s * 1.4)), Math.min(lightness[1], Math.max(lightness[0], l)))
+}
+
+function buildShapes(centers: Rgb[], labels: Uint8Array, fieldWidth: number, fieldHeight: number, scale: number): CoverLines['shapes'] {
+  const counts = centers.map((_, i) => labels.filter((label) => label === i).length)
+  const dominant = counts.indexOf(Math.max(...counts))
+  const shapes: CoverLines['shapes'] = []
+  centers.forEach((center, i) => {
+    if (i === dominant || counts[i] === 0) {
+      return
+    }
+    const fill = displayColor(center, [0.35, 0.6]) ?? 'currentColor'
+    const mask = new Float32Array(labels.length)
+    labels.forEach((label, index) => {
+      mask[index] = label === i ? 1 : 0
+    })
+    const field = blur(mask, fieldWidth, fieldHeight, FIELD_BLUR)
+    const d = traceContours(field, fieldWidth, fieldHeight)
+      .map((loop) => toClosedPath(simplify(loop), scale))
+      .join('')
+    if (d) {
+      shapes.push({ d, fill })
+    }
+  })
+  return shapes
+}
+
 function vectorize(map: EdgeMap): CoverLines {
-  const tiers = ['', '', '']
+  const { colors, fieldWidth, fieldHeight, scale } = sampleField(map)
+  const { centers, labels } = cluster(colors)
+  const groups = new Map<string, { d: string; stroke: string; tier: number }>()
   for (const chain of walkChains(map)) {
     const tier = chain.weight < TIER_LIMITS[0] ? 0 : chain.weight < TIER_LIMITS[1] ? 1 : 2
-    tiers[tier] += toPath(simplify(smoothPoints(chain.points)))
+    const stroke = displayColor(centers[nearest(chain.color, centers)], [0.62, 0.8]) ?? 'currentColor'
+    const key = `${stroke}|${tier}`
+    const group = groups.get(key) ?? { d: '', stroke, tier }
+    group.d += toPath(simplify(smoothPoints(chain.points)))
+    groups.set(key, group)
   }
-  return { width: map.width, height: map.height, tiers }
+  return {
+    width: map.width,
+    height: map.height,
+    shapes: buildShapes(centers, labels, fieldWidth, fieldHeight, scale),
+    strokes: [...groups.values()].sort((a, b) => a.tier - b.tier),
+  }
 }
 
 function render(url: string): Promise<CoverLines | null> {

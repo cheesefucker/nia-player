@@ -39,7 +39,7 @@ const requests = new Map<number, ThemeRequest>()
 const listeners = new Set<() => void>()
 let counter = 0
 
-function toHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
+export function toHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
   const rn = r / 255
   const gn = g / 255
   const bn = b / 255
@@ -62,7 +62,7 @@ function toHsl(r: number, g: number, b: number): { h: number; s: number; l: numb
   return { h: (h * 60 + 360) % 360, s, l }
 }
 
-function hsl(h: number, s: number, l: number): string {
+export function hsl(h: number, s: number, l: number): string {
   const clamp = (n: number) => Math.min(1, Math.max(0, n))
   return `hsl(${h.toFixed(1)} ${(clamp(s) * 100).toFixed(1)}% ${(clamp(l) * 100).toFixed(1)}%)`
 }

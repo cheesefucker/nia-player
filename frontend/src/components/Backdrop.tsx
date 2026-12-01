@@ -6,7 +6,16 @@ export function Backdrop({ src, className }: { src: string | null | undefined; c
     <div className={`${className} cover-lines ${lines ? 'is-ready' : ''}`}>
       {lines && (
         <svg viewBox={`0 0 ${lines.width} ${lines.height}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          {lines.tiers.map((d, tier) => (d ? <path key={tier} d={d} className={`cover-lines__tier-${tier}`} /> : null))}
+          <g className="cover-lines__shapes">
+            {lines.shapes.map((shape, i) => (
+              <path key={i} d={shape.d} fill={shape.fill} fillRule="evenodd" />
+            ))}
+          </g>
+          <g className="cover-lines__strokes">
+            {lines.strokes.map((stroke, i) => (
+              <path key={i} d={stroke.d} stroke={stroke.stroke} className={`cover-lines__tier-${stroke.tier}`} />
+            ))}
+          </g>
         </svg>
       )}
     </div>

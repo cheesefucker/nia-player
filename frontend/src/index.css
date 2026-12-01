@@ -1492,9 +1492,12 @@ body.no-scroll {
   height: 100%;
 }
 
-.cover-lines path {
+.cover-lines__shapes {
+  opacity: 0.3;
+}
+
+.cover-lines__strokes path {
   fill: none;
-  stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
