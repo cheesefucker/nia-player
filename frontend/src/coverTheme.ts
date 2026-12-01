@@ -36,7 +36,7 @@ interface ThemeRequest {
 
 type Palette = Record<string, string>
 
-const DEFAULT_SEED: Seed = { baseHue: 250, baseSat: 0.12, accentHue: 265, accentSat: 0.7 }
+const DEFAULT_SEED: Seed = { baseHue: 0, baseSat: 0, accentHue: 0, accentSat: 0 }
 const pixelCache = new Map<string, Uint8ClampedArray | null>()
 const requests = new Map<number, ThemeRequest>()
 const listeners = new Set<() => void>()
