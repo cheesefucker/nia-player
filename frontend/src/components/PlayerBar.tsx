@@ -11,11 +11,19 @@ import { Controls, MiniProgress, ProgressBar, TrackActions, VolumeControl } from
 import { QueuePanel } from './QueuePanel'
 
 const NOW_PLAYING_PARAM = 'np'
+const QUEUE_KEY = 'ponos.queueOpen'
 
 export function PlayerBar() {
   const { current, playing, toggle, next, quality, setQuality, radioLoading, radioError } = usePlayer()
   useCoverTheme(current ? trackCover(current) : null, THEME_PRIORITY.playing)
-  const [queueOpen, setQueueOpen] = useState(false)
+  const [queueOpen, setQueueOpenState] = useState(() => localStorage.getItem(QUEUE_KEY) === '1')
+  const setQueueOpen = useCallback((value: boolean | ((open: boolean) => boolean)) => {
+    setQueueOpenState((open) => {
+      const next = typeof value === 'function' ? value(open) : value
+      localStorage.setItem(QUEUE_KEY, next ? '1' : '0')
+      return next
+    })
+  }, [])
   const [searchParams, setSearchParams] = useSearchParams()
   const openedHereRef = useRef(false)
   const expanded = searchParams.get(NOW_PLAYING_PARAM) === '1'
@@ -51,7 +59,7 @@ export function PlayerBar() {
     }
   }
 
-  const openQueue = useCallback(() => setQueueOpen(true), [])
+  const openQueue = useCallback(() => setQueueOpen((open) => !open), [setQueueOpen])
   const nowPlaying = useExitTransition(expanded && !!current, 260)
   const queue = useExitTransition(queueOpen, 220)
 

@@ -2,6 +2,7 @@ import { formatDuration, isYoutube, trackCover } from '../api'
 import { usePlayer } from '../player/PlayerContext'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
+import { TrackMeta } from './TrackMeta'
 
 export function QueuePanel({ onClose, closing = false }: { onClose: () => void; closing?: boolean }) {
   const { queue, index, playAt, removeAt } = usePlayer()
@@ -12,6 +13,9 @@ export function QueuePanel({ onClose, closing = false }: { onClose: () => void; 
         <button className="icon-button" onClick={onClose} aria-label="Закрыть">
           <Icon name="close" />
         </button>
+      </div>
+      <div className="queue-panel__now">
+        <TrackMeta />
       </div>
       <div className="queue-panel__list">
         {queue.map((track, i) => (
