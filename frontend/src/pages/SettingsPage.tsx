@@ -4,6 +4,7 @@ import { InstallSection } from '../components/InstallBanner'
 import { MusicBrainzSettings } from '../components/MusicBrainzSettings'
 import { SoulseekSettings } from '../components/SoulseekSettings'
 import type { ScanStatus, SourcesStatus } from '../api'
+import { AppearanceSettings } from '../components/AppearanceSettings'
 
 export function SettingsPage() {
   const [status, setStatus] = useState<ScanStatus | null>(null)
@@ -32,6 +33,7 @@ export function SettingsPage() {
   return (
     <div className="page">
       <h1>Настройки</h1>
+      <AppearanceSettings />
       <section className="card">
         <h2>Библиотека</h2>
         <div className="actions">

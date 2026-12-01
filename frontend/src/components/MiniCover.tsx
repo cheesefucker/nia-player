@@ -4,6 +4,7 @@ import { displayColor, useCoverLines } from '../coverLines'
 import { CoverRemapContext, matchClusters } from '../coverRemap'
 import { hsl, toHsl } from '../color'
 import { installDissolve } from '../dissolve'
+import { useStylizedCovers } from '../preferences'
 
 const FALLBACK = '#8c8c8c'
 const STROKE_TIERS: Record<number, { width: number; opacity: number }> = {
@@ -67,9 +68,11 @@ function release(key: string): void {
 
 export function MiniCover({ src, className = 'album-card__mini', native = false }: { src: string | null; className?: string; native?: boolean }) {
   const context = useContext(CoverRemapContext)
-  const lines = useCoverLines(native || context ? src : null)
+  const stylizedEnabled = useStylizedCovers()
+  const active = native ? stylizedEnabled : !!context
+  const lines = useCoverLines(active ? src : null)
   const target = native ? lines?.centers ?? null : context
-  const ready = !!lines && !!target && lines.centers.length === target.length
+  const ready = active && !!lines && !!target && lines.centers.length === target.length
   const key = ready && src ? `${src}|${target.map((c) => c.map(Math.round).join(',')).join(';')}` : null
   const url = useMemo(() => (key && lines && target ? acquire(key, lines, target) : null), [key, lines, target])
 
