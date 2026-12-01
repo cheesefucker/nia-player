@@ -3756,11 +3756,12 @@ img.artist-mosaic__tile {
 .now-playing__marquee-track span::after {
   content: '';
   display: inline-block;
-  width: 0.2em;
-  height: 0.2em;
+  box-sizing: border-box;
+  width: 0.26em;
+  height: 0.26em;
   margin: 0 0.45em 0 0.55em;
   vertical-align: middle;
-  background: color-mix(in srgb, var(--accent) 75%, transparent);
+  border: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
   transform: rotate(45deg);
 }
 
