@@ -1,13 +1,23 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api'
+import { api, coverUrl } from '../api'
 import { popDelay } from '../popDelay'
+import { ArtistMosaic } from '../components/ArtistMosaic'
 import { Cover } from '../components/Cover'
 import { useFetch } from '../useFetch'
 
 export function ArtistsPage() {
   const artists = useFetch(api.artists, [])
   const [filter, setFilter] = useState('')
+  const mosaic = useMemo(
+    () =>
+      (artists.data ?? [])
+        .filter((a) => a.cover_album_id)
+        .slice(0, 16)
+        .map((a) => coverUrl(a.cover_album_id, a.cover_v))
+        .filter((url): url is string => url !== null),
+    [artists.data],
+  )
 
   const visible = useMemo(() => {
     const query = filter.trim().toLowerCase()
@@ -15,7 +25,8 @@ export function ArtistsPage() {
   }, [artists.data, filter])
 
   return (
-    <div className="page">
+    <div className="page mosaic-page">
+      <ArtistMosaic covers={mosaic} />
       <div className="section-header">
         <h1>
           Артисты {artists.data && <span className="count">{visible.length}</span>}

@@ -3621,3 +3621,7 @@ img.cover:not(.is-loaded) {
     transform: scale(0.82);
   }
 }
+
+.mosaic-page .artist-mosaic {
+  opacity: 0.14;
+}

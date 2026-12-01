@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { api } from '../api'
+import { api, coverUrl } from '../api'
 import { AlbumGrid } from '../components/AlbumCard'
+import { ArtistMosaic } from '../components/ArtistMosaic'
 import { useFetch } from '../useFetch'
 
 const SORTS = [
@@ -13,9 +14,12 @@ const SORTS = [
 export function AlbumsPage() {
   const [sort, setSort] = useState('added')
   const albums = useFetch(() => api.albums(sort, 5000), [sort])
+  const recent = useFetch(() => api.albums('added', 16), [])
+  const mosaic = (recent.data ?? []).filter((a) => a.has_cover).map((a) => coverUrl(a.id, a.cover_v)).filter((url): url is string => url !== null)
 
   return (
-    <div className="page">
+    <div className="page mosaic-page">
+      <ArtistMosaic covers={mosaic} />
       <div className="section-header">
         <h1>
           Альбомы {albums.data && <span className="count">{albums.data.length}</span>}
