@@ -32,8 +32,24 @@ const REASON_LABELS: Record<Reason, string> = {
 interface GridSize {
   columns: number
   rows: number
-  tile: number
+  height: number
 }
+
+interface Placement {
+  column: number
+  row: number
+  width: number
+  height: number
+}
+
+type TileKind = 'big' | 'wide' | 'tall' | 'small'
+
+const SHAPES: [number, number, number][] = [
+  [2, 2, 0.08],
+  [2, 1, 0.12],
+  [1, 2, 0.12],
+  [1, 1, 0.68],
+]
 
 export function HomePage() {
   const { playTracks } = usePlayer()
@@ -146,6 +162,7 @@ function TileWall({ picks }: { picks: Pick[] }) {
   const { playTracks } = usePlayer()
   const wallRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<GridSize | null>(null)
+  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31))
 
   useLayoutEffect(() => {
     const wall = wallRef.current
@@ -154,15 +171,14 @@ function TileWall({ picks }: { picks: Pick[] }) {
     }
     const measure = () => {
       const rect = wall.getBoundingClientRect()
-      const bottom = visibleBottom()
       const width = rect.width
-      const height = Math.max(0, bottom - rect.top - BOTTOM_SPACE)
+      const height = Math.max(0, visibleBottom() - rect.top - BOTTOM_SPACE)
       const target = window.innerWidth <= 760 ? MOBILE_TARGET_TILE : TARGET_TILE
-      const columns = Math.max(2, Math.round((width + GAP) / (target + GAP)))
-      const tile = (width - GAP * (columns - 1)) / columns
-      const rows = Math.max(1, Math.floor((height + GAP) / (tile + GAP)))
+      const columns = Math.max(3, Math.round((width + GAP) / (target + GAP)))
+      const cell = (width - GAP * (columns - 1)) / columns
+      const rows = Math.max(2, Math.round((height + GAP) / (cell + GAP)))
       setSize((previous) =>
-        previous && previous.columns === columns && previous.rows === rows && Math.abs(previous.tile - tile) < 0.5 ? previous : { columns, rows, tile },
+        previous && previous.columns === columns && previous.rows === rows && Math.abs(previous.height - height) < 1 ? previous : { columns, rows, height },
       )
     }
     measure()
@@ -176,8 +192,8 @@ function TileWall({ picks }: { picks: Pick[] }) {
     }
   }, [])
 
-  const featured = !!size && size.columns >= 4 && size.rows >= 2
-  const visible = size ? picks.slice(0, size.columns * size.rows - (featured ? 3 : 0)) : []
+  const placements = useMemo(() => (size ? pack(size.columns, size.rows, seed) : []), [size, seed])
+  const items = placements.slice(0, picks.length).map((placement, index) => ({ placement, pick: picks[index] }))
 
   const play = async (event: React.MouseEvent, album: Album) => {
     event.preventDefault()
@@ -189,31 +205,118 @@ function TileWall({ picks }: { picks: Pick[] }) {
     <div
       ref={wallRef}
       className="tile-wall"
-      style={size ? { gridTemplateColumns: `repeat(${size.columns}, 1fr)`, gridAutoRows: `${size.tile}px`, gap: `${GAP}px` } : undefined}
+      style={
+        size
+          ? { gridTemplateColumns: `repeat(${size.columns}, 1fr)`, gridTemplateRows: `repeat(${size.rows}, 1fr)`, height: `${size.height}px`, gap: `${GAP}px` }
+          : undefined
+      }
     >
-      {visible.map(({ album, reason }, index) => (
-        <Link
-          key={album.id}
-          to={`/albums/${album.id}`}
-          className={`tile ${featured && index === 0 ? 'tile--featured' : ''}`}
-          style={{ animationDelay: `${Math.min(index, 40) * 18}ms` }}
-        >
-          <Cover albumId={album.id} version={album.cover_v} hasCover={album.has_cover} title={album.title} />
-          {reason !== 'random' && <span className="tile__badge">{REASON_LABELS[reason]}</span>}
-          <span className="tile__info">
-            <span className="tile__title">{album.title}</span>
-            <span className="tile__artist">
-              {album.artist}
-              {album.year ? ` · ${album.year}` : ''}
+      {items.map(({ placement, pick: { album, reason } }, index) => {
+        const kind = tileKind(placement)
+        return (
+          <Link
+            key={album.id}
+            to={`/albums/${album.id}`}
+            className={`tile tile--${kind}`}
+            style={{
+              gridColumn: `${placement.column + 1} / span ${placement.width}`,
+              gridRow: `${placement.row + 1} / span ${placement.height}`,
+              animationDelay: `${Math.min(index, 40) * 18}ms`,
+            }}
+          >
+            <span className="tile__art">
+              <Cover albumId={album.id} version={album.cover_v} hasCover={album.has_cover} title={album.title} />
             </span>
-          </span>
-          <button className="tile__play" onClick={(event) => play(event, album)} aria-label="Играть">
-            <Icon name="play" size={featured && index === 0 ? 26 : 18} />
-          </button>
-        </Link>
-      ))}
+            {reason !== 'random' && <span className="tile__badge">{REASON_LABELS[reason]}</span>}
+            <span className="tile__info">
+              <span className="tile__title">{album.title}</span>
+              <span className="tile__artist">{album.artist}</span>
+              {(kind === 'wide' || kind === 'tall' || kind === 'big') && (
+                <span className="tile__meta">
+                  {[album.year, `${album.track_count} тр.`, formatLongDuration(album.duration)].filter(Boolean).join(' · ')}
+                </span>
+              )}
+            </span>
+            <button className="tile__play" onClick={(event) => play(event, album)} aria-label="Играть">
+              <Icon name="play" size={kind === 'big' ? 26 : 18} />
+            </button>
+          </Link>
+        )
+      })}
     </div>
   )
+}
+
+function tileKind(placement: Placement): TileKind {
+  if (placement.width > 1 && placement.height > 1) {
+    return 'big'
+  }
+  if (placement.width > 1) {
+    return 'wide'
+  }
+  if (placement.height > 1) {
+    return 'tall'
+  }
+  return 'small'
+}
+
+function pack(columns: number, rows: number, seed: number): Placement[] {
+  const random = mulberry32(seed)
+  const taken = Array.from({ length: rows }, () => new Array<boolean>(columns).fill(false))
+  const fits = (column: number, row: number, width: number, height: number) => {
+    if (column + width > columns || row + height > rows) {
+      return false
+    }
+    for (let y = row; y < row + height; y++) {
+      for (let x = column; x < column + width; x++) {
+        if (taken[y][x]) {
+          return false
+        }
+      }
+    }
+    return true
+  }
+  const placements: Placement[] = []
+  const heroSize = columns >= 8 && rows >= 4 ? 3 : 2
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      if (taken[row][column]) {
+        continue
+      }
+      let chosen: [number, number] = [1, 1]
+      if (placements.length === 0 && rows >= heroSize && fits(column, row, heroSize, heroSize)) {
+        chosen = [heroSize, heroSize]
+      } else {
+        const roll = random()
+        let accumulated = 0
+        const shape = SHAPES.find(([, , weight]) => {
+          accumulated += weight
+          return roll < accumulated
+        })
+        if (shape && fits(column, row, shape[0], shape[1])) {
+          chosen = [shape[0], shape[1]]
+        }
+      }
+      const [width, height] = chosen
+      for (let y = row; y < row + height; y++) {
+        for (let x = column; x < column + width; x++) {
+          taken[y][x] = true
+        }
+      }
+      placements.push({ column, row, width, height })
+    }
+  }
+  return placements
+}
+
+function mulberry32(seed: number): () => number {
+  let state = seed
+  return () => {
+    state = (state + 0x6d2b79f5) | 0
+    let t = Math.imul(state ^ (state >>> 15), 1 | state)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
 }
 
 function visibleBottom(): number {
