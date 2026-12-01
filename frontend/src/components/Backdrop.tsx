@@ -1,6 +1,8 @@
-import { useCoverGlow } from '../useCoverGlow'
+import type { CSSProperties } from 'react'
+import { useCoverLines } from '../coverLines'
 
 export function Backdrop({ src, className }: { src: string | null | undefined; className: string }) {
-  const glow = useCoverGlow(src)
-  return <div className={`${className} ${glow ? 'is-ready' : ''}`} style={glow ? { background: glow } : undefined} />
+  const lines = useCoverLines(src)
+  const style = lines ? ({ '--lines': `url(${lines})` } as CSSProperties) : undefined
+  return <div className={`${className} cover-lines ${lines ? 'is-ready' : ''}`} style={style} />
 }

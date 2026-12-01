@@ -1476,22 +1476,34 @@ body.no-scroll {
   font-size: 15px;
 }
 
-.page-backdrop.is-ready {
-  opacity: 0.42;
+.cover-lines {
+  pointer-events: none;
+  opacity: 0;
+  background: var(--accent);
+  transition: opacity 0.6s;
+  -webkit-mask-image: var(--lines), var(--lines-fade);
+  mask-image: var(--lines), var(--lines-fade);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: cover, 100% 100%;
+  mask-size: cover, 100% 100%;
+  -webkit-mask-position: var(--lines-position, center), center;
+  mask-position: var(--lines-position, center), center;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 .page-backdrop {
+  --lines-fade: linear-gradient(to bottom, #000 35%, transparent);
+  --lines-position: center 30%;
   position: absolute;
   inset: 0 0 auto;
-  height: 560px;
+  height: 820px;
   z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-  opacity: 0;
-  filter: saturate(1.3) brightness(0.8);
-  transition: opacity 0.5s;
-  -webkit-mask-image: linear-gradient(to bottom, #000 20%, transparent);
-  mask-image: linear-gradient(to bottom, #000 20%, transparent);
+}
+
+.page-backdrop.is-ready {
+  opacity: 0.26;
 }
 
 
@@ -1679,20 +1691,19 @@ body.no-scroll {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--pal-crust);
+  background: var(--pal-base);
   animation: np-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .now-playing__backdrop {
+  --lines-fade: radial-gradient(ellipse at 50% 45%, #000 30%, rgb(0 0 0 / 0.35) 100%);
+  --lines-position: center 35%;
   position: absolute;
   inset: 0;
-  opacity: 0;
-  filter: saturate(1.35) brightness(0.5);
-  transition: opacity 0.4s, background 0.6s;
 }
 
 .now-playing__backdrop.is-ready {
-  opacity: 1;
+  opacity: 0.3;
 }
 
 .now-playing::before {
@@ -1970,7 +1981,7 @@ a.now-playing__artist:hover,
 
 @media (max-width: 760px) {
   .page-backdrop {
-    height: 440px;
+    height: 560px;
   }
 
   .detail-header {
@@ -2102,12 +2113,4 @@ a.now-playing__artist:hover,
   border-radius: 50%;
 }
 
-.cover-theme .page-backdrop {
-  height: 720px;
-  filter: saturate(1.2) brightness(0.75);
-}
-
-.cover-theme .page-backdrop.is-ready {
-  opacity: 0.55;
-}
 
