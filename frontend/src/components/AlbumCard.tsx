@@ -4,9 +4,10 @@ import type { Album } from '../api'
 import { usePlayer } from '../player/PlayerContext'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
+import { popDelay } from '../popDelay'
 import { MiniCover } from './MiniCover'
 
-export function AlbumCard({ album, showArtist = true }: { album: Album; showArtist?: boolean }) {
+export function AlbumCard({ album, showArtist = true, style }: { album: Album; showArtist?: boolean; style?: React.CSSProperties }) {
   const { playTracks } = usePlayer()
 
   const play = async (event: React.MouseEvent) => {
@@ -16,7 +17,7 @@ export function AlbumCard({ album, showArtist = true }: { album: Album; showArti
   }
 
   return (
-    <Link to={`/albums/${album.id}`} className="album-card">
+    <Link to={`/albums/${album.id}`} className="album-card" style={style}>
       <div className="album-card__art">
         <Cover albumId={album.id} version={album.cover_v} hasCover={album.has_cover} title={album.title} />
         <MiniCover src={album.has_cover ? coverUrl(album.id, album.cover_v) : null} />
@@ -38,13 +39,14 @@ interface AlbumGridProps {
   albums: Album[]
   showArtist?: boolean
   clamp?: boolean
+  pop?: boolean
 }
 
-export function AlbumGrid({ albums, showArtist = true, clamp = false }: AlbumGridProps) {
+export function AlbumGrid({ albums, showArtist = true, clamp = false, pop = false }: AlbumGridProps) {
   return (
-    <div className={`album-grid ${clamp ? 'album-grid--clamp' : ''}`}>
+    <div className={`album-grid ${clamp ? 'album-grid--clamp' : ''} ${pop ? 'album-grid--pop' : ''}`}>
       {albums.map((album) => (
-        <AlbumCard key={album.id} album={album} showArtist={showArtist} />
+        <AlbumCard key={album.id} album={album} showArtist={showArtist} style={pop ? popDelay() : undefined} />
       ))}
     </div>
   )

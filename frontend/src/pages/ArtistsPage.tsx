@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { popDelay } from '../popDelay'
 import { Cover } from '../components/Cover'
 import { useFetch } from '../useFetch'
 
@@ -21,9 +22,9 @@ export function ArtistsPage() {
         </h1>
         <input className="input input--small" placeholder="Фильтр" value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
-      <div className="album-grid">
+      <div className="album-grid album-grid--pop">
         {visible.map((artist) => (
-          <Link key={artist.id} to={`/artists/${artist.id}`} className="album-card">
+          <Link key={artist.id} to={`/artists/${artist.id}`} className="album-card" style={popDelay()}>
             <div className="album-card__art">
               <Cover albumId={artist.cover_album_id} version={artist.cover_v} hasCover={!!artist.cover_album_id} title={artist.name} />
             </div>

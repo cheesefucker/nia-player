@@ -28,7 +28,7 @@ export function AlbumsPage() {
           ))}
         </div>
       </div>
-      {albums.data && <AlbumGrid albums={albums.data} />}
+      {albums.data && <AlbumGrid key={sort} albums={albums.data} pop />}
     </div>
   )
 }
