@@ -24,10 +24,12 @@ const pending = new Map<string, Promise<CoverLines | null>>()
 export interface CoverLines {
   width: number
   height: number
-  shapes: { d: string; fill: string; band: number }[]
-  strokes: { d: string; stroke: string; tier: number; band: number }[]
+  shapes: { d: string; fill: string; band: number; cluster: number }[]
+  strokes: { d: string; stroke: string; tier: number; band: number; cluster: number }[]
   colors: string[]
   centers: Rgb[]
+  weights: number[]
+  dominant: number
 }
 
 interface EdgeMap {
@@ -435,7 +437,7 @@ function traceContours(field: Float32Array, width: number, height: number): Poin
   return loops
 }
 
-function displayColor(color: Rgb, lightness: [number, number]): string | null {
+export function displayColor(color: Rgb, lightness: [number, number]): string | null {
   const { h, s, l } = toHsl(color[0], color[1], color[2])
   if (s < GRAY_SATURATION) {
     return null
@@ -477,7 +479,7 @@ function luminanceBands(centers: Rgb[]): number[] {
 function buildShapes(centers: Rgb[], bands: number[], labels: Uint8Array, fieldWidth: number, fieldHeight: number, scale: number): CoverLines['shapes'] {
   const counts = centers.map((_, i) => labels.filter((label) => label === i).length)
   const dominant = counts.indexOf(Math.max(...counts))
-  const candidates: { d: string; fill: string; band: number; area: number }[] = []
+  const candidates: { d: string; fill: string; band: number; cluster: number; area: number }[] = []
   centers.forEach((center, i) => {
     if (i === dominant || counts[i] === 0) {
       return
@@ -504,26 +506,27 @@ function buildShapes(centers: Rgb[], bands: number[], labels: Uint8Array, fieldW
       }
     }
     for (const outer of outers) {
-      candidates.push({ d: outer.d, fill, band: bands[i], area: outer.area })
+      candidates.push({ d: outer.d, fill, band: bands[i], cluster: i, area: outer.area })
     }
   })
   return candidates
     .sort((a, b) => b.area - a.area)
     .slice(0, MAX_SHAPES)
-    .map(({ d, fill, band }) => ({ d, fill, band }))
+    .map(({ d, fill, band, cluster: index }) => ({ d, fill, band, cluster: index }))
 }
 
 function vectorize(map: EdgeMap): CoverLines {
   const { colors, fieldWidth, fieldHeight, scale } = sampleField(map)
   const { centers, labels } = cluster(colors)
   const bands = luminanceBands(centers)
-  const groups = new Map<string, { d: string; stroke: string; tier: number; band: number }>()
+  const counts = centers.map((_, i) => labels.filter((label) => label === i).length)
+  const groups = new Map<string, { d: string; stroke: string; tier: number; band: number; cluster: number }>()
   for (const chain of walkChains(map)) {
     const tier = chain.weight < TIER_LIMITS[0] ? 0 : chain.weight < TIER_LIMITS[1] ? 1 : 2
     const label = nearest(chain.color, centers)
     const stroke = displayColor(centers[label], [0.62, 0.8]) ?? 'currentColor'
     const key = `${label}|${tier}`
-    const group = groups.get(key) ?? { d: '', stroke, tier, band: bands[label] }
+    const group = groups.get(key) ?? { d: '', stroke, tier, band: bands[label], cluster: label }
     group.d += toPath(simplify(smoothPoints(chain.points)))
     groups.set(key, group)
   }
@@ -539,6 +542,8 @@ function vectorize(map: EdgeMap): CoverLines {
     strokes: [...groups.values()].sort((a, b) => a.tier - b.tier),
     colors: palette,
     centers,
+    weights: counts.map((count) => count / labels.length),
+    dominant: counts.indexOf(Math.max(...counts)),
   }
 }
 

@@ -2151,23 +2151,49 @@ a.now-playing__artist:hover,
   border-radius: 50%;
 }
 
-.album-card__remap {
+.album-card__mini {
   position: absolute;
   inset: 0;
   z-index: 1;
-  width: 100%;
-  height: 100%;
+  overflow: hidden;
+  color: var(--accent);
   pointer-events: none;
-  animation: remap-in 0.4s ease;
+  animation: mini-in 0.4s ease;
   transition: opacity 0.35s, transform 0.2s;
 }
 
-.album-card:hover .album-card__remap,
-.album-card:focus-visible .album-card__remap {
+.album-card__mini svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.album-card__mini-shapes {
+  opacity: 0.75;
+}
+
+.album-card__mini-strokes path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.album-card__mini-tier-1 {
+  stroke-width: 1px;
+  opacity: 0.75;
+}
+
+.album-card__mini-tier-2 {
+  stroke-width: 1.5px;
+}
+
+.album-card:hover .album-card__mini,
+.album-card:focus-visible .album-card__mini {
   opacity: 0;
 }
 
-.album-card:hover .album-card__remap {
+.album-card:hover .album-card__mini {
   transform: translateY(-2px);
 }
 
@@ -2176,7 +2202,7 @@ a.now-playing__artist:hover,
   z-index: 2;
 }
 
-@keyframes remap-in {
+@keyframes mini-in {
   from {
     opacity: 0;
   }
