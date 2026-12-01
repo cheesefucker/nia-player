@@ -8,6 +8,8 @@ import { Cover } from '../components/Cover'
 import { Icon } from '../components/Icon'
 import { TrackList } from '../components/TrackList'
 import { usePlayer } from '../player/PlayerContext'
+import { useCoverLines } from '../coverLines'
+import { CoverRemapContext } from '../coverRemap'
 import { THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useFetch } from '../useFetch'
 
@@ -17,7 +19,9 @@ export function AlbumPage() {
   const album = useFetch(() => api.album(id), [id])
   const artistId = album.data ? album.data.artists[0]?.id ?? album.data.artist_id : null
   const artist = useFetch(() => (artistId ? api.artist(artistId) : Promise.resolve(null)), [artistId])
-  useCoverTheme(album.data?.has_cover ? coverUrl(album.data.id, album.data.cover_v) : null, THEME_PRIORITY.page)
+  const pageCover = album.data?.has_cover ? coverUrl(album.data.id, album.data.cover_v) : null
+  useCoverTheme(pageCover, THEME_PRIORITY.page)
+  const pageLines = useCoverLines(pageCover)
 
   if (album.error) {
     return <div className="page muted">Альбом не найден</div>
@@ -89,7 +93,9 @@ export function AlbumPage() {
             <h2>Ещё от {artist.data.name}</h2>
             <Link to={`/artists/${artist.data.id}`} className="muted small">Все альбомы</Link>
           </div>
-          <AlbumGrid albums={more} showArtist={false} />
+          <CoverRemapContext.Provider value={pageLines?.centers ?? null}>
+            <AlbumGrid albums={more} showArtist={false} />
+          </CoverRemapContext.Provider>
         </section>
       )}
     </div>

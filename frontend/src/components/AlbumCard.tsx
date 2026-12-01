@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom'
-import { api } from '../api'
+import { api, coverUrl } from '../api'
 import type { Album } from '../api'
+import { useRemappedCover } from '../coverRemap'
 import { usePlayer } from '../player/PlayerContext'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
 
 export function AlbumCard({ album, showArtist = true }: { album: Album; showArtist?: boolean }) {
   const { playTracks } = usePlayer()
+  const remapped = useRemappedCover(album.has_cover ? coverUrl(album.id, album.cover_v) : null)
 
   const play = async (event: React.MouseEvent) => {
     event.preventDefault()
@@ -18,6 +20,7 @@ export function AlbumCard({ album, showArtist = true }: { album: Album; showArti
     <Link to={`/albums/${album.id}`} className="album-card">
       <div className="album-card__art">
         <Cover albumId={album.id} version={album.cover_v} hasCover={album.has_cover} title={album.title} />
+        {remapped && <img className="cover album-card__remap" src={remapped} alt="" />}
         {(album.edition_count ?? 1) > 1 && <span className="album-card__badge">{album.edition_count} изд.</span>}
         <button className="album-card__play" onClick={play} aria-label="Играть">
           <Icon name="play" size={22} />

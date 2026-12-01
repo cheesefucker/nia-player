@@ -19,6 +19,7 @@ const MAX_SHAPES = 140
 const GRAY_SATURATION = 0.1
 const NEIGHBORS: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]]
 const cache = new Map<string, CoverLines | null>()
+const pending = new Map<string, Promise<CoverLines | null>>()
 
 export interface CoverLines {
   width: number
@@ -26,6 +27,7 @@ export interface CoverLines {
   shapes: { d: string; fill: string; band: number }[]
   strokes: { d: string; stroke: string; tier: number; band: number }[]
   colors: string[]
+  centers: Rgb[]
 }
 
 interface EdgeMap {
@@ -42,7 +44,7 @@ interface Chain {
 }
 
 type Point = [number, number]
-type Rgb = [number, number, number]
+export type Rgb = [number, number, number]
 
 function blur(source: Float32Array, width: number, height: number, radius: number): Float32Array {
   const sigma = radius * 0.7
@@ -317,11 +319,11 @@ function sampleField(map: EdgeMap): { colors: Rgb[]; fieldWidth: number; fieldHe
   return { colors, fieldWidth, fieldHeight, scale: map.width / fieldWidth }
 }
 
-function distance(a: Rgb, b: Rgb): number {
+export function distance(a: Rgb, b: Rgb): number {
   return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
 }
 
-function nearest(color: Rgb, centers: Rgb[]): number {
+export function nearest(color: Rgb, centers: Rgb[]): number {
   let best = 0
   for (let i = 1; i < centers.length; i++) {
     if (distance(color, centers[i]) < distance(color, centers[best])) {
@@ -331,7 +333,7 @@ function nearest(color: Rgb, centers: Rgb[]): number {
   return best
 }
 
-function cluster(colors: Rgb[]): { centers: Rgb[]; labels: Uint8Array } {
+export function cluster(colors: Rgb[]): { centers: Rgb[]; labels: Uint8Array } {
   let centers: Rgb[] = [colors[Math.floor(colors.length / 2)]]
   const closest = colors.map((color) => distance(color, centers[0]))
   while (centers.length < CLUSTERS) {
@@ -536,6 +538,7 @@ function vectorize(map: EdgeMap): CoverLines {
     shapes: buildShapes(centers, bands, labels, fieldWidth, fieldHeight, scale),
     strokes: [...groups.values()].sort((a, b) => a.tier - b.tier),
     colors: palette,
+    centers,
   }
 }
 
@@ -564,8 +567,11 @@ export function useCoverLines(url: string | null | undefined): CoverLines | null
       return
     }
     let cancelled = false
-    render(url).then((lines) => {
+    const job = pending.get(url) ?? render(url)
+    pending.set(url, job)
+    job.then((lines) => {
       cache.set(url, lines)
+      pending.delete(url)
       if (!cancelled) {
         setReady(url)
       }
