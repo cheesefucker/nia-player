@@ -4,7 +4,26 @@ const SIZE = 640
 const BLUR_RADIUS = 3
 const EDGE_PERCENTILE = 0.88
 const MIN_STROKE = 40
-const cache = new Map<string, string | null>()
+const MIN_POINTS = 10
+const SMOOTH_RADIUS = 2
+const SIMPLIFY_EPSILON = 0.6
+const TIER_LIMITS = [0.45, 0.75]
+const NEIGHBORS: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]]
+const cache = new Map<string, CoverLines | null>()
+
+export interface CoverLines {
+  width: number
+  height: number
+  tiers: string[]
+}
+
+interface EdgeMap {
+  strength: Float32Array
+  width: number
+  height: number
+}
+
+type Point = [number, number]
 
 function blur(source: Float32Array, width: number, height: number, radius: number): Float32Array {
   const sigma = radius * 0.7
@@ -80,7 +99,7 @@ function removeShortStrokes(strength: Float32Array, width: number, height: numbe
   }
 }
 
-function traceEdges(image: HTMLImageElement): HTMLCanvasElement | null {
+function traceEdges(image: HTMLImageElement): EdgeMap | null {
   const ratio = image.naturalWidth / Math.max(1, image.naturalHeight)
   const width = ratio >= 1 ? SIZE : Math.round(SIZE * ratio)
   const height = ratio >= 1 ? Math.round(SIZE / ratio) : SIZE
@@ -130,41 +149,148 @@ function traceEdges(image: HTMLImageElement): HTMLCanvasElement | null {
     }
   }
   removeShortStrokes(strength, width, height)
-  const soft = blur(strength, width, height, 1)
-  const output = context.createImageData(width, height)
-  for (let i = 0; i < soft.length; i++) {
-    output.data[i * 4] = 255
-    output.data[i * 4 + 1] = 255
-    output.data[i * 4 + 2] = 255
-    output.data[i * 4 + 3] = Math.round(Math.min(1, soft[i] * 2.2) * 255)
-  }
-  context.putImageData(output, 0, 0)
-  return canvas
+  return { strength, width, height }
 }
 
-function render(url: string): Promise<string | null> {
+function walkChains(map: EdgeMap): { points: Point[]; weight: number }[] {
+  const { strength, width, height } = map
+  const visited = new Uint8Array(strength.length)
+  const chains: { points: Point[]; weight: number }[] = []
+  const isEdge = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && strength[y * width + x] > 0
+  const degree = (x: number, y: number) => NEIGHBORS.filter(([dx, dy]) => isEdge(x + dx, y + dy)).length
+
+  const walk = (start: number) => {
+    const points: Point[] = []
+    let weight = 0
+    let index = start
+    while (index >= 0) {
+      visited[index] = 1
+      const x = index % width
+      const y = (index - x) / width
+      points.push([x, y])
+      weight += strength[index]
+      let next = -1
+      for (const [dx, dy] of NEIGHBORS) {
+        const nx = x + dx
+        const ny = y + dy
+        if (isEdge(nx, ny) && !visited[ny * width + nx]) {
+          next = ny * width + nx
+          break
+        }
+      }
+      index = next
+    }
+    if (points.length >= MIN_POINTS) {
+      chains.push({ points, weight: weight / points.length })
+    }
+  }
+
+  for (let index = 0; index < strength.length; index++) {
+    const x = index % width
+    const y = (index - x) / width
+    if (strength[index] > 0 && !visited[index] && degree(x, y) === 1) {
+      walk(index)
+    }
+  }
+  for (let index = 0; index < strength.length; index++) {
+    if (strength[index] > 0 && !visited[index]) {
+      walk(index)
+    }
+  }
+  return chains
+}
+
+function smoothPoints(points: Point[]): Point[] {
+  return points.map((point, i) => {
+    if (i === 0 || i === points.length - 1) {
+      return point
+    }
+    let sx = 0
+    let sy = 0
+    let count = 0
+    for (let k = Math.max(0, i - SMOOTH_RADIUS); k <= Math.min(points.length - 1, i + SMOOTH_RADIUS); k++) {
+      sx += points[k][0]
+      sy += points[k][1]
+      count += 1
+    }
+    return [sx / count, sy / count]
+  })
+}
+
+function simplify(points: Point[]): Point[] {
+  if (points.length < 3) {
+    return points
+  }
+  const keep = new Uint8Array(points.length)
+  keep[0] = 1
+  keep[points.length - 1] = 1
+  const stack: [number, number][] = [[0, points.length - 1]]
+  while (stack.length > 0) {
+    const [first, last] = stack.pop() as [number, number]
+    const [ax, ay] = points[first]
+    const [bx, by] = points[last]
+    const length = Math.hypot(bx - ax, by - ay) || 1
+    let farthest = -1
+    let distance = SIMPLIFY_EPSILON
+    for (let i = first + 1; i < last; i++) {
+      const d = Math.abs((by - ay) * points[i][0] - (bx - ax) * points[i][1] + bx * ay - by * ax) / length
+      if (d > distance) {
+        distance = d
+        farthest = i
+      }
+    }
+    if (farthest >= 0) {
+      keep[farthest] = 1
+      stack.push([first, farthest], [farthest, last])
+    }
+  }
+  return points.filter((_, i) => keep[i])
+}
+
+function toPath(points: Point[]): string {
+  const f = (n: number) => n.toFixed(1)
+  let d = `M${f(points[0][0])} ${f(points[0][1])}`
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i - 1] ?? points[i]
+    const p1 = points[i]
+    const p2 = points[i + 1]
+    const p3 = points[i + 2] ?? p2
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6
+    const c1y = p1[1] + (p2[1] - p0[1]) / 6
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6
+    const c2y = p2[1] - (p3[1] - p1[1]) / 6
+    d += `C${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(p2[0])} ${f(p2[1])}`
+  }
+  return d
+}
+
+function vectorize(map: EdgeMap): CoverLines {
+  const tiers = ['', '', '']
+  for (const chain of walkChains(map)) {
+    const tier = chain.weight < TIER_LIMITS[0] ? 0 : chain.weight < TIER_LIMITS[1] ? 1 : 2
+    tiers[tier] += toPath(simplify(smoothPoints(chain.points)))
+  }
+  return { width: map.width, height: map.height, tiers }
+}
+
+function render(url: string): Promise<CoverLines | null> {
   return new Promise((resolve) => {
     const image = new Image()
     image.decoding = 'async'
     image.onload = () => {
-      let canvas: HTMLCanvasElement | null = null
       try {
-        canvas = traceEdges(image)
+        const map = traceEdges(image)
+        resolve(map ? vectorize(map) : null)
       } catch {
-        canvas = null
-      }
-      if (!canvas) {
         resolve(null)
-        return
       }
-      canvas.toBlob((blob) => resolve(blob ? URL.createObjectURL(blob) : null), 'image/png')
     }
     image.onerror = () => resolve(null)
     image.src = url
   })
 }
 
-export function useCoverLines(url: string | null | undefined): string | null {
+export function useCoverLines(url: string | null | undefined): CoverLines | null {
   const [, setReady] = useState<string | null>(null)
 
   useEffect(() => {

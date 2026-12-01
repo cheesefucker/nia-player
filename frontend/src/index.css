@@ -1478,24 +1478,44 @@ body.no-scroll {
 
 .cover-lines {
   pointer-events: none;
+  overflow: hidden;
   opacity: 0;
-  background: var(--accent);
+  color: var(--accent);
   transition: opacity 0.6s;
-  -webkit-mask-image: var(--lines), var(--lines-fade);
-  mask-image: var(--lines), var(--lines-fade);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-size: cover, 100% 100%;
-  mask-size: cover, 100% 100%;
-  -webkit-mask-position: var(--lines-position, center), center;
-  mask-position: var(--lines-position, center), center;
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
+  -webkit-mask-image: var(--lines-fade);
+  mask-image: var(--lines-fade);
+}
+
+.cover-lines svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cover-lines path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.cover-lines__tier-0 {
+  stroke-width: 1.4px;
+  opacity: 0.55;
+}
+
+.cover-lines__tier-1 {
+  stroke-width: 2px;
+  opacity: 0.8;
+}
+
+.cover-lines__tier-2 {
+  stroke-width: 2.6px;
 }
 
 .page-backdrop {
   --lines-fade: linear-gradient(to bottom, #000 35%, transparent);
-  --lines-position: center 30%;
   position: absolute;
   inset: 0 0 auto;
   height: 820px;
@@ -1503,7 +1523,7 @@ body.no-scroll {
 }
 
 .page-backdrop.is-ready {
-  opacity: 0.26;
+  opacity: 0.34;
 }
 
 
@@ -1697,13 +1717,12 @@ body.no-scroll {
 
 .now-playing__backdrop {
   --lines-fade: radial-gradient(ellipse at 50% 45%, #000 30%, rgb(0 0 0 / 0.35) 100%);
-  --lines-position: center 35%;
   position: absolute;
   inset: 0;
 }
 
 .now-playing__backdrop.is-ready {
-  opacity: 0.3;
+  opacity: 0.36;
 }
 
 .now-playing::before {
