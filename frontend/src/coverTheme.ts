@@ -162,12 +162,26 @@ function loadPixels(url: string): Promise<Uint8ClampedArray | null> {
   })
 }
 
+function toHex(color: string): string {
+  const match = color.match(/hsl\(([\d.]+) ([\d.]+)% ([\d.]+)%\)/)
+  if (!match) {
+    return color
+  }
+  const h = Number(match[1])
+  const s = Number(match[2]) / 100
+  const l = Number(match[3]) / 100
+  const k = (n: number) => (n + h / 30) % 12
+  const a = s * Math.min(l, 1 - l)
+  const channel = (n: number) => Math.round((l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))) * 255)
+  return `#${[0, 8, 4].map((n) => channel(n).toString(16).padStart(2, '0')).join('')}`
+}
+
 function applyPalette(palette: Palette): void {
   const root = document.documentElement
   for (const [name, color] of Object.entries(palette)) {
     root.style.setProperty(name, color)
   }
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palette['--pal-mantle'])
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', toHex(palette['--pal-mantle']))
 }
 
 function registerProperties(palette: Palette): void {
