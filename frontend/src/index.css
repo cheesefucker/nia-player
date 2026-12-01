@@ -1737,7 +1737,7 @@ body.no-scroll {
     linear-gradient(to bottom, transparent 60%, color-mix(in srgb, var(--pal-crust) 70%, transparent));
 }
 
-.now-playing > *:not(.now-playing__backdrop, .spectrum-bars) {
+.now-playing > *:not(.now-playing__backdrop, .spectrum-bars, .now-playing__marquee) {
   position: relative;
   z-index: 1;
 }
@@ -2125,7 +2125,7 @@ body.no-scroll {
   }
 
   .now-playing__title {
-    font-size: 26px;
+    font-size: 18px;
   }
 
   .now-playing__transport {
@@ -3706,4 +3706,82 @@ img.artist-mosaic__tile {
 .switch:checked::after {
   transform: translateX(20px);
   background: var(--accent-text);
+}
+
+.now-playing__label {
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.now-playing__marquee {
+  position: absolute;
+  top: clamp(56px, 9vh, 110px);
+  left: 0;
+  right: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+}
+
+.now-playing__marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 48s linear infinite, route-fade 0.8s var(--ease-out) both;
+}
+
+.now-playing__marquee-track span {
+  padding-right: 0.5em;
+  font-family: var(--font-display);
+  font-size: clamp(90px, 15vh, 210px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.now-playing__marquee-track span:nth-child(even) {
+  color: color-mix(in srgb, var(--accent) 10%, transparent);
+  -webkit-text-stroke: 0;
+}
+
+.now-playing__meta {
+  gap: 4px;
+  padding-left: 16px;
+  border-left: 2px solid var(--accent);
+}
+
+.now-playing__title {
+  font-family: var(--font-mono);
+  font-size: clamp(18px, 1.6vw, 24px);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.now-playing__index {
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.now-playing__credits {
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
 }

@@ -57,15 +57,19 @@ export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose:
     <div className={`now-playing ${closing ? 'is-closing' : ''}`} role="dialog" aria-label="Сейчас играет">
       <Backdrop src={cover} className="now-playing__backdrop" />
       <SpectrumBars colors={lines?.colors ?? []} active={playing} />
+      <div className="now-playing__marquee" aria-hidden="true">
+        <div key={current.title} className="now-playing__marquee-track">
+          {[0, 1, 2, 3].map((copy) => (
+            <span key={copy}>{current.title}</span>
+          ))}
+        </div>
+      </div>
 
       <div className="now-playing__header">
         <button className="icon-button" onClick={onClose} aria-label="Свернуть" title="Свернуть (Esc)">
           <Icon name="down" size={26} />
         </button>
-        <div className="now-playing__context">
-          <span>Сейчас играет</span>
-          {current.album && <strong>{current.album}</strong>}
-        </div>
+        <span className="now-playing__label">сейчас играет</span>
         <button className="icon-button now-playing__queue-button" onClick={onOpenQueue} aria-label="Очередь">
           <Icon name="queue" />
         </button>
