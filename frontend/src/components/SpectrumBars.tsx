@@ -1,57 +1,29 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
+import type { CSSProperties } from 'react'
 import { averageRange, readSpectrum, useAnalyserFrame } from '../audioAnalyser'
 
 const BAR_COUNT = 28
 const MIN_HZ = 40
 const MAX_HZ = 12000
 const GRAVITY = 0.0035
-const GAP = 0.18
 const MONSTERCAT = 1.6
+const MAX_HEIGHT = 0.92
+const MIN_LEVEL = 0.004
+const IDLE_FRAMES = 90
 
 export function SpectrumBars({ colors, active }: { colors: string[]; active: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const barsRef = useRef<(HTMLDivElement | null)[]>([])
   const levelsRef = useRef(new Float32Array(BAR_COUNT))
   const fallRef = useRef(new Float32Array(BAR_COUNT))
-  const sizeRef = useRef({ width: 0, height: 0, ratio: 1 })
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) {
-      return
-    }
-    const resize = () => {
-      const ratio = Math.min(2, window.devicePixelRatio || 1)
-      const width = canvas.clientWidth
-      const height = canvas.clientHeight
-      canvas.width = Math.round(width * ratio)
-      canvas.height = Math.round(height * ratio)
-      sizeRef.current = { width, height, ratio }
-    }
-    resize()
-    const observer = new ResizeObserver(resize)
-    observer.observe(canvas)
-    return () => {
-      observer.disconnect()
-    }
-  }, [])
+  const targetsRef = useRef(new Float32Array(BAR_COUNT))
+  const idleRef = useRef(0)
 
   useAnalyserFrame(() => {
-    const canvas = canvasRef.current
-    const context = canvas?.getContext('2d')
-    if (!canvas || !context) {
+    if (!active && idleRef.current > IDLE_FRAMES) {
       return
     }
-    const { width, height, ratio } = sizeRef.current
     const spectrum = active ? readSpectrum() : null
-    context.setTransform(ratio, 0, 0, ratio, 0, 0)
-    context.clearRect(0, 0, width, height)
-    const gradient = context.createLinearGradient(0, height, 0, 0)
-    const stops = colors.length > 0 ? colors : [getComputedStyle(canvas).color]
-    stops.forEach((color, i) => {
-      gradient.addColorStop(stops.length === 1 ? 0 : i / (stops.length - 1), color)
-    })
-    context.fillStyle = gradient
-    const targets = new Float32Array(BAR_COUNT)
+    const targets = targetsRef.current
     for (let i = 0; i < BAR_COUNT; i++) {
       const from = MIN_HZ * (MAX_HZ / MIN_HZ) ** (i / BAR_COUNT)
       const to = MIN_HZ * (MAX_HZ / MIN_HZ) ** ((i + 1) / BAR_COUNT)
@@ -67,8 +39,7 @@ export function SpectrumBars({ colors, active }: { colors: string[]; active: boo
     }
     const levels = levelsRef.current
     const fall = fallRef.current
-    const step = width / BAR_COUNT
-    const barWidth = step * (1 - GAP)
+    let total = 0
     for (let i = 0; i < BAR_COUNT; i++) {
       if (targets[i] >= levels[i]) {
         levels[i] = targets[i]
@@ -77,10 +48,29 @@ export function SpectrumBars({ colors, active }: { colors: string[]; active: boo
         fall[i] += GRAVITY
         levels[i] = Math.max(targets[i], levels[i] - fall[i])
       }
-      const barHeight = Math.max(3, levels[i] * height * 0.92)
-      context.fillRect(Math.round(i * step + (step - barWidth) / 2), Math.round(height - barHeight), Math.round(barWidth), Math.ceil(barHeight))
+      total += levels[i]
+      const bar = barsRef.current[i]
+      if (bar) {
+        bar.style.transform = `scaleY(${Math.max(MIN_LEVEL, levels[i] * MAX_HEIGHT).toFixed(4)})`
+      }
     }
+    idleRef.current = total < 0.01 ? idleRef.current + 1 : 0
   }, true)
 
-  return <canvas ref={canvasRef} className="spectrum-bars" aria-hidden="true" />
+  const stops = colors.length > 0 ? colors.join(', ') : 'currentColor, currentColor'
+  const style = { '--bars-gradient': `linear-gradient(to top, ${stops})` } as CSSProperties
+
+  return (
+    <div className="spectrum-bars" style={style} aria-hidden="true">
+      {Array.from({ length: BAR_COUNT }, (_, i) => (
+        <div
+          key={i}
+          className="spectrum-bars__bar"
+          ref={(element) => {
+            barsRef.current[i] = element
+          }}
+        />
+      ))}
+    </div>
+  )
 }

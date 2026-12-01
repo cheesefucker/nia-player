@@ -36,7 +36,7 @@ export function AlbumPage() {
 
   return (
     <div className="page cover-theme">
-      <Backdrop src={cover} className="page-backdrop" />
+      <Backdrop src={cover} className="page-backdrop" coveredByNowPlaying />
       <header className="detail-header">
         <Cover albumId={data.id} version={data.cover_v} hasCover={data.has_cover} title={data.title} className="detail-header__cover" />
         <div className="detail-header__meta">

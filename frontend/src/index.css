@@ -590,7 +590,6 @@ h2 {
   gap: 16px;
   padding: 0 20px;
   background: var(--glass);
-  backdrop-filter: blur(20px);
   border-top: 1px solid var(--border);
 }
 
@@ -1492,22 +1491,15 @@ body.no-scroll {
   height: 100%;
 }
 
-.cover-lines {
-  --band0: 0;
-  --band1: 0;
-  --band2: 0;
-  --band3: 0;
+.cover-lines__layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0.72;
+  will-change: transform, opacity;
 }
 
 .cover-lines__shapes {
   opacity: 0.3;
-}
-
-.cover-lines__shapes path {
-  transform-box: fill-box;
-  transform-origin: center;
-  transform: scale(calc(1 + var(--level, 0) * 0.06));
-  opacity: calc(0.75 + var(--level, 0) * 0.6);
 }
 
 .cover-lines__strokes path {
@@ -1515,8 +1507,8 @@ body.no-scroll {
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-  stroke-width: calc(var(--stroke) + var(--level, 0) * 1.2px);
-  opacity: calc(var(--alpha) + var(--level, 0) * 0.4);
+  stroke-width: var(--stroke);
+  opacity: var(--alpha);
 }
 
 .cover-lines__tier-0 {
@@ -1909,9 +1901,8 @@ a.now-playing__artist:hover,
   margin-top: 8px;
   padding: 16px 8px 8px;
   border-radius: 18px;
-  background: color-mix(in srgb, var(--pal-crust) 35%, transparent);
+  background: color-mix(in srgb, var(--pal-crust) 70%, transparent);
   border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
-  backdrop-filter: blur(12px);
 }
 
 .up-next__header {
@@ -2212,13 +2203,25 @@ a.now-playing__artist:hover,
   position: absolute;
   inset: 0;
   z-index: 0;
-  width: 100%;
-  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6%;
+  padding: 0 0.3%;
+  overflow: hidden;
   pointer-events: none;
   color: var(--accent);
   opacity: 0.22;
   -webkit-mask-image: linear-gradient(to top, #000 30%, transparent 95%);
   mask-image: linear-gradient(to top, #000 30%, transparent 95%);
+}
+
+.spectrum-bars__bar {
+  flex: 1;
+  height: 100%;
+  background: var(--bars-gradient);
+  transform: scaleY(0.004);
+  transform-origin: bottom;
+  will-change: transform;
 }
 
 .artist-mosaic {
@@ -2700,4 +2703,9 @@ a.now-playing__artist:hover,
 .artist-about__refresh:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+body.now-playing-open .content,
+body.now-playing-open .sidebar {
+  visibility: hidden;
 }
