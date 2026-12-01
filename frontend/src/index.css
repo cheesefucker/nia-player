@@ -2669,3 +2669,35 @@ a.now-playing__artist:hover,
 .discography__track {
   scrollbar-color: color-mix(in srgb, var(--text) 18%, transparent) transparent;
 }
+
+.artist-about__source {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.artist-about__source a:hover {
+  color: var(--accent);
+}
+
+.artist-about__refresh {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.artist-about__refresh:hover:not(:disabled) {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.artist-about__refresh:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

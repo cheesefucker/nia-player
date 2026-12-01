@@ -107,13 +107,13 @@ def get_artist(artist_id: int, db: sqlite3.Connection = Depends(get_db)) -> dict
 
 
 @router.get("/artists/{artist_id}/external")
-def artist_external(artist_id: int, db: sqlite3.Connection = Depends(get_db)) -> dict:
+def artist_external(artist_id: int, refresh: bool = False, db: sqlite3.Connection = Depends(get_db)) -> dict:
     artist = db.execute("SELECT mbid FROM artists WHERE id = ?", (artist_id,)).fetchone()
     if artist is None:
         raise HTTPException(404, "artist not found")
     if not artist["mbid"]:
         return {"available": False}
-    info = artist_info.get(artist["mbid"])
+    info, fetched_at = artist_info.get(artist["mbid"], force=refresh)
     if info is None:
         return {"available": False}
     local = db.execute(
@@ -128,7 +128,7 @@ def artist_external(artist_id: int, db: sqlite3.Connection = Depends(get_db)) ->
         {**release, "owned": release["id"] in group_ids or _release_key(release["title"]) in title_keys}
         for release in info["releases"]
     ]
-    return {**info, "available": True, "releases": releases}
+    return {**info, "available": True, "releases": releases, "fetched_at": fetched_at}
 
 
 def _release_key(title: str) -> str:

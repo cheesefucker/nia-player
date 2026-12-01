@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, coverUrl, formatLongDuration } from '../api'
 import type { Album, Track } from '../api'
@@ -19,7 +20,8 @@ export function ArtistPage() {
   const { playTracks } = usePlayer()
   const artist = useFetch(() => api.artist(id), [id])
   const tracks = useFetch(() => api.artistTracks(id), [id])
-  const external = useFetch(() => api.artistExternal(id), [id])
+  const [refreshKey, setRefreshKey] = useState(0)
+  const external = useFetch(() => api.artistExternal(id, refreshKey > 0), [id, refreshKey])
   const own = artist.data ? artist.data.albums.filter((a) => a.has_cover) : []
   const source = own.length > 0 ? own : artist.data ? artist.data.appears_on.filter((a) => a.has_cover) : []
   const covers = source.map((a) => coverUrl(a.id, a.cover_v)).filter((url): url is string => url !== null)
@@ -97,7 +99,7 @@ export function ArtistPage() {
         )}
       </section>
 
-      {info && <ArtistAbout info={info} />}
+      {info && <ArtistAbout info={info} refreshing={external.loading} onRefresh={() => setRefreshKey((key) => key + 1)} />}
 
       {fresh.length > 0 && (
         <section className="artist-panel">

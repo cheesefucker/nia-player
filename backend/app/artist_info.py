@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import threading
 import time
 from urllib.parse import quote
 
@@ -12,8 +13,9 @@ from .db import session
 
 log = logging.getLogger("ponos.artist_info")
 
-TTL = 7 * 24 * 3600
-FAILED_TTL = 6 * 3600
+REFRESH_AFTER = 3 * 24 * 3600
+RETRY_FAILED_AFTER = 6 * 3600
+MISSING_COVER_TTL = 7 * 24 * 3600
 BROWSE_LIMIT = 100
 MAX_RELEASE_GROUPS = 300
 BIO_LANGS = ("ru", "en")
@@ -51,6 +53,8 @@ HOST_LABELS = {
     "last.fm": "Last.fm",
 }
 
+_refreshing: set[str] = set()
+_refreshing_lock = threading.Lock()
 _client = httpx.Client(timeout=20, follow_redirects=True, headers={"User-Agent": musicbrainz.USER_AGENT})
 
 
@@ -165,27 +169,58 @@ def _fetch(mbid: str) -> dict:
     }
 
 
-def get(mbid: str) -> dict | None:
+def _read(mbid: str) -> tuple[float, dict | None] | None:
     with session() as conn:
         row = conn.execute("SELECT fetched_at, data FROM artist_info WHERE mbid = ?", (mbid,)).fetchone()
-    if row:
-        data = json.loads(row["data"])
-        ttl = FAILED_TTL if data is None else TTL
-        if time.time() - row["fetched_at"] < ttl:
-            return data
-    try:
-        data = _fetch(mbid)
-    except (httpx.HTTPError, RuntimeError, ValueError) as error:
-        log.warning("artist info %s: %s", mbid, error)
-        if row:
-            return json.loads(row["data"])
-        data = None
+    return (row["fetched_at"], json.loads(row["data"])) if row else None
+
+
+def _store(mbid: str, data: dict | None) -> None:
     with session() as conn:
         conn.execute(
             "INSERT OR REPLACE INTO artist_info (mbid, fetched_at, data) VALUES (?, ?, ?)",
             (mbid, time.time(), json.dumps(data, ensure_ascii=False)),
         )
+
+
+def _refresh(mbid: str, previous: dict | None) -> dict | None:
+    try:
+        data = _fetch(mbid)
+    except (httpx.HTTPError, RuntimeError, ValueError) as error:
+        log.warning("artist info %s: %s", mbid, error)
+        if previous is not None:
+            return previous
+        data = None
+    _store(mbid, data)
     return data
+
+
+def _refresh_in_background(mbid: str, previous: dict | None) -> None:
+    with _refreshing_lock:
+        if mbid in _refreshing:
+            return
+        _refreshing.add(mbid)
+
+    def work() -> None:
+        try:
+            _refresh(mbid, previous)
+        finally:
+            with _refreshing_lock:
+                _refreshing.discard(mbid)
+
+    threading.Thread(target=work, name=f"artist-info-{mbid}", daemon=True).start()
+
+
+def get(mbid: str, force: bool = False) -> tuple[dict | None, float]:
+    cached = _read(mbid)
+    if cached is None or force:
+        data = _refresh(mbid, cached[1] if cached else None)
+        return data, time.time()
+    fetched_at, data = cached
+    age = time.time() - fetched_at
+    if age > (RETRY_FAILED_AFTER if data is None else REFRESH_AFTER):
+        _refresh_in_background(mbid, data)
+    return data, fetched_at
 
 
 def cover(release_group_id: str) -> bytes | None:
@@ -197,7 +232,7 @@ def cover(release_group_id: str) -> bytes | None:
     missing = directory / f"{release_group_id}.none"
     if path.exists():
         return path.read_bytes()
-    if missing.exists() and time.time() - missing.stat().st_mtime < TTL:
+    if missing.exists() and time.time() - missing.stat().st_mtime < MISSING_COVER_TTL:
         return None
     try:
         response = _client.get(COVER_URL.format(release_group_id))

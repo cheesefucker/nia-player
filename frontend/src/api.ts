@@ -93,6 +93,7 @@ export interface ArtistExternal {
   links?: { label: string; url: string }[]
   bio?: { text: string; url: string | null; lang: string } | null
   releases?: ExternalRelease[]
+  fetched_at?: number
 }
 
 export interface MbStatus {
@@ -276,7 +277,7 @@ export const api = {
   search: (q: string) => get<SearchResult>(`/api/search?q=${encodeURIComponent(q)}`),
   randomTracks: (limit = 50) => get<Track[]>(`/api/tracks/random?limit=${limit}`),
   artistTracks: (id: number | string) => get<Track[]>(`/api/artists/${id}/tracks`),
-  artistExternal: (id: number | string) => get<ArtistExternal>(`/api/artists/${id}/external`),
+  artistExternal: (id: number | string, refresh = false) => get<ArtistExternal>(`/api/artists/${id}/external${refresh ? '?refresh=true' : ''}`),
   musicbrainzStatus: () => get<MbStatus>('/api/musicbrainz/status'),
   musicbrainzSync: (force = false) => post<{ started: boolean }>(`/api/musicbrainz/sync?force=${force}`),
   scanStatus: () => get<ScanStatus>('/api/library/status'),

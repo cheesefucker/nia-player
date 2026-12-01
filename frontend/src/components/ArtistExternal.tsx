@@ -46,7 +46,7 @@ export function ArtistFacts({ info }: { info: ArtistExternal }) {
   )
 }
 
-export function ArtistAbout({ info }: { info: ArtistExternal }) {
+export function ArtistAbout({ info, refreshing, onRefresh }: { info: ArtistExternal; refreshing: boolean; onRefresh: () => void }) {
   const [expanded, setExpanded] = useState(false)
   const bio = info.bio
   const links = info.links ?? []
@@ -58,11 +58,17 @@ export function ArtistAbout({ info }: { info: ArtistExternal }) {
     <section className="artist-panel artist-about">
       <div className="section-header">
         <h2>Об артисте</h2>
-        {bio?.url && (
-          <a href={bio.url} target="_blank" rel="noreferrer" className="muted small">
-            Википедия
-          </a>
-        )}
+        <div className="artist-about__source">
+          {bio?.url && (
+            <a href={bio.url} target="_blank" rel="noreferrer">
+              Википедия
+            </a>
+          )}
+          {info.fetched_at && <span>обновлено {ago(info.fetched_at)}</span>}
+          <button className="artist-about__refresh" onClick={onRefresh} disabled={refreshing} title="Обновить из MusicBrainz и Википедии">
+            {refreshing ? 'Обновляю…' : 'Обновить'}
+          </button>
+        </div>
       </div>
       {bio && (
         <p className={`artist-about__bio ${long && !expanded ? 'artist-about__bio--clamped' : ''}`}>
@@ -85,6 +91,21 @@ export function ArtistAbout({ info }: { info: ArtistExternal }) {
       )}
     </section>
   )
+}
+
+function ago(timestamp: number): string {
+  const minutes = Math.floor((Date.now() / 1000 - timestamp) / 60)
+  if (minutes < 1) {
+    return 'только что'
+  }
+  if (minutes < 60) {
+    return `${minutes} мин назад`
+  }
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) {
+    return `${hours} ч назад`
+  }
+  return `${Math.floor(hours / 24)} дн назад`
 }
 
 export function MissingReleases({ artist, releases }: { artist: string; releases: ExternalRelease[] }) {
