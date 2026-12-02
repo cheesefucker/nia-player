@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import downloads, scanner
 from .api import downloads as downloads_api
-from .api import library, radio, stream
+from .api import library, radio, stream, sync
 from .sources import soulseek, torrents, youtube  # noqa: F401
 from .config import settings
 from .db import init_db
@@ -31,6 +31,7 @@ app.include_router(library.router)
 app.include_router(stream.router)
 app.include_router(downloads_api.router)
 app.include_router(radio.router)
+app.include_router(sync.router)
 
 
 @app.get("/api/health")
@@ -38,7 +39,7 @@ def health() -> dict:
     return {"ok": True, "music_dir": str(settings.music_dir)}
 
 
-if settings.frontend_dir.exists():
+if settings.serve_frontend and settings.frontend_dir.exists():
     app.mount("/assets", StaticFiles(directory=settings.frontend_dir / "assets"), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)

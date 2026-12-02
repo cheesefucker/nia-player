@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     frontend_dir: Path = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
     scan_on_startup: bool = True
     musicbrainz_enabled: bool = True
+    serve_frontend: bool = True
     downloads_dir: Path = Path("/mnt/data/downloads")
 
     qbit_url: str = "http://127.0.0.1:8766"
