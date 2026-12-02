@@ -2178,6 +2178,13 @@ body.no-scroll {
     max-width: none;
   }
 
+  .spectrum-bars {
+    gap: 2.2%;
+    padding: 0 1.1%;
+    -webkit-mask-image: linear-gradient(to top, #000 18%, transparent 52%);
+    mask-image: linear-gradient(to top, #000 18%, transparent 52%);
+  }
+
   .up-next {
     display: none;
   }

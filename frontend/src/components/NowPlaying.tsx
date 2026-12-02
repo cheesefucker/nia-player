@@ -13,6 +13,11 @@ import { TitleBand } from './TitleBand'
 import { TrackMeta } from './TrackMeta'
 
 const UP_NEXT_LIMIT = 30
+const MOBILE_WIDTH = 760
+const SPECTRUM_COUNT = 28
+const SPECTRUM_MAX_HEIGHT = 0.92
+const MOBILE_SPECTRUM_COUNT = 12
+const MOBILE_SPECTRUM_MAX_HEIGHT = 0.5
 
 export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose: () => void; onOpenQueue: () => void; closing?: boolean }) {
   const { current, queue, index, playAt, playing } = usePlayer()
@@ -20,6 +25,17 @@ export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose:
   const lines = useCoverLines(current ? trackCover(current) : null)
   const dockRef = useRef<HTMLDivElement>(null)
   const [dockVisible, setDockVisible] = useState(false)
+  const [mobile, setMobile] = useState(() => window.innerWidth <= MOBILE_WIDTH)
+
+  useEffect(() => {
+    const onResize = () => {
+      setMobile(window.innerWidth <= MOBILE_WIDTH)
+    }
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('resize', onResize)
+    }
+  }, [])
 
   useEffect(() => {
     const dock = dockRef.current
@@ -109,7 +125,12 @@ export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose:
   return (
     <div className={`now-playing ${closing ? 'is-closing' : ''}`} role="dialog" aria-label="Сейчас играет">
       <AlbumWall text={current.album} />
-      <SpectrumBars colors={lines?.colors ?? []} active={playing} />
+      <SpectrumBars
+        colors={lines?.colors ?? []}
+        active={playing}
+        count={mobile ? MOBILE_SPECTRUM_COUNT : SPECTRUM_COUNT}
+        maxHeight={mobile ? MOBILE_SPECTRUM_MAX_HEIGHT : SPECTRUM_MAX_HEIGHT}
+      />
       <Backdrop src={cover} className="now-playing__backdrop" opaque />
       <TitleBand artist={current.artist} title={current.title} active={playing} cover={cover} />
       <div ref={dockRef} className={`now-playing__dock ${dockVisible ? 'is-visible' : ''}`}>

@@ -1,22 +1,26 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { averageRange, readSpectrum, useAnalyserFrame } from '../audioAnalyser'
 
-const BAR_COUNT = 28
 const MIN_HZ = 40
 const MAX_HZ = 12000
 const GRAVITY = 0.0035
 const MONSTERCAT = 1.6
-const MAX_HEIGHT = 0.92
 const MIN_LEVEL = 0.004
 const IDLE_FRAMES = 90
 
-export function SpectrumBars({ colors, active }: { colors: string[]; active: boolean }) {
+export function SpectrumBars({ colors, active, count = 28, maxHeight = 0.92 }: { colors: string[]; active: boolean; count?: number; maxHeight?: number }) {
   const barsRef = useRef<(HTMLDivElement | null)[]>([])
-  const levelsRef = useRef(new Float32Array(BAR_COUNT))
-  const fallRef = useRef(new Float32Array(BAR_COUNT))
-  const targetsRef = useRef(new Float32Array(BAR_COUNT))
+  const levelsRef = useRef(new Float32Array(count))
+  const fallRef = useRef(new Float32Array(count))
+  const targetsRef = useRef(new Float32Array(count))
   const idleRef = useRef(0)
+
+  useEffect(() => {
+    levelsRef.current = new Float32Array(count)
+    fallRef.current = new Float32Array(count)
+    targetsRef.current = new Float32Array(count)
+  }, [count])
 
   useAnalyserFrame(() => {
     if (!active && idleRef.current > IDLE_FRAMES) {
@@ -24,14 +28,14 @@ export function SpectrumBars({ colors, active }: { colors: string[]; active: boo
     }
     const spectrum = active ? readSpectrum() : null
     const targets = targetsRef.current
-    for (let i = 0; i < BAR_COUNT; i++) {
-      const from = MIN_HZ * (MAX_HZ / MIN_HZ) ** (i / BAR_COUNT)
-      const to = MIN_HZ * (MAX_HZ / MIN_HZ) ** ((i + 1) / BAR_COUNT)
+    for (let i = 0; i < count; i++) {
+      const from = MIN_HZ * (MAX_HZ / MIN_HZ) ** (i / count)
+      const to = MIN_HZ * (MAX_HZ / MIN_HZ) ** ((i + 1) / count)
       const raw = spectrum ? averageRange(spectrum.data, spectrum.binHz, from, to) : 0
       targets[i] = Math.max(0, (raw - 0.15) / 0.85) ** 1.5
     }
-    for (let i = 0; i < BAR_COUNT; i++) {
-      for (let j = 0; j < BAR_COUNT; j++) {
+    for (let i = 0; i < count; i++) {
+      for (let j = 0; j < count; j++) {
         if (j !== i) {
           targets[j] = Math.max(targets[j], targets[i] / MONSTERCAT ** Math.abs(i - j))
         }
@@ -40,7 +44,7 @@ export function SpectrumBars({ colors, active }: { colors: string[]; active: boo
     const levels = levelsRef.current
     const fall = fallRef.current
     let total = 0
-    for (let i = 0; i < BAR_COUNT; i++) {
+    for (let i = 0; i < count; i++) {
       if (targets[i] >= levels[i]) {
         levels[i] = targets[i]
         fall[i] = 0
@@ -51,7 +55,7 @@ export function SpectrumBars({ colors, active }: { colors: string[]; active: boo
       total += levels[i]
       const bar = barsRef.current[i]
       if (bar) {
-        bar.style.transform = `scaleY(${Math.max(MIN_LEVEL, levels[i] * MAX_HEIGHT).toFixed(4)})`
+        bar.style.transform = `scaleY(${Math.max(MIN_LEVEL, levels[i] * maxHeight).toFixed(4)})`
       }
     }
     idleRef.current = total < 0.01 ? idleRef.current + 1 : 0
@@ -63,7 +67,7 @@ export function SpectrumBars({ colors, active }: { colors: string[]; active: boo
 
   return (
     <div className="spectrum-bars" style={style} aria-hidden="true">
-      {Array.from({ length: BAR_COUNT }, (_, i) => (
+      {Array.from({ length: count }, (_, i) => (
         <div
           key={i}
           className="spectrum-bars__bar"
