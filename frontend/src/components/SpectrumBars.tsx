@@ -57,8 +57,9 @@ export function SpectrumBars({ colors, active }: { colors: string[]; active: boo
     idleRef.current = total < 0.01 ? idleRef.current + 1 : 0
   }, true)
 
-  const stops = colors.length > 0 ? colors.join(', ') : 'currentColor, currentColor'
-  const style = { '--bars-gradient': `linear-gradient(to top, ${stops})` } as CSSProperties
+  const mix = (color: string) => `color-mix(in srgb, ${color} 22%, var(--pal-base))`
+  const stops = colors.length > 1 ? `${mix(colors[0])}, ${mix(colors[colors.length - 1])}` : `${mix('currentColor')}, ${mix('currentColor')}`
+  const style = { '--bars-mixed': `linear-gradient(to top, ${stops})` } as CSSProperties
 
   return (
     <div className="spectrum-bars" style={style} aria-hidden="true">

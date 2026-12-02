@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatDuration, isYoutube, trackCover } from '../api'
 import { usePlayer } from '../player/PlayerContext'
 import { THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useCoverLines } from '../coverLines'
+import { AlbumWall } from './AlbumWall'
 import { Backdrop } from './Backdrop'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
@@ -17,6 +18,63 @@ export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose:
   const { current, queue, index, playAt, playing } = usePlayer()
   useCoverTheme(current ? trackCover(current) : null, THEME_PRIORITY.nowPlaying)
   const lines = useCoverLines(current ? trackCover(current) : null)
+  const dockRef = useRef<HTMLDivElement>(null)
+  const [dockVisible, setDockVisible] = useState(false)
+
+  useEffect(() => {
+    const dock = dockRef.current
+    if (!dock) {
+      return
+    }
+    const nearBottomEdge = 90
+    let hideTimer: number | undefined
+
+    const showDock = () => {
+      if (hideTimer !== undefined) {
+        window.clearTimeout(hideTimer)
+        hideTimer = undefined
+      }
+      setDockVisible(true)
+    }
+
+    const scheduleHide = () => {
+      if (hideTimer !== undefined) {
+        window.clearTimeout(hideTimer)
+      }
+      hideTimer = window.setTimeout(() => {
+        hideTimer = undefined
+        setDockVisible(false)
+      }, 400)
+    }
+
+    const onMove = (event: MouseEvent) => {
+      if (event.clientY >= window.innerHeight - nearBottomEdge) {
+        showDock()
+      } else {
+        scheduleHide()
+      }
+    }
+
+    const onEnter = () => {
+      showDock()
+    }
+
+    const onLeave = () => {
+      scheduleHide()
+    }
+
+    window.addEventListener('mousemove', onMove)
+    dock.addEventListener('mouseenter', onEnter)
+    dock.addEventListener('mouseleave', onLeave)
+    return () => {
+      if (hideTimer !== undefined) {
+        window.clearTimeout(hideTimer)
+      }
+      window.removeEventListener('mousemove', onMove)
+      dock.removeEventListener('mouseenter', onEnter)
+      dock.removeEventListener('mouseleave', onLeave)
+    }
+  }, [])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -50,10 +108,11 @@ export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose:
 
   return (
     <div className={`now-playing ${closing ? 'is-closing' : ''}`} role="dialog" aria-label="Сейчас играет">
-      <Backdrop src={cover} className="now-playing__backdrop" />
+      <AlbumWall text={current.album} />
       <SpectrumBars colors={lines?.colors ?? []} active={playing} />
-      <TitleBand artist={current.artist} title={current.title} />
-      <div className="now-playing__dock">
+      <Backdrop src={cover} className="now-playing__backdrop" opaque />
+      <TitleBand artist={current.artist} title={current.title} active={playing} cover={cover} />
+      <div ref={dockRef} className={`now-playing__dock ${dockVisible ? 'is-visible' : ''}`}>
         <ProgressBar />
         <Controls large />
       </div>

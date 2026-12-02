@@ -1717,25 +1717,61 @@ body.no-scroll {
   animation: np-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.now-playing__backdrop {
-  --lines-fade: radial-gradient(ellipse at 50% 45%, #000 30%, rgb(0 0 0 / 0.35) 100%);
+.now-playing__wall {
   position: absolute;
   inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-display);
+  font-size: clamp(90px, 13.5vw, 204px);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.now-playing__wall__line {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.now-playing__wall__line:nth-child(even) {
+  transform: translateX(-1.6em);
+}
+
+.now-playing__backdrop {
+  --lines-fade: #000;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
 }
 
 .now-playing__backdrop.is-ready {
-  opacity: 0.36;
+  opacity: 1;
 }
 
-.now-playing::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background:
-    radial-gradient(ellipse at 30% 40%, transparent 0%, color-mix(in srgb, var(--pal-crust) 55%, transparent) 75%),
-    linear-gradient(to bottom, transparent 60%, color-mix(in srgb, var(--pal-crust) 70%, transparent));
+.now-playing__backdrop .cover-lines__layer {
+  opacity: 1;
 }
+
+.now-playing__backdrop .cover-lines__shapes {
+  opacity: 1;
+}
+
+.now-playing__backdrop .cover-lines__shapes path {
+  fill: color-mix(in srgb, var(--shape-color) 21.6%, var(--pal-base));
+}
+
+.now-playing__backdrop .cover-lines__strokes path {
+  opacity: 1;
+  stroke: color-mix(in srgb, var(--stroke-color) 21.6%, var(--pal-base));
+}
+
+
 
 
 .now-playing__header {
@@ -1747,6 +1783,10 @@ body.no-scroll {
 }
 
 .now-playing__header .icon-button {
+  color: color-mix(in srgb, var(--text) 40%, transparent);
+}
+
+.now-playing__header .icon-button:hover {
   color: var(--text);
 }
 
@@ -2016,6 +2056,10 @@ body.no-scroll {
   .now-playing__cover {
     width: min(56vh, 40vw);
   }
+
+  .now-playing__band {
+    --band-limit: calc((100vh - min(56vh, 40vw)) / 2.88);
+  }
 }
 
 @media (max-width: 760px) {
@@ -2212,7 +2256,6 @@ body.no-scroll {
   overflow: hidden;
   pointer-events: none;
   color: var(--accent);
-  opacity: 0.22;
   -webkit-mask-image: linear-gradient(to top, #000 30%, transparent 95%);
   mask-image: linear-gradient(to top, #000 30%, transparent 95%);
 }
@@ -2220,7 +2263,7 @@ body.no-scroll {
 .spectrum-bars__bar {
   flex: 1;
   height: 100%;
-  background: var(--bars-gradient);
+  background: var(--bars-mixed);
   transform: scaleY(0.004);
   transform-origin: bottom;
   will-change: transform;
@@ -3767,14 +3810,6 @@ img.artist-mosaic__tile {
   font-size: 18px;
 }
 
-.now-playing__backdrop .cover-lines__shapes {
-  display: none;
-}
-
-.now-playing__backdrop.is-ready {
-  opacity: 0.3;
-}
-
 
 
 
@@ -3782,17 +3817,15 @@ img.artist-mosaic__tile {
 
 
 .now-playing__band {
-  --band-size: 100px;
+  --band-limit: 100px;
   position: absolute;
-  top: 6px;
-  left: 0;
-  right: 0;
+  inset: 0;
   z-index: 1;
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: calc(var(--band-size) * 0.6);
-  padding: 0 32px;
+  padding: 14px 32px 64px;
   overflow: hidden;
   pointer-events: none;
   opacity: 0;
@@ -3804,9 +3837,10 @@ img.artist-mosaic__tile {
 }
 
 .now-playing__band span {
+  position: relative;
   flex-shrink: 0;
   font-family: var(--font-display);
-  font-size: var(--band-size);
+  font-size: var(--band-size, 100px);
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.03em;
@@ -3816,7 +3850,43 @@ img.artist-mosaic__tile {
   -webkit-text-stroke: 1.5px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
-.now-playing > *:not(.now-playing__backdrop, .spectrum-bars, .now-playing__band, .now-playing__dock) {
+.now-playing__band .now-playing__band--title {
+  align-self: flex-end;
+}
+
+.now-playing__ghost {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 14px 32px 64px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.now-playing__ghost span {
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: var(--ghost-size, 200px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: transparent;
+  opacity: 0.4;
+  -webkit-text-stroke: 1px var(--band-tint, transparent);
+  will-change: transform;
+}
+
+.now-playing__ghost--title {
+  align-self: flex-end;
+}
+
+.now-playing > *:not(.now-playing__wall, .now-playing__backdrop, .spectrum-bars, .now-playing__band, .now-playing__dock) {
   position: relative;
   z-index: 1;
 }
@@ -3839,13 +3909,28 @@ img.artist-mosaic__tile {
   }
 
   .now-playing__band {
-    top: auto;
-    bottom: 22px;
-    align-items: flex-end;
+    --band-limit: calc((100vh - min(68vh, 44vw, 760px)) / 2.88);
+    padding: 14px 32px 28px;
+  }
+
+  .now-playing__ghost {
+    padding: 14px 32px 28px;
   }
 
   .now-playing__body {
-    padding-bottom: 150px;
+    pointer-events: none;
+  }
+
+  .now-playing__body .now-playing__side {
+    pointer-events: auto;
+  }
+
+  .now-playing__art {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
   }
 
   .now-playing__dock {
@@ -3857,20 +3942,19 @@ img.artist-mosaic__tile {
     flex-direction: column;
     gap: 10px;
     width: min(520px, 40vw);
-    transform: translateX(-50%);
+    transform: translate(-50%, calc(100% + 48px));
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  }
+
+  .now-playing__dock.is-visible {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .now-playing__dock .controls {
     justify-content: center;
-  }
-}
-
-@media (min-width: 761px) {
-  .now-playing__dock {
-    padding: 12px 22px 10px;
-    border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
-    border-radius: 22px;
-    background: color-mix(in srgb, var(--pal-crust) 82%, transparent);
-    box-shadow: 0 18px 50px rgb(0 0 0 / 0.45);
   }
 }

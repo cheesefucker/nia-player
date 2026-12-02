@@ -66,14 +66,17 @@ export function HomePage() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      const next: Record<string, string> = {}
-      if (trimmed) {
-        next.q = trimmed
-      }
-      if (tab === 'ytm') {
-        next.tab = 'ytm'
-      }
-      setParams(next, { replace: true })
+      setParams((params) => {
+        params.delete('q')
+        params.delete('tab')
+        if (trimmed) {
+          params.set('q', trimmed)
+        }
+        if (tab === 'ytm') {
+          params.set('tab', 'ytm')
+        }
+        return params
+      }, { replace: true })
     }, 250)
     return () => window.clearTimeout(timer)
   }, [trimmed, tab, setParams])
