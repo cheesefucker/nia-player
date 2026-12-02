@@ -135,7 +135,7 @@ fun NowPlayingScreen() {
         val sliderValue = if (dragging) scrubPosition else state.positionMs
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
             Slider(
-                value = sliderValue.toFloat().coerceIn(0f, 1f * duration),
+                value = (sliderValue.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
                 onValueChange = {
                     dragging = true
                     scrubPosition = (it * duration).roundToInt().toLong()
@@ -215,6 +215,13 @@ fun NowPlayingScreen() {
                 text = "Ошибка: ${state.error}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+        } else if (state.paused) {
+            Text(
+                text = "Пауза: аудио занято другим приложением или гарнитурой",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
         }

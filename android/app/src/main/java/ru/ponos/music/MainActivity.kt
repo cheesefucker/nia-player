@@ -176,13 +176,18 @@ private fun MiniPlayer(onOpen: () -> Unit) {
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.bodyMedium,
+                color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = item.artist,
+                text = when {
+                    state.error != null -> "Ошибка: ${state.error}"
+                    state.paused -> "Пауза"
+                    else -> item.artist
+                },
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -40,6 +40,8 @@ data class PlaybackState(
     val shuffle: Boolean = false,
     val repeat: RepeatMode = RepeatMode.OFF,
     val error: String? = null,
+    val paused: Boolean = false,
+    val playerState: String = "idle",
 )
 
 object PlayerController {
@@ -67,6 +69,7 @@ object PlayerController {
                 true
             )
             .setHandleAudioBecomingNoisy(true)
+            .setUsePlatformDiagnostics(true)
             .build()
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -74,6 +77,15 @@ object PlayerController {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                val name = when (playbackState) {
+                    Player.STATE_IDLE -> "idle"
+                    Player.STATE_BUFFERING -> "buffering"
+                    Player.STATE_READY -> "ready"
+                    Player.STATE_ENDED -> "ended"
+                    else -> "unknown"
+                }
+                emit { it.copy(playerState = name) }
+                Log.d(TAG, "Состояние плеера: $name, playWhenReady=${player.playWhenReady}, isError=${player.playerError != null}")
                 if (playbackState == Player.STATE_ENDED) {
                     onEnded()
                 }
@@ -90,9 +102,19 @@ object PlayerController {
                 refreshProgress()
             }
 
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, playWhenReadyChangedReason: Int) {
+                if (!playWhenReady && _state.value.isPlaying) {
+                    emit { it.copy(isPlaying = false, paused = true) }
+                } else if (playWhenReady) {
+                    emit { it.copy(paused = false) }
+                }
+            }
+
             override fun onPlayerError(error: PlaybackException) {
-                Log.e(TAG, "Ошибка воспроизведения: ${error.errorCodeName} (${error.errorCode})", error)
-                emit { it.copy(error = error.errorCodeName ?: "ошибка воспроизведения", isPlaying = false) }
+                val s = _state.value
+                val name = s.items.getOrNull(s.currentIndex)?.title.orEmpty()
+                Log.e(TAG, "Ошибка воспроизведения: ${error.errorCodeName} (${error.errorCode}), трек: $name", error)
+                emit { it.copy(error = "${error.errorCodeName ?: "ошибка воспроизведения"}: $name", isPlaying = false) }
             }
         })
     }
@@ -109,6 +131,7 @@ object PlayerController {
         val mediaItems = items.map { toMediaItem(it) }
         Log.d(TAG, "Воспроизведение: ${items[start].title} [${items[start].source}] ${items[start].url}, очередь ${items.size}")
         player.setMediaItems(mediaItems, start, 0L)
+        player.prepare()
         _state.value = PlaybackState(
             items = items,
             currentIndex = start,
@@ -220,7 +243,9 @@ object PlayerController {
                 durationMs = player.duration.takeIf { it > 0 } ?: s.durationMs,
                 shuffle = s.shuffle,
                 repeat = s.repeat,
-                error = null,
+                error = s.error,
+                paused = s.paused,
+                playerState = s.playerState,
             )
         }
     }
@@ -253,8 +278,13 @@ object PlayerController {
             .setArtist(item.artist)
             .setAlbumTitle(item.album)
             .build()
+        val uri = if (item.source == Source.LOCAL) {
+            Uri.fromFile(File(item.url.substringAfter("file://")))
+        } else {
+            Uri.parse(item.url)
+        }
         return MediaItem.Builder()
-            .setUri(Uri.parse(item.url))
+            .setUri(uri)
             .setMediaMetadata(metadata)
             .build()
     }
