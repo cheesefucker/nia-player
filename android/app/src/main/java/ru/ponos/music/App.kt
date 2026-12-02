@@ -53,8 +53,14 @@ object App {
         AppSettings.init(context)
         Api.baseUrl = AppSettings.serverUrl
         db = LocalDb(context.applicationContext)
-        sourceMode = if (AppSettings.serverUrl.isBlank()) SourceMode.LOCAL else SourceMode.REMOTE
+        sourceMode = resolveDefaultMode()
         PlayerController.init(context)
+    }
+
+    private fun resolveDefaultMode(): SourceMode {
+        if (db.localStats().tracks > 0) return SourceMode.LOCAL
+        if (AppSettings.serverUrl.isBlank()) return SourceMode.LOCAL
+        return SourceMode.REMOTE
     }
 
     fun navigate(target: NavTarget) {

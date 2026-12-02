@@ -2,6 +2,7 @@ package ru.ponos.music.player
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -42,6 +43,8 @@ data class PlaybackState(
 )
 
 object PlayerController {
+
+    private const val TAG = "PlayerController"
 
     private lateinit var player: ExoPlayer
     private val _state = MutableStateFlow(PlaybackState())
@@ -88,6 +91,7 @@ object PlayerController {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                Log.e(TAG, "Ошибка воспроизведения: ${error.errorCodeName} (${error.errorCode})", error)
                 emit { it.copy(error = error.errorCodeName ?: "ошибка воспроизведения", isPlaying = false) }
             }
         })
@@ -103,6 +107,7 @@ object PlayerController {
         if (items.isEmpty() || !::player.isInitialized) return
         val start = startIndex.coerceIn(0, items.size - 1)
         val mediaItems = items.map { toMediaItem(it) }
+        Log.d(TAG, "Воспроизведение: ${items[start].title} [${items[start].source}] ${items[start].url}, очередь ${items.size}")
         player.setMediaItems(mediaItems, start, 0L)
         _state.value = PlaybackState(
             items = items,

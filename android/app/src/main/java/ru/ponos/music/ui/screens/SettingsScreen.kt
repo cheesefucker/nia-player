@@ -3,6 +3,8 @@ package ru.ponos.music.ui.screens
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -157,13 +159,13 @@ fun SettingsScreen() {
             ) {
                 FilterChip(
                     selected = App.sourceMode == SourceMode.LOCAL,
-                    onClick = { App.sourceMode = SourceMode.LOCAL },
+                    onClick = { App.applySourceMode(SourceMode.LOCAL) },
                     label = { Text("Библиотека телефона") },
                     modifier = Modifier.weight(1f),
                 )
                 FilterChip(
                     selected = App.sourceMode == SourceMode.REMOTE,
-                    onClick = { App.sourceMode = SourceMode.REMOTE },
+                    onClick = { App.applySourceMode(SourceMode.REMOTE) },
                     label = { Text("Библиотека ПК") },
                     modifier = Modifier.weight(1f),
                 )
@@ -280,6 +282,8 @@ fun SettingsScreen() {
             onSave = { title, artist, album, year, trackNo ->
                 pendingAudio = null
                 scope.launch {
+                    var added = false
+                    var failMessage: String? = null
                     withContext(Dispatchers.IO) {
                         try {
                             App.db.addTrack(
@@ -292,11 +296,20 @@ fun SettingsScreen() {
                                 duration = pending.duration,
                                 coverUri = coverUri,
                             )
+                            added = true
                         } catch (e: Exception) {
+                            Log.e("SettingsScreen", "Не удалось добавить трек", e)
+                            failMessage = "Не удалось сохранить трек: ${e.message}"
                         }
                     }
                     coverUri = null
-                    localTracksTick++
+                    if (added) {
+                        localTracksTick++
+                        App.applySourceMode(SourceMode.LOCAL)
+                    }
+                    failMessage?.let { message ->
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                    }
                 }
             },
         )
@@ -348,6 +361,12 @@ private fun LocalTracksSection(tick: Int, onChanged: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                     )
+                }
+                TextButton(onClick = {
+                    val queue = App.db.localTracksAll()
+                    App.playLocalTrack(track, queue)
+                }) {
+                    Text("Слушать")
                 }
                 TextButton(onClick = {
                     App.db.deleteTrack(track.id)
