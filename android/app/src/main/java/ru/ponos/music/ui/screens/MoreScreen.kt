@@ -1,62 +1,62 @@
 package ru.ponos.music.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
+import ru.ponos.music.ui.components.PIcon
+import ru.ponos.music.ui.theme.Accent
+import ru.ponos.music.ui.theme.Elevated
+import ru.ponos.music.ui.theme.MonoFont
+import ru.ponos.music.ui.theme.TextFaint
+import ru.ponos.music.ui.theme.TextPrimary
 
 @Composable
 fun MoreScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = 16.dp),
-    ) {
-        Text(
-            text = "Ещё",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        MoreRow("⬇", "Загрузки с ПК", "Метри и торренты, загружаемые на сервере") {
-            App.navigate(NavTarget.Downloads)
-        }
-        MoreRow("⇅", "Синхронизация", "Копирование библиотеки ПК на телефон и наоборот") {
+    Column(Modifier.fillMaxSize()) {
+        PageTitle("Ещё", null)
+        MoreRow("sync", "Синхронизация", "Библиотека ПК на телефон и обратно") {
             App.navigate(NavTarget.Sync)
         }
-        MoreRow("⚙", "Настройки", "Сервер, качество звука, треки с телефона") {
+        MoreRow("settings", "Настройки", "Сервер, качество, внешний вид, Soulseek") {
             App.navigate(NavTarget.Settings)
         }
-        Spacer(Modifier.height(8.dp))
     }
 }
 
 @Composable
 private fun MoreRow(icon: String, title: String, subtitle: String, onClick: () -> Unit) {
     Row(
-        modifier = Modifier
+        Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Elevated)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(icon, style = MaterialTheme.typography.titleLarge)
+        PIcon(icon, 24.dp, Accent)
         Spacer(Modifier.width(16.dp))
         Column {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
+            Text(subtitle, color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
         }
     }
 }

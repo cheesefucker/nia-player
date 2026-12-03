@@ -25,6 +25,7 @@ object Spectrum {
     private const val STALE_US = 250_000L
 
     private val lock = Any()
+    private val consumers = java.util.concurrent.atomic.AtomicInteger(0)
 
     private var encoding = C.ENCODING_INVALID
     private var channels = 0
@@ -80,13 +81,24 @@ object Spectrum {
         }
     }
 
+    fun acquire() {
+        consumers.incrementAndGet()
+    }
+
+    fun release() {
+        if (consumers.decrementAndGet() <= 0) {
+            consumers.set(0)
+            flush()
+        }
+    }
+
     fun onPlayhead(positionUs: Long) {
         playheadUs = positionUs
         playheadAtNs = SystemClock.elapsedRealtimeNanos()
     }
 
     fun feed(buffer: ByteBuffer, presentationTimeUs: Long) {
-        if (presentationTimeUs == lastBufferPts) {
+        if (consumers.get() == 0 || presentationTimeUs == lastBufferPts) {
             return
         }
         lastBufferPts = presentationTimeUs

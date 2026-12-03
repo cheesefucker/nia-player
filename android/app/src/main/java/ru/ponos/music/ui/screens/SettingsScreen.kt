@@ -38,7 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,9 +57,7 @@ fun SettingsScreen() {
     val context = LocalContext.current
     var serverUrl by remember { mutableStateOf(AppSettings.serverUrl) }
     var serverTest by remember { mutableStateOf<String?>(null) }
-    var quality by remember { mutableStateOf(AppSettings.streamQuality) }
     var autoSync by remember { mutableStateOf(AppSettings.autoSync) }
-    val libraryTick by App.libraryTick
     var importState by remember { mutableStateOf<ImportState?>(null) }
     var importSummary by remember { mutableStateOf<LocalDb.ImportResult?>(null) }
 
@@ -76,6 +76,10 @@ fun SettingsScreen() {
         AppSettings.serverUrl = value
         serverUrl = value
         Api.baseUrl = value
+        App.remoteAlbumsCache.value = null
+        App.remoteArtistsCache.value = null
+        App.refreshRemoteAlbums()
+        App.refreshRemoteArtists()
     }
 
     fun runImport(items: List<LocalDb.ImportedAudio>) {
@@ -121,127 +125,71 @@ fun SettingsScreen() {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+        item { PageTitle("Настройки", null) }
         item {
-            Text(
-                text = "Настройки",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            )
-        }
-
-        item {
-            SectionTitle("Сервер")
-            OutlinedTextField(
-                value = serverUrl,
-                onValueChange = {
+            SettingsCard("Сервер") {
+                Muted("Адрес ПК с ponos: в домашней сети — http://IP:8765, снаружи — адрес Tailscale.")
+                InputField(serverUrl, "http://192.168.1.10:8765") {
                     serverUrl = it
                     serverTest = null
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                placeholder = { Text("http://192.168.1.50:8765") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { saveServer() }),
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = { saveServer() }, modifier = Modifier.weight(1f)) {
-                    Text("Сохранить адрес")
                 }
-                TextButton(onClick = { testServer() }, modifier = Modifier.weight(1f)) {
-                    Text("Проверить")
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ru.ponos.music.ui.library.PonosButton("Сохранить", accent = true) {
+                        saveServer()
+                        testServer()
+                    }
+                    ru.ponos.music.ui.library.PonosButton("Проверить") { testServer() }
                 }
-            }
-            serverTest?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (it == "Сервер доступен") MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+                val test = serverTest
+                if (test != null) {
+                    Muted(test, if (test == "Сервер доступен") ru.ponos.music.ui.theme.Accent else ru.ponos.music.ui.theme.Danger)
+                }
             }
         }
-
         item { AppearanceCard() }
         item { QualityCard() }
+        item {
+            SettingsCard("Синхронизация") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Автоматически", color = ru.ponos.music.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = ru.ponos.music.ui.theme.MonoFont)
+                        Muted("Получать обновления библиотеки ПК при запуске приложения.")
+                    }
+                    Switch(
+                        checked = autoSync,
+                        onCheckedChange = {
+                            autoSync = it
+                            AppSettings.autoSync = it
+                        },
+                        colors = androidx.compose.material3.SwitchDefaults.colors(
+                            checkedTrackColor = ru.ponos.music.ui.theme.Accent,
+                            checkedThumbColor = ru.ponos.music.ui.theme.OnAccent,
+                            uncheckedTrackColor = ru.ponos.music.ui.theme.Surface1,
+                        ),
+                    )
+                }
+                ru.ponos.music.ui.library.PonosButton("Открыть синхронизацию", "sync") { App.navigate(NavTarget.Sync) }
+            }
+        }
+        item {
+            SettingsCard("Библиотека телефона") {
+                Muted("Музыка берётся из папки Music. Новые файлы добавляются при запуске приложения.")
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ru.ponos.music.ui.library.PonosButton("Пересканировать Music", accent = true) { rescanMusicDir() }
+                    ru.ponos.music.ui.library.PonosButton("Импорт из папки") { folderPicker.launch(null) }
+                }
+            }
+        }
         item { ServerLibraryCard() }
         item { MusicBrainzCard() }
         item { SoulseekCard() }
-        item {
-            SectionTitle("Синхронизация")
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Автоматическая синхронизация", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        text = "Получать обновления библиотеки ПК при запуске приложения.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = autoSync,
-                    onCheckedChange = {
-                        autoSync = it
-                        AppSettings.autoSync = it
-                    },
-                )
-            }
-            OutlinedButton(
-                onClick = { App.navigate(NavTarget.Sync) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            ) {
-                Text("Открыть синхронизацию")
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-
-        item {
-            SectionTitle("Библиотека телефона")
-            Text(
-                text = "По умолчанию музыка берётся из папки Music телефона. При запуске новая музыка добавляется автоматически.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            )
-            OutlinedButton(
-                onClick = { rescanMusicDir() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            ) {
-                Text("Пересканировать папку Music")
-            }
-            OutlinedButton(
-                onClick = { folderPicker.launch(null) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            ) {
-                Text("Выбрать другую папку")
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-
-        item {
-            LocalTracksSection(tick = libraryTick, onChanged = { App.libraryTick.value++ })
-        }
     }
 
     importState?.let { state ->
@@ -298,62 +246,6 @@ fun SettingsScreen() {
 }
 
 private class ImportState(val current: Int, val total: Int, val title: String)
-
-@Composable
-private fun SectionTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-    )
-}
-
-@Composable
-private fun LocalTracksSection(tick: Int, onChanged: () -> Unit) {
-    val tracks = remember(tick) { App.db.localTracksAll() }
-    if (tracks.isEmpty()) {
-        Text(
-            text = "Треков пока нет",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        return
-    }
-    Column {
-        tracks.forEach { track ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(track.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                    Text(
-                        text = "${track.artist} · ${track.album}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-                TextButton(onClick = {
-                    val queue = App.db.localTracksAll()
-                    App.playLocalTrack(track, queue)
-                }) {
-                    Text("Слушать")
-                }
-                TextButton(onClick = {
-                    App.db.deleteTrack(track.id)
-                    onChanged()
-                }) {
-                    Text("Удалить", color = MaterialTheme.colorScheme.error)
-                }
-            }
-        }
-    }
-}
 
 private fun collectAudioFiles(context: android.content.Context, treeUri: Uri): List<LocalDb.ImportedAudio> {
     val result = ArrayList<LocalDb.ImportedAudio>()

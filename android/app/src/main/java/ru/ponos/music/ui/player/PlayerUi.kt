@@ -70,6 +70,8 @@ import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
 import java.util.Locale
 
+private const val IDLE_PROGRESS_MS = 1000L
+
 class Progress(val positionMs: Long, val durationMs: Long) {
     val fraction: Float
         get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
@@ -79,8 +81,11 @@ class Progress(val positionMs: Long, val durationMs: Long) {
 fun rememberProgress(intervalMs: Long = 200L): State<Progress> {
     return produceState(Progress(PlayerController.positionMs(), PlayerController.durationMs())) {
         while (true) {
-            value = Progress(PlayerController.positionMs(), PlayerController.durationMs())
-            delay(intervalMs)
+            val next = Progress(PlayerController.positionMs(), PlayerController.durationMs())
+            if (next.positionMs != value.positionMs || next.durationMs != value.durationMs) {
+                value = next
+            }
+            delay(if (PlayerController.state.value.isPlaying) intervalMs else IDLE_PROGRESS_MS)
         }
     }
 }

@@ -21,6 +21,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -59,6 +61,8 @@ fun SyncScreen() {
                 val result = withContext(Dispatchers.IO) {
                     SyncManager.pull(App.context, App.db, ::onProgress)
                 }
+                AppSettings.lastPull = System.currentTimeMillis()
+                App.libraryTick.value++
                 message = buildString {
                     append("С ПК получено: ")
                     append(result.tracksDownloaded).append(" новых, ")
@@ -88,6 +92,7 @@ fun SyncScreen() {
                 val result = withContext(Dispatchers.IO) {
                     SyncManager.push(App.context, App.db, ::onProgress)
                 }
+                AppSettings.lastPush = System.currentTimeMillis()
                 message = buildString {
                     append("На ПК отправлено: ").append(result.pushed)
                     if (result.errors.isNotEmpty()) {
@@ -120,63 +125,43 @@ fun SyncScreen() {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-    ) {
-        Text(
-            text = "Синхронизация",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(vertical = 12.dp),
-        )
-        Text(
-            text = "Синхронизация идёт с библиотекой ПК (${AppSettings.serverUrl}).",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(16.dp))
-
-        Button(onClick = { pull() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-            Text("Скачать библиотеку ПК на телефон")
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { push() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-            Text("Отправить треки с телефона на ПК")
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { scan() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-            Text("Обновить библиотеку на ПК (сканирование)")
-        }
-
-        if (busy) {
-            Spacer(Modifier.height(16.dp))
-            val p = progress
-            if (p != null && p.total > 0) {
-                LinearProgressIndicator(
-                    progress = { p.fraction().toFloat() },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "${p.current}/${p.total} ${p.message}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                Text(message ?: "Выполняется…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+        item { ru.ponos.music.ui.library.BackBar() }
+        item { PageTitle("Синхронизация", null) }
+        item {
+            SettingsCard("Библиотека ПК") {
+                Muted("Сервер: ${AppSettings.serverUrl}")
+                ru.ponos.music.ui.library.PonosButton("Скачать библиотеку ПК на телефон", "download", accent = true, enabled = !busy) { pull() }
+                ru.ponos.music.ui.library.PonosButton("Отправить треки с телефона на ПК", "up", enabled = !busy) { push() }
+                ru.ponos.music.ui.library.PonosButton("Сканировать библиотеку на ПК", "sync", enabled = !busy) { scan() }
+                if (busy) {
+                    val p = progress
+                    if (p != null && p.total > 0) {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+                                .background(ru.ponos.music.ui.theme.Surface1),
+                        ) {
+                            androidx.compose.foundation.layout.Box(
+                                Modifier
+                                    .fillMaxWidth(p.fraction().toFloat().coerceIn(0f, 1f))
+                                    .height(4.dp)
+                                    .background(ru.ponos.music.ui.theme.Accent),
+                            )
+                        }
+                        Muted("${p.current}/${p.total} ${p.message}")
+                    } else {
+                        Muted(message ?: "Выполняется…")
+                    }
+                }
+                val note = message
+                if (note != null && !busy) {
+                    Muted(note, ru.ponos.music.ui.theme.TextPrimary)
+                }
+                Muted("Последняя загрузка: ${fmt(AppSettings.lastPull)}\nПоследняя отправка: ${fmt(AppSettings.lastPush)}")
             }
         }
-
-        message?.let {
-            Spacer(Modifier.height(16.dp))
-            Text(it, style = MaterialTheme.typography.bodyMedium)
-        }
-
-        Spacer(Modifier.height(24.dp))
-        Text("Последняя загрузка: ${fmt(AppSettings.lastPull)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
-        Text("Последняя отправка: ${fmt(AppSettings.lastPush)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(24.dp))
     }
 }

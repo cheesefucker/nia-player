@@ -156,11 +156,12 @@ fun SpectrumBars(
     val idle = remember { mutableIntStateOf(0) }
     AnalyserFrame(true) {
         if (!active && idle.intValue > BARS_IDLE_FRAMES) {
-            return@AnalyserFrame
+            return@AnalyserFrame false
         }
         val total = meter.update(frame.refresh(active))
         idle.intValue = if (total < 0.01f) idle.intValue + 1 else 0
         tick.intValue += 1
+        true
     }
     val from = lerp(base, if (colors.isEmpty()) accent else Color(colors.first()), 0.22f)
     val to = lerp(base, if (colors.isEmpty()) accent else Color(colors.last()), 0.22f)
@@ -225,13 +226,14 @@ fun CoverBackdrop(lines: CoverLines?, base: Color, active: Boolean, modifier: Mo
     val idle = remember { mutableIntStateOf(0) }
     AnalyserFrame(lines != null) {
         if (!active && idle.intValue > BACKDROP_IDLE_FRAMES) {
-            return@AnalyserFrame
+            return@AnalyserFrame false
         }
         val values = meter.update(frame.refresh(active))
         idle.intValue = if (values.all { it < 0.005f }) idle.intValue + 1 else 0
         for (band in 0 until BandMeter.BANDS) {
             levels[band] = values[band]
         }
+        true
     }
     val density = LocalDensity.current.density
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -370,13 +372,14 @@ fun TitleBand(
     val idle = remember { mutableIntStateOf(0) }
     AnalyserFrame(true) {
         if (!active && idle.intValue > BAND_IDLE_FRAMES) {
-            return@AnalyserFrame
+            return@AnalyserFrame false
         }
         val values = meter.update(frame.refresh(active))
         idle.intValue = if (values.all { it < 0.01f }) idle.intValue + 1 else 0
         for (band in 0 until BandMeter.BANDS) {
             levels[band] = values[band]
         }
+        true
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = constraints.maxWidth
@@ -493,13 +496,14 @@ fun PageBackdrop(cover: String?, modifier: Modifier = Modifier) {
     val idle = remember { mutableIntStateOf(0) }
     AnalyserFrame(lines != null && !covered) {
         if (!active && idle.intValue > BACKDROP_IDLE_FRAMES) {
-            return@AnalyserFrame
+            return@AnalyserFrame false
         }
         val values = meter.update(frame.refresh(active))
         idle.intValue = if (values.all { it < 0.005f }) idle.intValue + 1 else 0
         for (band in 0 until BandMeter.BANDS) {
             levels[band] = values[band]
         }
+        true
     }
     val density = LocalDensity.current.density
     val base = ru.ponos.music.ui.theme.Base

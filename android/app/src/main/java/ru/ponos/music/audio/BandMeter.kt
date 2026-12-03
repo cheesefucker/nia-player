@@ -2,6 +2,7 @@ package ru.ponos.music.audio
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import kotlin.math.abs
@@ -95,21 +96,38 @@ class BarsMeter(val count: Int) {
     }
 }
 
-private const val FRAME_INTERVAL_NS = 14_000_000L
+private const val FRAME_INTERVAL_NS = 16_666_667L
+private const val IDLE_POLL_MS = 250L
 
 @Composable
-fun AnalyserFrame(enabled: Boolean, onFrame: () -> Unit) {
+fun AnalyserFrame(enabledWhenVisible: Boolean, onFrame: () -> Boolean) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val lifecycleState = lifecycle.currentStateFlow.collectAsState()
+    val enabled = enabledWhenVisible && lifecycleState.value.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
     val callback = rememberUpdatedState(onFrame)
+    androidx.compose.runtime.DisposableEffect(enabled) {
+        if (enabled) {
+            Spectrum.acquire()
+        }
+        onDispose {
+            if (enabled) {
+                Spectrum.release()
+            }
+        }
+    }
     LaunchedEffect(enabled) {
         if (!enabled) {
             return@LaunchedEffect
         }
-        var last = 0L
+        var lastBucket = -1L
         while (true) {
-            val now = withFrameNanos { it }
-            if (now - last >= FRAME_INTERVAL_NS) {
-                last = now
-                callback.value()
+            val bucket = withFrameNanos { it } / FRAME_INTERVAL_NS
+            if (bucket == lastBucket) {
+                continue
+            }
+            lastBucket = bucket
+            if (!callback.value()) {
+                kotlinx.coroutines.delay(IDLE_POLL_MS)
             }
         }
     }
