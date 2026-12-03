@@ -138,6 +138,7 @@ private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
     var popularExpanded by rememberSaveable(page.name) { mutableStateOf(false) }
     var albumsExpanded by rememberSaveable(page.name) { mutableStateOf(false) }
     var appearsExpanded by rememberSaveable(page.name) { mutableStateOf(false) }
+    var missingExpanded by rememberSaveable(page.name) { mutableStateOf(false) }
     val popularShown = if (popularExpanded) popular else popular.take(POPULAR_COLLAPSED)
     val info = page.external?.takeIf { it.available }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
@@ -197,7 +198,7 @@ private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
             discography("Участвует в", page.appearsOn, showArtist = true, expanded = appearsExpanded) { appearsExpanded = !appearsExpanded }
         }
         if (info != null) {
-            missing(page.name, info.releases)
+            missing(page.name, info.releases, missingExpanded) { missingExpanded = !missingExpanded }
         }
     }
 }
@@ -372,7 +373,7 @@ private fun ExpandToggle(expanded: Boolean, total: Int, onToggle: () -> Unit) {
     }
 }
 
-private fun LazyListScope.missing(artist: String, releases: List<ExternalRelease>) {
+private fun LazyListScope.missing(artist: String, releases: List<ExternalRelease>, expanded: Boolean, onToggle: () -> Unit) {
     val missing = releases.filter { !it.owned }.sortedByDescending { it.year ?: 0 }
     if (missing.isEmpty()) {
         return
@@ -382,21 +383,15 @@ private fun LazyListScope.missing(artist: String, releases: List<ExternalRelease
             Text("MusicBrainz · ${missing.size}", color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
         }
     }
-    val groups = listOf(
-        "Альбомы" to missing.filter { it.type == "Album" },
-        "EP" to missing.filter { it.type == "EP" },
-        "Синглы и другое" to missing.filter { it.type != "Album" && it.type != "EP" },
-    ).filter { it.second.isNotEmpty() }
-    for ((title, items) in groups) {
-        item(key = "missing-$title") {
-            Column {
-                Text(title.uppercase(), color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, letterSpacing = 1.4.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 8.dp))
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(items, key = { it.id }) { release ->
-                        MissingCard(artist, release)
-                    }
-                }
-            }
+    val shown = if (expanded) missing else missing.take(ALBUMS_COLLAPSED)
+    for (release in shown) {
+        item(key = "missing-${release.id}") {
+            MissingLine(artist, release)
+        }
+    }
+    if (missing.size > ALBUMS_COLLAPSED) {
+        item(key = "missing-toggle") {
+            ExpandToggle(expanded, missing.size, onToggle)
         }
     }
 }
@@ -405,32 +400,33 @@ private val typeLabels = mapOf("Album" to "Альбом", "EP" to "EP", "Single"
 private val secondaryLabels = mapOf("Live" to "лайв", "Remix" to "ремиксы", "Compilation" to "сборник", "Mixtape/Street" to "микстейп", "Soundtrack" to "саундтрек", "Demo" to "демо")
 
 @Composable
-private fun MissingCard(artist: String, release: ExternalRelease) {
+private fun MissingLine(artist: String, release: ExternalRelease) {
     val kind = (listOfNotNull(release.type?.let { typeLabels[it] ?: it }) + release.secondary.map { secondaryLabels[it] ?: it.lowercase() }).joinToString(", ")
-    Column(
+    Row(
         Modifier
-            .width(130.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable {
-                App.openSearch("$artist ${release.title}", youtube = true)
-            },
+            .fillMaxWidth()
+            .clickable { App.openSearch("$artist ${release.title}", youtube = true) }
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-            CoverImage(uri = Api.mbCoverUrl(release.id), modifier = Modifier.fillMaxSize(), radius = 12)
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(8.dp)
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(Accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                PIcon("search", 16.dp, OnAccent)
-            }
+        CoverImage(uri = Api.mbCoverUrl(release.id), modifier = Modifier.size(56.dp), radius = 8)
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(start = 14.dp),
+        ) {
+            Text(release.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = listOfNotNull(release.year?.toString(), kind.ifBlank { null }).joinToString(" · "),
+                color = TextFaint,
+                fontSize = 13.sp,
+                fontFamily = MonoFont,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 3.dp),
+            )
         }
-        Text(release.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-        Text(listOfNotNull(release.year?.toString(), kind.ifBlank { null }).joinToString(" · "), color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PIcon("search", 18.dp, TextFaint)
     }
 }
 

@@ -82,7 +82,7 @@ export function ArtistPage() {
 
       {data.albums.length > 0 && <Discography title="Альбомы" albums={data.albums} />}
       {data.appears_on.length > 0 && <Discography title="Участвует в" albums={data.appears_on} showArtist />}
-      {info?.releases && <MissingReleases artist={data.name} releases={info.releases} />}
+      {info?.releases && <MissingReleases artist={data.name} releases={info.releases} collapsed={ALBUMS_COLLAPSED} />}
     </div>
   )
 }

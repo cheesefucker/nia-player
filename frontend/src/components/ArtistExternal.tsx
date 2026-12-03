@@ -108,55 +108,49 @@ function ago(timestamp: number): string {
   return `${Math.floor(hours / 24)} дн назад`
 }
 
-export function MissingReleases({ artist, releases }: { artist: string; releases: ExternalRelease[] }) {
+export function MissingReleases({ artist, releases, collapsed }: { artist: string; releases: ExternalRelease[]; collapsed: number }) {
+  const [expanded, setExpanded] = useState(false)
   const missing = releases.filter((release) => !release.owned).sort((a, b) => (b.year ?? 0) - (a.year ?? 0))
   if (missing.length === 0) {
     return null
   }
-  const groups = [
-    { title: 'Альбомы', items: missing.filter((r) => r.type === 'Album') },
-    { title: 'EP', items: missing.filter((r) => r.type === 'EP') },
-    { title: 'Синглы и другое', items: missing.filter((r) => r.type !== 'Album' && r.type !== 'EP') },
-  ].filter((group) => group.items.length > 0)
-
+  const shown = expanded ? missing : missing.slice(0, collapsed)
   return (
-    <section className="missing">
+    <section className="discography">
       <div className="section-header">
         <h2>Нет в библиотеке</h2>
         <span className="muted small">по данным MusicBrainz · {missing.length}</span>
       </div>
-      {groups.map((group) => (
-        <div key={group.title} className="missing__group">
-          <h3 className="missing__title">{group.title}</h3>
-          <div className="missing__row">
-            {group.items.map((release) => (
-              <MissingCard key={release.id} artist={artist} release={release} />
-            ))}
-          </div>
-        </div>
-      ))}
+      <div className="discography__list">
+        {shown.map((release) => (
+          <MissingLine key={release.id} artist={artist} release={release} />
+        ))}
+      </div>
+      {missing.length > collapsed && (
+        <button className="artist-panel__toggle" onClick={() => setExpanded((value) => !value)}>
+          {expanded ? 'Свернуть' : `Показать все ${missing.length}`}
+          <Icon name={expanded ? 'up' : 'down'} size={16} />
+        </button>
+      )}
     </section>
   )
 }
 
-function MissingCard({ artist, release }: { artist: string; release: ExternalRelease }) {
+function MissingLine({ artist, release }: { artist: string; release: ExternalRelease }) {
   const query = new URLSearchParams({ q: `${artist} ${release.title}`, tab: 'ytm' })
   const kind = [TYPE_LABELS[release.type ?? ''] ?? release.type, ...release.secondary.map((s) => SECONDARY_LABELS[s] ?? s.toLowerCase())]
     .filter(Boolean)
     .join(', ')
   return (
-    <Link to={`/?${query.toString()}`} className="missing-card" title="Найти в YouTube Music">
-      <div className="missing-card__art">
-        <Cover src={`/api/mb/cover/${release.id}`} title={release.title} />
-        <span className="missing-card__find">
-          <Icon name="search" size={18} />
-        </span>
+    <Link to={`/?${query.toString()}`} className="discography__item" title="Найти в YouTube Music">
+      <Cover src={`/api/mb/cover/${release.id}`} title={release.title} className="discography__cover" />
+      <div className="discography__meta">
+        <strong>{release.title}</strong>
+        <span className="muted small">{[release.year ? `${release.year}` : null, kind || null].filter(Boolean).join(' · ')}</span>
       </div>
-      <div className="missing-card__title">{release.title}</div>
-      <div className="missing-card__sub">
-        {release.year ? `${release.year} · ` : ''}
-        {kind}
-      </div>
+      <span className="discography__find">
+        <Icon name="search" size={18} />
+      </span>
     </Link>
   )
 }
