@@ -50,7 +50,7 @@ data class PlayItem(
         }
         val video = videoId
         if (source == Source.YOUTUBE && video != null) {
-            return Api.youtubeStreamUrl(video)
+            return "yt://$video"
         }
         return Api.streamUrl(remoteId ?: 0L, AppSettings.streamQuality)
     }

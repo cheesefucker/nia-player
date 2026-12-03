@@ -95,7 +95,20 @@ object PlayerController {
         }
         appContext = context.applicationContext
         store = PlayerStore(appContext)
+        val resolver = androidx.media3.datasource.ResolvingDataSource.Resolver { spec ->
+            if (spec.uri.scheme == "yt") {
+                val video = spec.uri.host.orEmpty()
+                spec.withUri(Uri.parse(ru.ponos.music.data.Sources.youtubeStream(video)))
+            } else {
+                spec
+            }
+        }
+        val dataSource = androidx.media3.datasource.ResolvingDataSource.Factory(
+            androidx.media3.datasource.DefaultDataSource.Factory(appContext),
+            resolver,
+        )
         player = ExoPlayer.Builder(appContext, AnalyzingRenderersFactory(appContext))
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSource))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -360,13 +373,13 @@ object PlayerController {
         emit { it.copy(radioLoading = true, radioError = null) }
         io.launch {
             try {
-                val response = Api.radio(
+                val response = ru.ponos.music.data.Sources.radio(
                     trackId = if (seed.source == Source.YOUTUBE) null else seed.remoteId,
                     videoId = seed.videoId,
-                    title = if (seed.remoteId == null && seed.videoId == null) seed.title else null,
-                    artist = if (seed.remoteId == null && seed.videoId == null) seed.artist else null,
+                    title = if (seed.videoId == null) seed.title else null,
+                    artist = if (seed.videoId == null) seed.artist else null,
                 )
-                val tracks = response.tracks.map { PlayItem.fromRemote(it) }
+                val tracks = response.map { PlayItem.fromRemote(it) }
                 withContext(Dispatchers.Main) {
                     applyRadio(seed, tracks)
                 }
@@ -388,7 +401,11 @@ object PlayerController {
         }
         io.launch {
             val error = try {
-                Api.youtubeDownload(video, item.title, item.artist, item.album.orEmpty(), item.thumbnail)
+                if (ru.ponos.music.data.Sources.downloadToPhone) {
+                    ru.ponos.music.data.local.PhoneDownloads.addYoutube(video, item.title, item.artist, item.album, item.thumbnail, item.duration)
+                } else {
+                    Api.youtubeDownload(video, item.title, item.artist, item.album.orEmpty(), item.thumbnail)
+                }
                 null
             } catch (e: Exception) {
                 e.message ?: "ошибка"

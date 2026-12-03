@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +85,11 @@ object DownloadsInbox {
     private val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Main + kotlinx.coroutines.SupervisorJob())
 
     fun addMagnet(magnet: String) {
+        if (ru.ponos.music.data.Sources.downloadToPhone) {
+            ru.ponos.music.data.local.PhoneDownloads.addMagnet(magnet)
+            message.value = "Качаю на телефон" to false
+            return
+        }
         scope.launch {
             message.value = try {
                 val item = withContext(Dispatchers.IO) { Api.addMagnet(magnet) }
@@ -95,6 +101,11 @@ object DownloadsInbox {
     }
 
     fun addTorrent(name: String, bytes: ByteArray) {
+        if (ru.ponos.music.data.Sources.downloadToPhone) {
+            ru.ponos.music.data.local.PhoneDownloads.addTorrent(name, bytes)
+            message.value = "Качаю на телефон: $name" to false
+            return
+        }
         scope.launch {
             message.value = try {
                 val item = withContext(Dispatchers.IO) { Api.addTorrentFile(name, bytes) }
@@ -113,6 +124,7 @@ fun DownloadsScreen() {
     var qbitError by remember { mutableStateOf<String?>(null) }
     var magnet by remember { mutableStateOf("") }
     val message by DownloadsInbox.message
+    val phoneJobs by ru.ponos.music.data.local.PhoneDownloads.jobs.collectAsState()
     val scope = rememberCoroutineScope()
     var tick by remember { mutableStateOf(0) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
@@ -173,6 +185,17 @@ fun DownloadsScreen() {
                 val note = message
                 if (note != null) {
                     Text(note.first, color = if (note.second) Danger else Accent, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 10.dp))
+                }
+            }
+        }
+        item(key = "target") { TargetSelector() }
+        if (phoneJobs.isNotEmpty()) {
+            item(key = "phone-title") { SectionTitle("На телефоне") }
+            items(phoneJobs, key = { "p${it.id}" }) { job ->
+                DownloadRow(
+                    DownloadItem(id = job.id, source = job.kind, title = job.title, status = job.status, progress = job.progress, size = job.size, speed = job.speed, error = job.error),
+                ) {
+                    ru.ponos.music.data.local.PhoneDownloads.remove(job.id)
                 }
             }
         }
@@ -471,6 +494,26 @@ private fun SoulseekPanel() {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TargetSelector() {
+    val online by ru.ponos.music.data.ServerStatus.online
+    val target = ru.ponos.music.data.AppSettings.downloadTarget
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text("Куда качать", color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ru.ponos.music.ui.library.Chip("На ПК", online && target == "pc") {
+                ru.ponos.music.data.AppSettings.downloadTarget = "pc"
+            }
+            ru.ponos.music.ui.library.Chip("На телефон", !online || target == "phone") {
+                ru.ponos.music.data.AppSettings.downloadTarget = "phone"
+            }
+        }
+        if (!online) {
+            Text("ПК недоступен — торренты и YouTube качаются прямо на телефон", color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

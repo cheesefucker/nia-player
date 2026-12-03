@@ -184,6 +184,19 @@ class MainActivity : ComponentActivity() {
             "artists" -> App.goToRoot(NavTarget.Artists)
             "home" -> App.goToRoot(NavTarget.Home)
             "search" -> App.openSearch()
+            "ytsearch" -> App.openSearch(intent.getStringExtra("q").orEmpty(), youtube = true)
+            "ytplay" -> {
+                val query = intent.getStringExtra("q").orEmpty()
+                lifecycleScope.launch {
+                    val result = runCatching { ru.ponos.music.data.Sources.ytmSearch(query) }
+                    result.exceptionOrNull()?.let { android.util.Log.w("DebugCmd", "ytsearch failed", it) }
+                    val songs = result.getOrNull()?.songs.orEmpty()
+                    if (songs.isNotEmpty()) {
+                        App.playTrack(songs.first(), songs)
+                        App.nowPlayingOpen.value = true
+                    }
+                }
+            }
             "downloads" -> App.goToRoot(NavTarget.Downloads)
             "server" -> intent.getStringExtra("url")?.let {
                 AppSettings.serverUrl = it

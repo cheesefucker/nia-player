@@ -69,7 +69,7 @@ val ytmTypeLabels = mapOf("Album" to "Альбом", "Single" to "Сингл", "
 fun YtmAlbumScreen(target: NavTarget.YtmAlbum) {
     var generation by remember { mutableIntStateOf(0) }
     val result by produceState<Result<YtmAlbumPage>?>(null, target, generation) {
-        value = runCatching { withContext(Dispatchers.IO) { Api.ytmAlbum(target.browseId) } }
+        value = runCatching { ru.ponos.music.data.Sources.ytmAlbum(target.browseId) }
     }
     val data = result?.getOrNull()
     CoverTheme(data?.thumbnail ?: target.thumbnail, App.THEME_PRIORITY_PAGE)
@@ -216,7 +216,7 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
 fun YtmArtistScreen(target: NavTarget.YtmArtist) {
     var generation by remember { mutableIntStateOf(0) }
     val result by produceState<Result<YtmArtistPage>?>(null, target, generation) {
-        value = runCatching { withContext(Dispatchers.IO) { Api.ytmArtist(target.browseId) } }
+        value = runCatching { ru.ponos.music.data.Sources.ytmArtist(target.browseId) }
     }
     val data = result?.getOrNull()
     CoverTheme(data?.thumbnail ?: target.thumbnail, App.THEME_PRIORITY_PAGE)

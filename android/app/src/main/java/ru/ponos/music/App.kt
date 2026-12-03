@@ -195,6 +195,7 @@ object App {
         ru.ponos.music.data.ServerStatus.start()
         db = LocalDb(context.applicationContext)
         ru.ponos.music.ui.library.History.init(context)
+        ru.ponos.music.data.local.PhoneDownloads.init(context)
         PlayerController.init(context)
         PlayerController.onPlay { ru.ponos.music.ui.library.History.record(it) }
     }

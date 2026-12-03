@@ -590,7 +590,7 @@ fun YtmSearch(query: String) {
             return@produceState
         }
         delay(500)
-        value = runCatching { withContext(Dispatchers.IO) { Api.ytmSearch(query) } }
+        value = runCatching { ru.ponos.music.data.Sources.ytmSearch(query) }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         val result = state
