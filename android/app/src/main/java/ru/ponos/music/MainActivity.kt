@@ -335,6 +335,7 @@ private fun RootContent() {
                     state = pager,
                     key = { navEntries[it].label },
                     userScrollEnabled = onRoot,
+                    beyondViewportPageCount = 1,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer { alpha = if (onRoot) 1f else 0f },
