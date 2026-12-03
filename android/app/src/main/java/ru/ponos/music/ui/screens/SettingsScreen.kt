@@ -191,6 +191,7 @@ fun SettingsScreen() {
         item { ServerLibraryCard() }
         item { MusicBrainzCard() }
         item { SoulseekCard() }
+        item { PhoneSoulseekCard() }
     }
 
     importState?.let { state ->

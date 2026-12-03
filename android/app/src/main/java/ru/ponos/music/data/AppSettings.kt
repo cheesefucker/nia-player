@@ -15,6 +15,8 @@ object AppSettings {
     private const val KEY_STYLIZED_COVERS = "ponos.stylizedCovers"
 
     private const val KEY_DOWNLOAD_TARGET = "download_target"
+    private const val KEY_SLSK_USER = "slsk_user"
+    private const val KEY_SLSK_PASSWORD = "slsk_password"
 
     private lateinit var prefs: SharedPreferences
     private val targetState = androidx.compose.runtime.mutableStateOf<String?>(null)
@@ -33,6 +35,24 @@ object AppSettings {
             targetState.value = value
             prefs.edit().putString(KEY_DOWNLOAD_TARGET, value).apply()
         }
+
+    fun soulseekCredentials(): Pair<String, String> {
+        val user = prefs.getString(KEY_SLSK_USER, null)
+        val password = prefs.getString(KEY_SLSK_PASSWORD, null)
+        if (!user.isNullOrBlank() && !password.isNullOrEmpty()) {
+            return user to password
+        }
+        val random = java.security.SecureRandom()
+        val alphabet = "abcdefghijkmnpqrstuvwxyz23456789"
+        val nick = "ponos_" + (1..6).map { alphabet[random.nextInt(alphabet.length)] }.joinToString("")
+        val secret = (1..14).map { alphabet[random.nextInt(alphabet.length)] }.joinToString("")
+        setSoulseekCredentials(nick, secret)
+        return nick to secret
+    }
+
+    fun setSoulseekCredentials(user: String, password: String) {
+        prefs.edit().putString(KEY_SLSK_USER, user).putString(KEY_SLSK_PASSWORD, password).apply()
+    }
 
     fun init(context: Context) {
         if (!::prefs.isInitialized) {

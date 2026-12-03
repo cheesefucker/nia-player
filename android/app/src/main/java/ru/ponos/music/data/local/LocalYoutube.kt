@@ -48,6 +48,8 @@ object LocalYoutube {
     private const val SEARCH_LIMIT = 20
     private const val RADIO_LIMIT = 50
 
+    private val ALBUM_PREFIX = Regex("""^(Album|EP|Single|Альбом|Сингл|Мини-альбом)\s*[–—-]\s*(.+)$""", RegexOption.IGNORE_CASE)
+
     private val service = ServiceList.YouTube
     private val streams = ConcurrentHashMap<String, Pair<Long, ResolvedAudio>>()
 
@@ -94,11 +96,12 @@ object LocalYoutube {
             pages += 1
         }
         val cover = best(info.thumbnails)
-        val tracks = items.map { track(it, info.name, cover) }
+        val (type, title) = splitAlbumName(info.name)
+        val tracks = items.map { track(it, title, cover) }
         YtmAlbumPage(
             browse_id = id,
-            title = info.name,
-            type = null,
+            title = title,
+            type = type,
             year = null,
             artist = info.uploaderName.orEmpty().removeSuffix(" - Topic"),
             artist_browse_id = info.uploaderUrl?.let { PREFIX + it },
@@ -229,13 +232,24 @@ object LocalYoutube {
         )
     }
 
+    private fun splitAlbumName(name: String): Pair<String?, String> {
+        val match = ALBUM_PREFIX.find(name) ?: return null to name
+        val type = when (match.groupValues[1].lowercase()) {
+            "album", "альбом" -> "Album"
+            "single", "сингл" -> "Single"
+            else -> "EP"
+        }
+        return type to match.groupValues[2].trim()
+    }
+
     private fun albumCard(item: PlaylistInfoItem): YtmAlbumCard {
+        val (type, title) = splitAlbumName(item.name)
         return YtmAlbumCard(
             browse_id = PREFIX + item.url,
-            title = item.name,
+            title = title,
             artist = item.uploaderName.orEmpty().removeSuffix(" - Topic"),
             year = null,
-            type = null,
+            type = type,
             thumbnail = best(item.thumbnails),
         )
     }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -91,7 +92,12 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
     var poll by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(browseId, poll) {
+    val toPhone = browseId.startsWith(ru.ponos.music.data.local.LocalYoutube.PREFIX) || ru.ponos.music.data.Sources.downloadToPhone
+    val phoneJobs by ru.ponos.music.data.local.PhoneDownloads.jobs.collectAsState()
+    LaunchedEffect(browseId, poll, toPhone) {
+        if (toPhone) {
+            return@LaunchedEffect
+        }
         while (true) {
             val found = runCatching {
                 withContext(Dispatchers.IO) { Api.downloads() }.firstOrNull { it.source == "youtube" && it.ref == "album:$browseId" }
@@ -103,12 +109,13 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
             delay(1500)
         }
     }
-    val current = download
+    val current = if (toPhone) phoneAlbumState(phoneJobs.filter { it.group == browseId }) else download
     val downloading = current != null && (current.status == "queued" || current.status == "downloading")
     val label = when {
         downloading -> "Качаю… ${Math.round((current?.progress ?: 0.0) * 100)}%"
         current?.status == "done" -> "Скачан"
         current?.status == "error" -> "Докачать"
+        toPhone -> "Скачать на телефон"
         else -> "Скачать альбом"
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
@@ -192,6 +199,10 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
                     if (!allLocal) {
                         PonosButton(label, if (current?.status == "done") "check" else "download", enabled = !downloading && current?.status != "done") {
                             error = null
+                            if (toPhone) {
+                                ru.ponos.music.data.local.PhoneDownloads.addYoutubeAlbum(browseId, data.title, data.artist, data.thumbnail, data.tracks)
+                                return@PonosButton
+                            }
                             scope.launch {
                                 try {
                                     withContext(Dispatchers.IO) { Api.ytmAlbumDownload(browseId) }
@@ -210,6 +221,21 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
         }
         trackItems(items, keyPrefix = "ytm-album")
     }
+}
+
+private fun phoneAlbumState(jobs: List<ru.ponos.music.data.local.PhoneJob>): DownloadItem? {
+    if (jobs.isEmpty()) {
+        return null
+    }
+    val progress = jobs.sumOf { if (it.status == "done") 1.0 else if (it.status == "error") 0.0 else it.progress } / jobs.size
+    val failed = jobs.filter { it.status == "error" }
+    val status = when {
+        jobs.any { it.active } -> "downloading"
+        failed.isNotEmpty() -> "error"
+        else -> "done"
+    }
+    val error = if (failed.isEmpty()) null else "Не скачалось ${failed.size} из ${jobs.size}: ${failed.first().error.orEmpty()}"
+    return DownloadItem(id = 0, source = "youtube", title = "", status = status, progress = progress, error = error)
 }
 
 @Composable

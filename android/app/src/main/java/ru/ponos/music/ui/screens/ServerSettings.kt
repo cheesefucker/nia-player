@@ -22,6 +22,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -310,5 +311,69 @@ fun SoulseekCard() {
             Muted(message, Danger)
         }
         Spacer(Modifier.height(0.dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PhoneSoulseekCard() {
+    val status by ru.ponos.music.data.local.LocalSoulseek.status.collectAsState()
+    var editing by remember { mutableStateOf(false) }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val nick = remember(editing, status) { AppSettings.soulseekCredentials().first }
+    SettingsCard("Soulseek на телефоне") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(if (status.connected) Accent else TextFaint))
+            Spacer(Modifier.size(8.dp))
+            Text(
+                when {
+                    status.connected -> "Подключён как $nick"
+                    status.connecting -> "Подключаюсь как $nick…"
+                    else -> "Ник $nick · подключается при поиске"
+                },
+                color = TextPrimary,
+                fontSize = 14.sp,
+                fontFamily = MonoFont,
+            )
+        }
+        Muted("Без ПК поиск и загрузка из Soulseek идут прямо с телефона под отдельным ником, чтобы не выбивать slskd на ПК. Ник придуман автоматически, аккаунт создаётся при первом входе.")
+        val message = status.error
+        if (message != null && !status.connected) {
+            Muted(message, Danger)
+        }
+        if (editing) {
+            InputField(username, "Ник") { username = it.take(30) }
+            InputField(password, "Пароль") { password = it }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PonosButton("Сохранить", accent = true, enabled = username.isNotBlank() && password.isNotEmpty()) {
+                    AppSettings.setSoulseekCredentials(username.trim(), password)
+                    ru.ponos.music.data.local.LocalSoulseek.disconnect()
+                    password = ""
+                    editing = false
+                }
+                PonosButton("Отмена") { editing = false }
+            }
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (status.connected) {
+                    PonosButton("Отключить") { ru.ponos.music.data.local.LocalSoulseek.disconnect() }
+                } else {
+                    PonosButton(if (busy) "Подключаюсь…" else "Проверить вход", enabled = !busy) {
+                        busy = true
+                        scope.launch {
+                            runCatching { ru.ponos.music.data.local.LocalSoulseek.connect() }
+                            busy = false
+                        }
+                    }
+                }
+                PonosButton("Свой ник") {
+                    username = nick
+                    editing = true
+                }
+            }
+        }
     }
 }

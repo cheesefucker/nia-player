@@ -197,6 +197,58 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            "slsk" -> {
+                val query = intent.getStringExtra("q").orEmpty()
+                val grab = intent.getBooleanExtra("dl", false)
+                lifecycleScope.launch {
+                    try {
+                        val token = ru.ponos.music.data.local.LocalSoulseek.search(query)
+                        kotlinx.coroutines.delay(20_000)
+                        val result = ru.ponos.music.data.local.LocalSoulseek.results(token)
+                        android.util.Log.i("DebugCmd", "slsk responses=${result.response_count} folders=${result.results.size}")
+                        for (candidate in result.results.take(5)) {
+                            android.util.Log.i("DebugCmd", "slsk ${candidate.username} ${candidate.directory} ${candidate.format} ${candidate.track_count} free=${candidate.free_slot}")
+                        }
+                        val pick = result.results.firstOrNull { it.free_slot }
+                        if (grab && pick != null) {
+                            val files = ru.ponos.music.data.local.LocalSoulseek.cachedFiles(pick.username, pick.directory)
+                            ru.ponos.music.data.local.PhoneDownloads.addSoulseek(pick.username, pick.directory, pick.name, files)
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.w("DebugCmd", "slsk failed", e)
+                    }
+                }
+            }
+            "ytalbum" -> {
+                val query = intent.getStringExtra("q").orEmpty()
+                lifecycleScope.launch {
+                    try {
+                        val albums = ru.ponos.music.data.local.LocalYoutube.search(query).albums
+                        val card = albums.first()
+                        val page = ru.ponos.music.data.local.LocalYoutube.album(card.browse_id)
+                        android.util.Log.i("DebugCmd", "ytalbum ${page.title} type=${page.type} tracks=${page.tracks.size}")
+                        if (intent.getBooleanExtra("dry", false)) {
+                            return@launch
+                        }
+                        ru.ponos.music.data.local.PhoneDownloads.addYoutubeAlbum(page.browse_id, page.title, page.artist, page.thumbnail, page.tracks)
+                        App.navigate(NavTarget.YtmAlbum(page.browse_id, page.title, page.thumbnail))
+                    } catch (e: Exception) {
+                        android.util.Log.w("DebugCmd", "ytalbum failed", e)
+                    }
+                }
+            }
+            "dropalbum" -> {
+                val album = intent.getStringExtra("album").orEmpty()
+                lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    val tracks = App.db.localTracksAll().filter { it.album == album }
+                    for (track in tracks) {
+                        App.db.deleteTrack(track.id)
+                    }
+                    App.db.rebuildLibrary()
+                    App.libraryTick.value++
+                    android.util.Log.i("DebugCmd", "dropped ${tracks.size} tracks of $album")
+                }
+            }
             "downloads" -> App.goToRoot(NavTarget.Downloads)
             "server" -> intent.getStringExtra("url")?.let {
                 AppSettings.serverUrl = it
