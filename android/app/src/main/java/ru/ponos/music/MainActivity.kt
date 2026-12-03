@@ -473,8 +473,8 @@ private class NavEntry(val target: NavTarget, val label: String, val icon: Strin
 
 private val navEntries = listOf(
     NavEntry(NavTarget.Home, "Главная", "home"),
-    NavEntry(NavTarget.Albums, "Альбомы", "albums"),
     NavEntry(NavTarget.Artists, "Артисты", "artists"),
+    NavEntry(NavTarget.Albums, "Альбомы", "albums"),
     NavEntry(NavTarget.Downloads, "Загрузки", "download"),
     NavEntry(NavTarget.More, "Ещё", "more"),
 )

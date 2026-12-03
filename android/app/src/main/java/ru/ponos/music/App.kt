@@ -75,7 +75,7 @@ object App {
 
     lateinit var context: Context
     lateinit var db: LocalDb
-    val stack = mutableStateOf<List<NavTarget>>(listOf(NavTarget.Home))
+    val stack = mutableStateOf<List<NavTarget>>(listOf(NavTarget.Albums))
     val nowPlayingOpen = mutableStateOf(false)
     val queueOpen = mutableStateOf(false)
     val searchOpen = mutableStateOf(false)
