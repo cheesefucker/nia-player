@@ -380,7 +380,6 @@ private fun RootContent() {
                                 val scale = 1f - PAGE_SCALE_DEPTH * eased
                                 scaleX = scale
                                 scaleY = scale
-                                alpha = 1f - PAGE_FADE_DEPTH * eased
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (raw > 0f) 1f else 0f, 0.5f)
                             },
                     ) {
@@ -464,7 +463,6 @@ private fun ScreenFor(target: NavTarget) {
 }
 
 private const val PAGE_SCALE_DEPTH = 0.04f
-private const val PAGE_FADE_DEPTH = 0.3f
 
 private class NavEntry(val target: NavTarget, val label: String, val icon: String)
 
