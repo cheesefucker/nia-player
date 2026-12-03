@@ -415,18 +415,19 @@ private fun artistTarget(item: PlayItem): NavTarget? {
 }
 
 @Composable
-fun TrackActions(item: PlayItem) {
+fun TrackActions(item: PlayItem, subtle: Boolean = false) {
     val state by PlayerController.state.collectAsState()
     var saved by remember(item.key) { mutableStateOf(false) }
     var saveError by remember(item.key) { mutableStateOf<String?>(null) }
-    val background = TextPrimary.copy(alpha = 0.08f)
+    val background = if (subtle) Color.Transparent else TextPrimary.copy(alpha = 0.08f)
+    val idle = if (subtle) TextPrimary.copy(alpha = 0.3f) else TextPrimary
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         RoundIconButton(
             icon = "radio",
             onClick = { PlayerController.startRadio(item) },
             background = background,
             enabled = !state.radioLoading,
-            tint = if (state.radioLoading) TextFaint else TextPrimary,
+            tint = if (state.radioLoading) TextFaint else idle,
         )
         if (item.isYoutube) {
             RoundIconButton(
@@ -439,7 +440,7 @@ fun TrackActions(item: PlayItem) {
                 },
                 background = background,
                 enabled = !saved,
-                tint = if (saved) Accent else if (saveError != null) Danger else TextPrimary,
+                tint = if (saved) Accent else if (saveError != null) Danger else idle,
             )
         }
     }

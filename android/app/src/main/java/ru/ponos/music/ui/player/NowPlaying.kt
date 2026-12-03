@@ -66,6 +66,7 @@ import ru.ponos.music.ui.theme.TextPrimary
 
 private const val MOBILE_SPECTRUM_COUNT = 12
 private const val MOBILE_SPECTRUM_MAX_HEIGHT = 0.5f
+private const val TOP_BUTTON_ALPHA = 0.3f
 private val ARTIST_BAND_HEIGHT = 64.dp
 private val TITLE_BAND_HEIGHT = 104.dp
 
@@ -125,18 +126,6 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                RoundIconButton("down", onClose, iconSize = 26.dp, tint = TextPrimary.copy(alpha = 0.4f))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TrackActions(item)
-                    RoundIconButton("queue", onOpenQueue, tint = TextPrimary.copy(alpha = 0.4f))
-                }
-            }
             Column(
                 Modifier
                     .weight(1f)
@@ -204,6 +193,19 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
+            }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            RoundIconButton("down", onClose, iconSize = 26.dp, tint = TextPrimary.copy(alpha = TOP_BUTTON_ALPHA))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                TrackActions(item, subtle = true)
+                RoundIconButton("queue", onOpenQueue, tint = TextPrimary.copy(alpha = TOP_BUTTON_ALPHA))
             }
         }
     }
