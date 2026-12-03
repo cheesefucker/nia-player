@@ -34,7 +34,6 @@ object PonosIcons {
         "down" to "M6 9l6 6 6-6",
         "up" to "M6 15l6-6 6 6",
         "back" to "M15 6l-6 6 6 6",
-        "forward" to "M9 6l6 6-6 6",
         "expand" to "M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6",
         "mute" to "M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6",
         "clock" to "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",

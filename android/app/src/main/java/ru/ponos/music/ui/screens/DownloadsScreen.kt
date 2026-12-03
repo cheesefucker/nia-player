@@ -177,7 +177,6 @@ fun DownloadsScreen() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item(key = "title") { PageTitle("Загрузки", null) }
         item(key = "target") { TargetSelector() }
-        item(key = "soulseek-link") { SoulseekLink() }
         item(key = "torrent-title") { SectionTitle("Торрент") }
         item(key = "torrent") {
             TorrentPanel(message, qbitError) { picker.launch("application/x-bittorrent") }
@@ -402,31 +401,6 @@ fun Tag(text: String, accent: Boolean, dim: Boolean = false) {
             .border(1.dp, if (accent) AccentLine else Border, shape)
             .padding(horizontal = 6.dp, vertical = 1.dp),
     )
-}
-
-@Composable
-private fun SoulseekLink() {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 18.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Elevated)
-            .clickable { App.openSearch(source = ru.ponos.music.SearchSource.SOULSEEK) }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PIcon("search", 20.dp, Accent)
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 14.dp),
-        ) {
-            Text("Искать в Soulseek", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
-            Text("теперь во вкладке поиска", color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 2.dp))
-        }
-        PIcon("forward", 18.dp, TextFaint)
-    }
 }
 
 @Composable
