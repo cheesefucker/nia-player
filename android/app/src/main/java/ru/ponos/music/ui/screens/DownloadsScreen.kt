@@ -32,12 +32,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,9 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
 import ru.ponos.music.data.api.Api
@@ -105,28 +101,13 @@ object DownloadsInbox {
 @Composable
 fun DownloadsScreen() {
     val context = LocalContext.current
-    var items by remember { mutableStateOf<List<DownloadItem>>(emptyList()) }
     var showAllFinished by rememberSaveable { mutableStateOf(false) }
     val message by DownloadsInbox.message
     val phoneJobs by ru.ponos.music.data.local.PhoneDownloads.jobs.collectAsState()
-    val scope = rememberCoroutineScope()
-    var tick by remember { mutableStateOf(0) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         for (uri in uris) {
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: continue
             DownloadsInbox.addTorrent(displayName(context, uri), bytes)
-        }
-    }
-    LaunchedEffect(tick, message) {
-        while (true) {
-            items = runCatching { withContext(Dispatchers.IO) { Api.downloads() } }.getOrDefault(items)
-            delay(2000)
-        }
-    }
-    val removePc: (DownloadItem) -> Unit = { item ->
-        scope.launch {
-            runCatching { withContext(Dispatchers.IO) { Api.deleteDownload(item.id) } }
-            tick += 1
         }
     }
     val entries = phoneJobs.map { job ->
@@ -134,11 +115,8 @@ fun DownloadsScreen() {
             key = "p${job.id}",
             item = DownloadItem(id = job.id, source = job.kind, title = job.title, status = job.status, progress = job.progress, size = job.size, speed = job.speed, error = job.error),
             note = job.note,
-            onPhone = true,
             onRemove = { ru.ponos.music.data.local.PhoneDownloads.remove(job.id) },
         )
-    } + items.map { item ->
-        DownloadEntry(key = "s${item.id}", item = item, note = null, onPhone = false, onRemove = { removePc(item) })
     }
     val active = entries.filter { it.item.status != "done" && it.item.status != "error" }
     val finished = entries.filter { it.item.status == "done" || it.item.status == "error" }
@@ -152,7 +130,7 @@ fun DownloadsScreen() {
         if (active.isNotEmpty()) {
             item(key = "active-title") { SectionTitle("Качается · ${active.size}") }
             items(active, key = { it.key }) { entry ->
-                DownloadRow(entry.item, entry.note, entry.onPhone, entry.onRemove)
+                DownloadRow(entry.item, entry.note, entry.onRemove)
             }
         }
         if (finished.isNotEmpty()) {
@@ -173,7 +151,7 @@ fun DownloadsScreen() {
                 }
             }
             items(shownFinished, key = { it.key }) { entry ->
-                DownloadRow(entry.item, entry.note, entry.onPhone, entry.onRemove)
+                DownloadRow(entry.item, entry.note, entry.onRemove)
             }
         }
         if (entries.isEmpty()) {
@@ -188,7 +166,6 @@ private class DownloadEntry(
     val key: String,
     val item: DownloadItem,
     val note: String?,
-    val onPhone: Boolean,
     val onRemove: () -> Unit,
 )
 
@@ -266,7 +243,7 @@ fun InputField(value: String, placeholder: String, modifier: Modifier = Modifier
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DownloadRow(item: DownloadItem, note: String?, onPhone: Boolean, onRemove: () -> Unit) {
+private fun DownloadRow(item: DownloadItem, note: String?, onRemove: () -> Unit) {
     val percent = Math.round(item.progress * 100)
     Row(
         Modifier.swipeMotion()
@@ -286,7 +263,6 @@ private fun DownloadRow(item: DownloadItem, note: String?, onPhone: Boolean, onR
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Tag(sourceLabels[item.source] ?: item.source, false)
-                Tag(if (onPhone) "телефон" else "ПК", false, dim = true)
                 Text(
                     statusLabels[item.status] ?: item.status,
                     color = when (item.status) {
