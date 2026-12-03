@@ -10,10 +10,10 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 
-private const val MAX_ANGLE = 28f
-private const val TOP_FACTOR = 0.7f
+private const val MAX_ANGLE = 45f
+private const val TOP_FACTOR = 0.6f
 private const val BOTTOM_FACTOR = 1f
-private const val CAMERA_DISTANCE = 14f
+private const val CAMERA_DISTANCE = 10f
 
 val LocalPageOffset = compositionLocalOf<() -> Float> { { 0f } }
 
