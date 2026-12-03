@@ -98,8 +98,13 @@ fun ArtistScreen(target: NavTarget.Artist) {
         value = runCatching { withContext(Dispatchers.IO) { loadArtist(target, refresh) } }
     }
     CoverTheme(App.NEUTRAL_THEME, App.THEME_PRIORITY_PAGE)
-    val page = result?.getOrNull()
-    val covers = remember(page) {
+    val loaded = result?.getOrNull()
+    val external by produceState<ArtistExternal?>(null, loaded, generation) {
+        val base = loaded ?: return@produceState
+        value = withContext(Dispatchers.IO) { loadExternal(base, refresh) }
+    }
+    val page = loaded?.let { base -> if (external != null) base.withExternal(external) else base }
+    val covers = remember(loaded) {
         val own = page?.albums?.mapNotNull { it.cover } ?: emptyList()
         own.ifEmpty { page?.appearsOn?.mapNotNull { it.cover } ?: emptyList() }
     }
@@ -423,6 +428,22 @@ private fun freshTracks(tracks: List<PlayItem>, albums: List<AlbumEntry>): List<
         .map { it.first }
 }
 
+private fun ArtistPage.withExternal(info: ArtistExternal?): ArtistPage {
+    return ArtistPage(name, albums, appearsOn, tracks, info, remoteId)
+}
+
+private fun loadExternal(page: ArtistPage, refresh: Boolean): ArtistExternal? {
+    val remote = page.remoteId
+    if (remote != null && ru.ponos.music.data.ServerStatus.current()) {
+        val fromServer = runCatching { Api.artistExternal(remote, refresh) }.getOrNull()
+        if (fromServer != null && fromServer.available) {
+            return fromServer
+        }
+    }
+    val owned = (page.albums + page.appearsOn).map { it.title }
+    return ru.ponos.music.data.local.LocalArtistInfo.get(page.name, owned, refresh)
+}
+
 private fun loadArtist(target: NavTarget.Artist, refresh: Boolean): ArtistPage {
     if (target.local) {
         val own = App.db.localAlbumsByArtist(target.id, false)
@@ -433,7 +454,7 @@ private fun loadArtist(target: NavTarget.Artist, refresh: Boolean): ArtistPage {
         val remoteId = App.remoteArtistsCache.value?.items
             ?.firstOrNull { LibraryBuilder.artistMergeKey(it.name) == LibraryBuilder.artistMergeKey(name) }
             ?.id
-        val external = remoteId?.let { id -> runCatching { Api.artistExternal(id, refresh) }.getOrNull() }
+        val external: ArtistExternal? = null
         return ArtistPage(
             name = name,
             albums = own.map { AlbumEntry.fromLocal(it) },
@@ -445,7 +466,7 @@ private fun loadArtist(target: NavTarget.Artist, refresh: Boolean): ArtistPage {
     }
     val detail = Api.artistDetail(target.id)
     val tracks = runCatching { App.toPlayItems(Api.artistTracks(target.id)) }.getOrDefault(emptyList())
-    val external = runCatching { Api.artistExternal(target.id, refresh) }.getOrNull()
+    val external: ArtistExternal? = null
     return ArtistPage(
         name = detail.name,
         albums = detail.albums.map { AlbumEntry.fromRemote(it) },

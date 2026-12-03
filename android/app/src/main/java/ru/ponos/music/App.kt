@@ -192,6 +192,7 @@ object App {
         this.context = context.applicationContext
         AppSettings.init(context)
         Api.baseUrl = AppSettings.serverUrl
+        ru.ponos.music.data.ServerStatus.start()
         db = LocalDb(context.applicationContext)
         ru.ponos.music.ui.library.History.init(context)
         PlayerController.init(context)

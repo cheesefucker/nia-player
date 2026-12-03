@@ -95,7 +95,7 @@ object Api {
     fun artistExternal(id: Long, refresh: Boolean = false): ArtistExternal =
         getJson("/api/artists/$id/external" + if (refresh) "?refresh=true" else "")
 
-    fun mbCoverUrl(releaseGroupId: String): String = url("/api/mb/cover/$releaseGroupId").toString()
+    fun mbCoverUrl(releaseGroupId: String): String = "https://coverartarchive.org/release-group/$releaseGroupId/front-250"
 
     fun search(q: String): SearchResponse =
         getJson("/api/search?q=" + encode(q))
