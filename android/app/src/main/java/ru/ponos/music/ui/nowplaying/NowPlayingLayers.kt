@@ -72,8 +72,8 @@ private const val BAND_MAX_LINES = 3
 private const val BAND_LINE_SPACING = 0.92f
 private val HYPHEN_BREAK = Regex("(?<=[-/,&])")
 private const val BAND_MARGIN = 4f
-private const val GHOST_MIN_OFFSET = 6f
-private const val GHOST_OFFSET_STEP = 4f
+private const val GHOST_MIN_OFFSET = 3f
+private const val GHOST_OFFSET_STEP = 2f
 private const val BAND_IDLE_FRAMES = 30
 private const val BACKDROP_IDLE_FRAMES = 40
 private const val BARS_IDLE_FRAMES = 90
