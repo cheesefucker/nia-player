@@ -30,7 +30,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.db.LibraryBuilder
 import ru.ponos.music.data.db.LocalDb
 import ru.ponos.music.ui.components.CoverImage
@@ -46,20 +45,19 @@ fun AlbumsScreen() {
     var generation by remember { mutableStateOf(0) }
     val libraryTick by App.libraryTick
     val scanActive by App.scanState
+    val remoteCache by App.remoteAlbumsCache
     var albums by remember { mutableStateOf<List<AlbumItem>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(generation, libraryTick) {
-        albums = null
-        error = null
+    LaunchedEffect(generation) {
+        App.refreshRemoteAlbums()
+    }
+
+    LaunchedEffect(generation, libraryTick, remoteCache) {
         try {
             albums = withContext(Dispatchers.IO) {
                 val localAlbums = App.db.localAlbums()
-                val remoteAll = try {
-                    Api.albums(limit = 5000)
-                } catch (e: Exception) {
-                    emptyList()
-                }
+                val remoteAll = remoteCache?.items ?: emptyList()
                 val remoteCoverByKey = HashMap<String, String>()
                 for (remote in remoteAll) {
                     remoteCoverByKey[LibraryBuilder.albumMergeKey(remote.artist, remote.title)] = App.remoteAlbumCover(remote.id)

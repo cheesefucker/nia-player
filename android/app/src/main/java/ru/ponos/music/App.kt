@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.Album
+import ru.ponos.music.data.api.Artist
 import ru.ponos.music.data.api.Track
 import ru.ponos.music.data.db.LocalDb
 import ru.ponos.music.data.scan.LocalScanner
@@ -12,6 +13,11 @@ import ru.ponos.music.data.scan.ScanProgress
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.player.PlayerController
 import ru.ponos.music.player.Source
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 sealed class NavTarget {
     object Home : NavTarget()
@@ -46,13 +52,24 @@ class ScanState(
     val fileName: String,
 )
 
+class RemoteAlbums(val items: List<Album>, val loadedAt: Long)
+
+class RemoteArtists(val items: List<Artist>, val loadedAt: Long)
+
 object App {
+    private const val remoteCacheTtlMs = 10 * 60 * 1000L
+
     lateinit var context: Context
     lateinit var db: LocalDb
     val stack = mutableStateOf<List<NavTarget>>(listOf(NavTarget.Home))
     val libraryTick = mutableStateOf(0)
     val scanState = mutableStateOf<ScanState?>(null)
     val scanAlbums = mutableStateOf<List<ScannedAlbum>>(emptyList())
+    val remoteAlbumsCache = mutableStateOf<RemoteAlbums?>(null)
+    val remoteArtistsCache = mutableStateOf<RemoteArtists?>(null)
+    private val ioScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val albumsRefreshing = AtomicBoolean(false)
+    private val artistsRefreshing = AtomicBoolean(false)
 
     fun beginScan() {
         scanState.value = ScanState(0, 0, "")
@@ -79,6 +96,48 @@ object App {
     fun finishScan() {
         scanState.value = null
         scanAlbums.value = emptyList()
+    }
+
+    fun refreshRemoteAlbums() {
+        val current = remoteAlbumsCache.value
+        if (current != null && System.currentTimeMillis() - current.loadedAt < remoteCacheTtlMs) return
+        if (!albumsRefreshing.compareAndSet(false, true)) return
+        ioScope.launch {
+            try {
+                val items = Api.albums(limit = 5000)
+                remoteAlbumsCache.value = RemoteAlbums(items, System.currentTimeMillis())
+            } catch (e: Exception) {
+                val stale = remoteAlbumsCache.value
+                remoteAlbumsCache.value = if (stale == null) {
+                    RemoteAlbums(emptyList(), System.currentTimeMillis())
+                } else {
+                    RemoteAlbums(stale.items, System.currentTimeMillis())
+                }
+            } finally {
+                albumsRefreshing.set(false)
+            }
+        }
+    }
+
+    fun refreshRemoteArtists() {
+        val current = remoteArtistsCache.value
+        if (current != null && System.currentTimeMillis() - current.loadedAt < remoteCacheTtlMs) return
+        if (!artistsRefreshing.compareAndSet(false, true)) return
+        ioScope.launch {
+            try {
+                val items = Api.artists()
+                remoteArtistsCache.value = RemoteArtists(items, System.currentTimeMillis())
+            } catch (e: Exception) {
+                val stale = remoteArtistsCache.value
+                remoteArtistsCache.value = if (stale == null) {
+                    RemoteArtists(emptyList(), System.currentTimeMillis())
+                } else {
+                    RemoteArtists(stale.items, System.currentTimeMillis())
+                }
+            } finally {
+                artistsRefreshing.set(false)
+            }
+        }
     }
 
     val current: NavTarget

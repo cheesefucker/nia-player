@@ -27,7 +27,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.db.LibraryBuilder
 import ru.ponos.music.ui.components.SourceBadges
 import ru.ponos.music.ui.components.EmptyView
@@ -49,12 +48,15 @@ fun ArtistsScreen() {
     var generation by remember { mutableStateOf(0) }
     val libraryTick by App.libraryTick
     val scanActive by App.scanState
+    val remoteCache by App.remoteArtistsCache
     var artists by remember { mutableStateOf<List<ArtistItem>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(generation, libraryTick) {
-        artists = null
-        error = null
+    LaunchedEffect(generation) {
+        App.refreshRemoteArtists()
+    }
+
+    LaunchedEffect(generation, libraryTick, remoteCache) {
         try {
             artists = withContext(Dispatchers.IO) {
                 val localArtists = App.db.localArtists().map { ArtistItem(
@@ -67,21 +69,17 @@ fun ArtistsScreen() {
                     hasRemote = false,
                 ) }
                 val localArtistKeys = localArtists.map { LibraryBuilder.artistMergeKey(it.name) }.toSet()
-                val remoteArtists = try {
-                    Api.artists()
-                        .filter { LibraryBuilder.artistMergeKey(it.name) !in localArtistKeys }
-                        .map { ArtistItem(
-                            name = it.name,
-                            albumCount = it.album_count,
-                            cover = null,
-                            localId = null,
-                            remoteId = it.id,
-                            hasLocal = false,
-                            hasRemote = true,
-                        ) }
-                } catch (e: Exception) {
-                    emptyList()
-                }
+                val remoteArtists = remoteCache?.items
+                    ?.filter { LibraryBuilder.artistMergeKey(it.name) !in localArtistKeys }
+                    ?.map { ArtistItem(
+                        name = it.name,
+                        albumCount = it.album_count,
+                        cover = null,
+                        localId = null,
+                        remoteId = it.id,
+                        hasLocal = false,
+                        hasRemote = true,
+                    ) } ?: emptyList()
                 (localArtists + remoteArtists).sortedBy { it.name.lowercase() }
             }
         } catch (e: Exception) {
