@@ -2,25 +2,16 @@ package ru.ponos.music.ui.screens
 
 import ru.ponos.music.ui.library.screenPadding
 import ru.ponos.music.ui.library.swipeMotion
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -30,17 +21,13 @@ import androidx.compose.ui.unit.sp
 import ru.ponos.music.App
 import ru.ponos.music.ui.components.LoadingView
 import ru.ponos.music.ui.library.AlbumEntry
-import ru.ponos.music.ui.library.Chip
 import ru.ponos.music.ui.library.LibraryData
 import ru.ponos.music.ui.theme.DisplayFont
 import ru.ponos.music.ui.theme.Overlay1
 import ru.ponos.music.ui.theme.TextPrimary
 
-private enum class AlbumSort(val label: String) { ADDED("Новые"), ARTIST("Артист"), TITLE("Название"), YEAR("Год") }
-
 @Composable
 fun AlbumsScreen() {
-    var sort by rememberSaveable { mutableStateOf(AlbumSort.ADDED) }
     val libraryTick by App.libraryTick
     val remote by App.remoteAlbumsCache
     LaunchedEffect(Unit) {
@@ -49,14 +36,8 @@ fun AlbumsScreen() {
     val albums by produceState<List<AlbumEntry>?>(null, libraryTick, remote) {
         value = LibraryData.albums()
     }
-    val sorted = remember(albums, sort) {
-        val list = albums ?: emptyList()
-        when (sort) {
-            AlbumSort.ADDED -> list.sortedByDescending { it.addedAt }
-            AlbumSort.ARTIST -> list.sortedWith(compareBy({ it.artist.lowercase() }, { it.year ?: 0 }))
-            AlbumSort.TITLE -> list.sortedBy { it.title.lowercase() }
-            AlbumSort.YEAR -> list.sortedByDescending { it.year ?: 0 }
-        }
+    val sorted = remember(albums) {
+        (albums ?: emptyList()).sortedWith(compareBy({ it.title.lowercase() }, { it.artist.lowercase() }))
     }
     val mosaic = remember(albums) { (albums ?: emptyList()).take(16).mapNotNull { it.cover } }
     Box(Modifier.fillMaxSize()) {
@@ -67,21 +48,10 @@ fun AlbumsScreen() {
             item(key = "title") {
                 PageTitle("Альбомы", if (albums != null) sorted.size else null)
             }
-            item(key = "sorts") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(bottom = 10.dp),
-                ) {
-                    items(AlbumSort.entries) { option ->
-                        Chip(option.label, option == sort) { sort = option }
-                    }
-                }
-            }
             if (albums == null) {
                 item { LoadingView(Modifier.padding(vertical = 48.dp)) }
             } else {
-                albumRows(sorted, "albums-$sort", stylized = true)
+                albumRows(sorted, "albums", stylized = true)
             }
         }
     }
