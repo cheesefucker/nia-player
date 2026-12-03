@@ -66,10 +66,9 @@ private const val SHAPE_RESOLUTION = 0.5f
 private const val BAR_SLICES = 24
 private const val PAGE_BACKDROP_ALPHA = 0.34f
 private const val BAND_BASE = 100f
-private const val BAND_LIMIT = 140f
-private const val BAND_MIN_SIZE = 44f
 private const val BAND_MAX_LINES = 3
 private const val BAND_LINE_SPACING = 0.92f
+private const val BAND_LINE_FILL = 0.84f
 private val HYPHEN_BREAK = Regex("(?<=[-/,&])")
 private const val BAND_MARGIN = 4f
 private const val GHOST_MIN_OFFSET = 3f
@@ -380,7 +379,7 @@ fun rememberBandLevels(active: Boolean): List<Float> {
     return levels
 }
 
-private class BandLayout(val lines: List<String>, val sizePx: Float, val heightPx: Int, val drift: Float, val margin: Float)
+private class BandLayout(val lines: List<String>, val sizePx: Float, val drift: Float, val margin: Float)
 
 @Composable
 fun BandLine(
@@ -395,20 +394,17 @@ fun BandLine(
     val density = LocalDensity.current
     val scale = density.density
     val direction = if (alignEnd) 1f else -1f
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier) {
         val width = constraints.maxWidth
-        val layout = remember(text, width, typeface) { layoutBand(text.uppercase(), typeface, width, scale) }
-        val heightDp = with(density) { (layout?.heightPx ?: 0).toDp() }
-        val bitmaps by produceState<BandBitmaps?>(null, layout, width, alignEnd) {
-            val ready = layout
-            value = if (ready == null) null else withContext(Dispatchers.Default) { renderBand(ready, typeface, width, scale, alignEnd) }
+        val height = constraints.maxHeight
+        val bitmaps by produceState<BandBitmaps?>(null, text, width, height, typeface, alignEnd) {
+            value = withContext(Dispatchers.Default) {
+                val layout = layoutBand(text.uppercase(), typeface, width, height, scale)
+                if (layout == null) null else renderBand(layout, typeface, width, height, scale, alignEnd)
+            }
         }
         val alpha by animateFloatAsState(if (bitmaps != null) 1f else 0f, tween(600), label = "band")
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(heightDp),
-        ) {
+        Box(Modifier.fillMaxSize()) {
             val ready = bitmaps ?: return@Box
             for (band in 0 until BandMeter.BANDS) {
                 val tint = bandTint(tints, band) ?: continue
@@ -499,14 +495,21 @@ private fun chunkInto(text: String, count: Int): List<String> {
     return compact.chunked(size)
 }
 
-private fun layoutBand(text: String, typeface: Typeface, width: Int, density: Float): BandLayout? {
-    if (width <= 0 || text.isBlank()) {
+private fun blockHeight(lineHeight: Float, lines: Int): Float {
+    return lineHeight * (1f + BAND_LINE_SPACING * (lines - 1))
+}
+
+private fun layoutBand(text: String, typeface: Typeface, width: Int, height: Int, density: Float): BandLayout? {
+    if (width <= 0 || height <= 0 || text.isBlank()) {
         return null
     }
     val margin = BAND_MARGIN * density
     val drift = (GHOST_MIN_OFFSET + (BandMeter.BANDS - 1) * GHOST_OFFSET_STEP) * density
-    val available = width - margin * 2
+    val availableWidth = width - margin * 2
+    val availableHeight = height - margin * 2 - drift
     val probe = outlinePaint(typeface, BAND_BASE * density, -0.03f, 1f, Color.White)
+    val probeMetrics = probe.fontMetrics
+    val probeLine = probeMetrics.descent - probeMetrics.ascent
     val tokens = bandTokens(text)
     val options = ArrayList<List<String>>()
     for (count in 1..BAND_MAX_LINES) {
@@ -524,43 +527,48 @@ private fun layoutBand(text: String, typeface: Typeface, width: Int, density: Fl
     var sizePx = 0f
     for (option in options) {
         val widest = option.maxOf { probe.measureText(it) }
-        val fitted = BAND_BASE * density * available / max(1f, widest)
-        if (fitted >= BAND_MIN_SIZE * density) {
-            sizePx = fitted
-            lines = option
-            break
-        }
+        val byWidth = availableWidth / max(1f, widest)
+        val byHeight = availableHeight / blockHeight(probeLine, option.size)
+        val fitted = BAND_BASE * density * min(byWidth, byHeight)
         if (fitted > sizePx) {
             sizePx = fitted
             lines = option
         }
     }
-    sizePx = min(sizePx, BAND_LIMIT * density)
-    val metrics = outlinePaint(typeface, sizePx, -0.03f, 1f, Color.White).fontMetrics
-    val lineHeight = metrics.descent - metrics.ascent
-    val height = ceil(lineHeight * BAND_LINE_SPACING * (lines.size - 1) + lineHeight + margin * 2 + drift).toInt()
-    return BandLayout(lines, sizePx, height, drift, margin)
+    return BandLayout(lines, sizePx, drift, margin)
 }
 
-private fun renderBand(layout: BandLayout, typeface: Typeface, width: Int, density: Float, alignEnd: Boolean): BandBitmaps {
+private fun renderBand(layout: BandLayout, typeface: Typeface, width: Int, height: Int, density: Float, alignEnd: Boolean): BandBitmaps {
     return BandBitmaps(
-        main = drawBandLines(layout, typeface, 1.5f * density, width, alignEnd),
-        ghost = drawBandLines(layout, typeface, density, width, alignEnd),
+        main = drawBandLines(layout, typeface, 1.5f * density, width, height, alignEnd),
+        ghost = drawBandLines(layout, typeface, density, width, height, alignEnd),
     )
 }
 
-private fun drawBandLines(layout: BandLayout, typeface: Typeface, strokePx: Float, width: Int, alignEnd: Boolean): ImageBitmap {
+private fun drawBandLines(layout: BandLayout, typeface: Typeface, strokePx: Float, width: Int, height: Int, alignEnd: Boolean): ImageBitmap {
     val paint = outlinePaint(typeface, layout.sizePx, -0.03f, strokePx, Color.White)
-    val metrics = paint.fontMetrics
-    val lineHeight = metrics.descent - metrics.ascent
-    val bitmap = Bitmap.createBitmap(width, max(1, layout.heightPx), Bitmap.Config.ALPHA_8)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)
     val canvas = android.graphics.Canvas(bitmap)
+    val bounds = android.graphics.Rect()
     val top = if (alignEnd) layout.margin else layout.margin + layout.drift
-    var baseline = top - metrics.ascent
-    for (line in layout.lines) {
-        val x = if (alignEnd) width - layout.margin - paint.measureText(line) else layout.margin
-        canvas.drawText(line, x, baseline, paint)
-        baseline += lineHeight * BAND_LINE_SPACING
+    val bottom = if (alignEnd) height - layout.margin - layout.drift else height - layout.margin
+    val availableWidth = width - layout.margin * 2
+    val slice = (bottom - top) / layout.lines.size
+    layout.lines.forEachIndexed { index, line ->
+        paint.textScaleX = 1f
+        paint.getTextBounds(line, 0, line.length, bounds)
+        val inkWidth = max(1, bounds.width()).toFloat()
+        val inkHeight = max(1, bounds.height()).toFloat()
+        val stretchX = availableWidth / inkWidth
+        val gap = slice * (1f - BAND_LINE_FILL)
+        val stretchY = (slice - gap) / inkHeight
+        val lineTop = top + slice * index + gap / 2f
+        paint.strokeWidth = strokePx / kotlin.math.sqrt(stretchX * stretchY)
+        canvas.save()
+        canvas.translate(layout.margin, lineTop)
+        canvas.scale(stretchX, stretchY)
+        canvas.drawText(line, -bounds.left.toFloat(), -bounds.top.toFloat(), paint)
+        canvas.restore()
     }
     bitmap.prepareToDraw()
     return bitmap.asImageBitmap()

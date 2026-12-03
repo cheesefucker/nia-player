@@ -67,6 +67,7 @@ import ru.ponos.music.ui.theme.TextPrimary
 private const val MOBILE_SPECTRUM_COUNT = 12
 private const val MOBILE_SPECTRUM_MAX_HEIGHT = 0.5f
 private const val TOP_BUTTON_ALPHA = 0.3f
+private const val COVER_SCREEN_SHARE = 0.4f
 
 @Composable
 fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
@@ -128,7 +129,7 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = 32.dp, bottom = 24.dp),
             ) {
                 BandLine(
                     text = item.artist,
@@ -136,17 +137,20 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                     accent = accent,
                     tints = tints,
                     levels = levels,
-                )
-                Spacer(Modifier.height(12.dp))
-                Box(
-                    Modifier
+                    modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
+                )
+                Spacer(Modifier.height(12.dp))
+                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val scale by animateFloatAsState(if (state.isPlaying) 1f else 0.94f, tween(500), label = "cover")
-                    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        val side = min(min(maxWidth, maxHeight), screenHeight * 0.5f)
+                    val side = min(maxWidth, screenHeight * COVER_SCREEN_SHARE)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(side),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         CoverImage(
                             uri = item.cover,
                             radius = 14,
@@ -167,6 +171,9 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                     accent = accent,
                     tints = tints,
                     levels = levels,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
                 )
                 Spacer(Modifier.height(16.dp))
                 SeekBar()
