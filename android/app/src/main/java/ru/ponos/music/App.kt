@@ -71,6 +71,8 @@ object App {
     const val THEME_PRIORITY_PAGE = 1
     const val THEME_PRIORITY_NOW_PLAYING = 2
 
+    private const val DETAIL_ALBUM = 0
+    private const val DETAIL_ARTIST = 1
     private const val remoteCacheTtlMs = 10 * 60 * 1000L
 
     lateinit var context: Context
@@ -204,8 +206,35 @@ object App {
         nowPlayingOpen.value = false
         queueOpen.value = false
         searchOpen.value = false
-        stack.value = stack.value + target
+        val kind = detailKind(target)
+        val items = stack.value
+        if (kind == null) {
+            stack.value = items + target
+            return
+        }
+        val chainStart = detailChainStart(items)
+        val chain = items.subList(chainStart, items.size).filter { detailKind(it) != kind }
+        stack.value = items.subList(0, chainStart) + chain + target
     }
+
+    fun isDetail(target: NavTarget): Boolean = detailKind(target) != null
+
+    fun dismissDetails() {
+        val items = stack.value
+        val chainStart = detailChainStart(items).coerceAtLeast(1)
+        if (chainStart < items.size) {
+            stack.value = items.subList(0, chainStart)
+        }
+    }
+
+    private fun detailChainStart(items: List<NavTarget>): Int = items.indexOfLast { detailKind(it) == null } + 1
+
+    private fun detailKind(target: NavTarget): Int? =
+        when (target) {
+            is NavTarget.Album, is NavTarget.YtmAlbum -> DETAIL_ALBUM
+            is NavTarget.Artist, is NavTarget.YtmArtist -> DETAIL_ARTIST
+            else -> null
+        }
 
     fun pop(): Boolean {
         val items = stack.value

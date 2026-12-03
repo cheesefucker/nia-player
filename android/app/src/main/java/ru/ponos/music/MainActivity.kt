@@ -49,6 +49,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -355,6 +363,12 @@ private fun RootContent() {
     val queueOpen by App.queueOpen
     val searchOpen by App.searchOpen
     val context = LocalContext.current
+    val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
+    val dismissVelocity = with(androidx.compose.ui.platform.LocalDensity.current) { DISMISS_VELOCITY_DP.dp.toPx() }
+    val detailSwipe = remember(swipeScope, dismissVelocity) { DetailSwipe(swipeScope, dismissVelocity) { App.dismissDetails() } }
+    LaunchedEffect(current) {
+        detailSwipe.reset()
+    }
 
     BackHandler {
         when {
@@ -419,7 +433,7 @@ private fun RootContent() {
                 Modifier
                     .fillMaxSize()
                     .clipToBounds()
-                    .graphicsLayer { alpha = if (onRoot) 1f else 0f },
+                    .graphicsLayer { alpha = if (onRoot || detailSwipe.offset.floatValue > 0f) 1f else 0f },
             ) {
                 val widthPx = constraints.maxWidth.toFloat()
                 Box(
@@ -442,7 +456,7 @@ private fun RootContent() {
                     beyondViewportPageCount = 1,
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = if (onRoot) 1f else 0f },
+                        .graphicsLayer { alpha = if (onRoot || detailSwipe.offset.floatValue > 0f) 1f else 0f },
                 ) { page ->
                     Box(
                         Modifier
@@ -464,9 +478,11 @@ private fun RootContent() {
                     }
                 }
                 if (!onRoot) {
+                    val swipeable = App.isDetail(current)
                     Box(
                         Modifier
                             .fillMaxSize()
+                            .then(if (swipeable) Modifier.detailSwipe(detailSwipe) else Modifier)
                             .background(Base)
                             .pointerInput(Unit) {
                                 awaitPointerEventScope {
@@ -548,6 +564,96 @@ private fun ScreenFor(target: NavTarget) {
 }
 
 private const val PAGE_SCALE_DEPTH = 0.04f
+private const val DISMISS_FRACTION = 0.18f
+private const val DISMISS_VELOCITY_DP = 900f
+
+private class DetailSwipe(
+    private val scope: kotlinx.coroutines.CoroutineScope,
+    private val dismissVelocity: Float,
+    private val onDismiss: () -> Unit,
+) {
+    val offset = androidx.compose.runtime.mutableFloatStateOf(0f)
+    var height = 0f
+    private var job: kotlinx.coroutines.Job? = null
+
+    val connection = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (source != NestedScrollSource.UserInput || available.y >= 0f || offset.floatValue <= 0f) {
+                return Offset.Zero
+            }
+            return Offset(0f, drag(available.y))
+        }
+
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (source != NestedScrollSource.UserInput || available.y <= 0f) {
+                return Offset.Zero
+            }
+            drag(available.y)
+            return Offset(0f, available.y)
+        }
+
+        override suspend fun onPreFling(available: Velocity): Velocity {
+            if (offset.floatValue <= 0f) {
+                return Velocity.Zero
+            }
+            release(available.y)
+            return available
+        }
+    }
+
+    fun drag(delta: Float): Float {
+        job?.cancel()
+        val old = offset.floatValue
+        val next = (old + delta).coerceAtLeast(0f)
+        offset.floatValue = next
+        return next - old
+    }
+
+    fun release(velocity: Float) {
+        val start = offset.floatValue
+        if (start <= 0f) {
+            return
+        }
+        val dismiss = start > height * DISMISS_FRACTION || velocity > dismissVelocity
+        val target = if (dismiss) height else 0f
+        job?.cancel()
+        job = scope.launch {
+            androidx.compose.animation.core.animate(start, target, animationSpec = tween(if (dismiss) 200 else 220)) { position, _ ->
+                offset.floatValue = position
+            }
+            if (dismiss) {
+                onDismiss()
+            }
+        }
+    }
+
+    fun reset() {
+        job?.cancel()
+        job = null
+        offset.floatValue = 0f
+    }
+}
+
+private fun Modifier.detailSwipe(swipe: DetailSwipe): Modifier =
+    this
+        .onSizeChanged { swipe.height = it.height.toFloat() }
+        .graphicsLayer { translationY = swipe.offset.floatValue }
+        .nestedScroll(swipe.connection)
+        .pointerInput(swipe) {
+            val tracker = VelocityTracker()
+            detectVerticalDragGestures(
+                onDragStart = { tracker.resetTracking() },
+                onDragEnd = { swipe.release(tracker.calculateVelocity().y) },
+                onDragCancel = { swipe.release(0f) },
+                onVerticalDrag = { change, amount ->
+                    if (amount > 0f || swipe.offset.floatValue > 0f) {
+                        change.consume()
+                        tracker.addPosition(change.uptimeMillis, change.position)
+                        swipe.drag(amount)
+                    }
+                },
+            )
+        }
 
 private class NavEntry(val target: NavTarget, val label: String, val icon: String)
 
