@@ -317,18 +317,12 @@ private fun RootContent() {
             containerColor = Base,
             contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             bottomBar = {
-                Column(Modifier.background(if (isRoot) Glass else androidx.compose.ui.graphics.Color.Transparent)) {
-                    if (hasTrack) {
-                        MiniPlayer(
-                            onOpen = { App.nowPlayingOpen.value = true },
-                            modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
-                        )
-                    }
-                    if (isRoot) {
+                if (isRoot) {
+                    Box(Modifier.background(Glass)) {
                         BottomNav(current = navEntries[pager.targetPage].target, onNavigate = { root -> App.goToRoot(root) })
-                    } else {
-                        Spacer(Modifier.navigationBarsPadding())
                     }
+                } else {
+                    Spacer(Modifier.navigationBarsPadding())
                 }
             },
         ) { padding ->
@@ -419,6 +413,17 @@ private fun RootContent() {
                             ),
                         ),
                 )
+                AnimatedVisibility(
+                    visible = hasTrack,
+                    enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)),
+                    exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(160)),
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    MiniPlayer(
+                        onOpen = { App.nowPlayingOpen.value = true },
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
                 AnimatedVisibility(
                     visible = searchOpen,
                     enter = slideInVertically(tween(280)) { -it / 4 } + fadeIn(tween(200)),

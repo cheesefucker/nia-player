@@ -198,6 +198,7 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
+            .shadow(18.dp, RoundedCornerShape(12.dp))
             .clip(RoundedCornerShape(12.dp))
             .background(Surface)
             .clickable(onClick = onOpen)
@@ -248,6 +249,7 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
             }
             RoundIconButton(if (state.isPlaying) "pause" else "play", { PlayerController.toggle() }, iconSize = 26.dp)
             RoundIconButton("next", { PlayerController.next() }, iconSize = 24.dp)
+            RoundIconButton("close", { PlayerController.clear() }, size = 40.dp, iconSize = 18.dp, tint = TextFaint)
         }
         Box(
             Modifier

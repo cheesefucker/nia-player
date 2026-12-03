@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.library
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -16,6 +17,7 @@ private const val MAX_ANGLE = 45f
 private const val TOP_FACTOR = 0.6f
 private const val BOTTOM_FACTOR = 1f
 private const val CAMERA_DISTANCE = 10f
+val MINI_PLAYER_SPACE = androidx.compose.ui.unit.Dp(80f)
 
 val LocalPageOffset = compositionLocalOf<() -> Float> { { 0f } }
 
@@ -43,5 +45,6 @@ fun screenPadding(bottom: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit
     val top = androidx.compose.foundation.layout.WindowInsets.statusBars
         .asPaddingValues()
         .calculateTopPadding()
-    return androidx.compose.foundation.layout.PaddingValues(top = top, bottom = bottom)
+    val hasTrack = ru.ponos.music.player.PlayerController.state.collectAsState().value.items.isNotEmpty()
+    return androidx.compose.foundation.layout.PaddingValues(top = top, bottom = bottom + if (hasTrack) MINI_PLAYER_SPACE else androidx.compose.ui.unit.Dp(0f))
 }

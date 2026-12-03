@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -141,7 +142,14 @@ fun HomeScreen() {
                     modifier = Modifier.padding(16.dp),
                 )
             } else {
-                TileWall(picks, Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = 16.dp))
+                val hasTrack = PlayerController.state.collectAsState().value.items.isNotEmpty()
+                TileWall(
+                    picks,
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = if (hasTrack) 16.dp + ru.ponos.music.ui.library.MINI_PLAYER_SPACE else 16.dp),
+                )
             }
         }
     }
