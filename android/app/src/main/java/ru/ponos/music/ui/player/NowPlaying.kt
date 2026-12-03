@@ -128,7 +128,7 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 24.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 24.dp),
             ) {
                 BandLine(
                     text = item.artist,
