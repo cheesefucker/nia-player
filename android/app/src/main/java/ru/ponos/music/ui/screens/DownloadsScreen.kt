@@ -90,38 +90,15 @@ private val sourceLabels = mapOf("torrent" to "Торрент", "soulseek" to "S
 
 object DownloadsInbox {
     val message = mutableStateOf<Pair<String, Boolean>?>(null)
-    private val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Main + kotlinx.coroutines.SupervisorJob())
 
     fun addMagnet(magnet: String) {
-        if (ru.ponos.music.data.Sources.downloadToPhone) {
-            ru.ponos.music.data.local.PhoneDownloads.addMagnet(magnet)
-            message.value = "Качаю на телефон" to false
-            return
-        }
-        scope.launch {
-            message.value = try {
-                val item = withContext(Dispatchers.IO) { Api.addMagnet(magnet) }
-                "Добавлено: ${item.title}" to false
-            } catch (e: Exception) {
-                (e.message ?: "ошибка") to true
-            }
-        }
+        ru.ponos.music.data.local.PhoneDownloads.addMagnet(magnet)
+        message.value = "Качаю на телефон" to false
     }
 
     fun addTorrent(name: String, bytes: ByteArray) {
-        if (ru.ponos.music.data.Sources.downloadToPhone) {
-            ru.ponos.music.data.local.PhoneDownloads.addTorrent(name, bytes)
-            message.value = "Качаю на телефон: $name" to false
-            return
-        }
-        scope.launch {
-            message.value = try {
-                val item = withContext(Dispatchers.IO) { Api.addTorrentFile(name, bytes) }
-                "Добавлено: ${item.title}" to false
-            } catch (e: Exception) {
-                (e.message ?: "ошибка") to true
-            }
-        }
+        ru.ponos.music.data.local.PhoneDownloads.addTorrent(name, bytes)
+        message.value = "Качаю на телефон: $name" to false
     }
 }
 
@@ -129,7 +106,6 @@ object DownloadsInbox {
 fun DownloadsScreen() {
     val context = LocalContext.current
     var items by remember { mutableStateOf<List<DownloadItem>>(emptyList()) }
-    var qbitError by remember { mutableStateOf<String?>(null) }
     var showAllFinished by rememberSaveable { mutableStateOf(false) }
     val message by DownloadsInbox.message
     val phoneJobs by ru.ponos.music.data.local.PhoneDownloads.jobs.collectAsState()
@@ -140,13 +116,6 @@ fun DownloadsScreen() {
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: continue
             DownloadsInbox.addTorrent(displayName(context, uri), bytes)
         }
-    }
-    LaunchedEffect(Unit) {
-        qbitError = runCatching {
-            val status = withContext(Dispatchers.IO) { Api.sourcesStatus() }
-            val qbit = status["qbittorrent"] as? Map<*, *>
-            if (qbit != null && qbit["ok"] != true) (qbit["error"]?.toString() ?: "недоступен") else null
-        }.getOrNull()
     }
     LaunchedEffect(tick, message) {
         while (true) {
@@ -176,10 +145,9 @@ fun DownloadsScreen() {
     val shownFinished = if (showAllFinished) finished else finished.take(FINISHED_PREVIEW)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item(key = "title") { PageTitle("Загрузки", null) }
-        item(key = "target") { TargetSelector() }
         item(key = "torrent-title") { SectionTitle("Торрент") }
         item(key = "torrent") {
-            TorrentPanel(message, qbitError) { picker.launch("application/x-bittorrent") }
+            TorrentPanel(message) { picker.launch("application/x-bittorrent") }
         }
         if (active.isNotEmpty()) {
             item(key = "active-title") { SectionTitle("Качается · ${active.size}") }
@@ -225,19 +193,9 @@ private class DownloadEntry(
 )
 
 @Composable
-private fun TorrentPanel(message: Pair<String, Boolean>?, qbitError: String?, onPickFile: () -> Unit) {
+private fun TorrentPanel(message: Pair<String, Boolean>?, onPickFile: () -> Unit) {
     var magnet by remember { mutableStateOf("") }
     Column(Modifier.padding(horizontal = 16.dp)) {
-        Text(
-            "Вставь magnet-ссылку, выбери .torrent или в браузере нажми «Поделиться» → ponos music.",
-            color = TextFaint,
-            fontSize = 13.sp,
-            fontFamily = MonoFont,
-            modifier = Modifier.padding(bottom = 10.dp),
-        )
-        if (qbitError != null && !ru.ponos.music.data.Sources.downloadToPhone) {
-            Text("qBittorrent на ПК недоступен: $qbitError", color = Danger, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.padding(bottom = 10.dp))
-        }
         InputField(magnet, "magnet:?xt=urn:btih:…") { magnet = it }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PonosButton("Скачать", "download", accent = true, enabled = magnet.isNotBlank()) {
@@ -401,24 +359,4 @@ fun Tag(text: String, accent: Boolean, dim: Boolean = false) {
             .border(1.dp, if (accent) AccentLine else Border, shape)
             .padding(horizontal = 6.dp, vertical = 1.dp),
     )
-}
-
-@Composable
-private fun TargetSelector() {
-    val online by ru.ponos.music.data.ServerStatus.online
-    val target = ru.ponos.music.data.AppSettings.downloadTarget
-    Column(Modifier.padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Качать", color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.padding(end = 4.dp))
-            ru.ponos.music.ui.library.Chip("на ПК", online && target == "pc") {
-                ru.ponos.music.data.AppSettings.downloadTarget = "pc"
-            }
-            ru.ponos.music.ui.library.Chip("на телефон", !online || target == "phone") {
-                ru.ponos.music.data.AppSettings.downloadTarget = "phone"
-            }
-        }
-        if (!online) {
-            Text("ПК недоступен — всё качается на телефон", color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 6.dp))
-        }
-    }
 }

@@ -24,8 +24,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,10 +37,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import ru.ponos.music.data.Sources
-import ru.ponos.music.data.api.Api
+import ru.ponos.music.App
+import ru.ponos.music.data.db.LibraryBuilder
+import ru.ponos.music.ui.library.LibraryData
 import ru.ponos.music.data.api.SoulseekCandidate
 import ru.ponos.music.data.api.SoulseekSearchResponse
 import ru.ponos.music.data.local.LocalSoulseek
@@ -60,9 +60,11 @@ import ru.ponos.music.ui.theme.TextPrimary
 
 private const val SEARCH_DELAY_MS = 900L
 private const val POLL_MS = 1500L
-private const val PHONE_POLLS = 20
-private const val SERVER_POLLS = 25
+private const val POLLS = 20
 private const val MIN_QUERY = 3
+
+private val TITLE_SEPARATOR = Regex("\\s+-\\s+")
+private val YEAR_PREFIX = Regex("^\\s*[(\\[]?\\d{4}[)\\]]?\\s*[-.]?\\s*")
 
 private val losslessFormats = setOf("flac", "wav", "ape", "wv", "alac", "aiff")
 
@@ -73,9 +75,13 @@ fun SoulseekSearch(query: String) {
     var error by remember { mutableStateOf<String?>(null) }
     var queued by remember { mutableStateOf(setOf<String>()) }
     var expanded by remember { mutableStateOf<String?>(null) }
-    var local by remember { mutableStateOf(Sources.downloadToPhone) }
     val localStatus by LocalSoulseek.status.collectAsState()
-    val scope = rememberCoroutineScope()
+    val libraryTick by App.libraryTick
+    val library by produceState(emptyList<Pair<String, String>>(), libraryTick) {
+        value = withContext(Dispatchers.Default) {
+            LibraryData.albums().map { LibraryBuilder.albumBaseKey(it.title) to LibraryBuilder.compact(it.artist) }
+        }
+    }
     LaunchedEffect(query) {
         search = null
         error = null
@@ -86,28 +92,14 @@ fun SoulseekSearch(query: String) {
         }
         delay(SEARCH_DELAY_MS)
         running = true
-        local = Sources.downloadToPhone
         try {
-            if (local) {
-                val token = LocalSoulseek.search(query)
-                for (poll in 0 until PHONE_POLLS) {
-                    delay(POLL_MS)
-                    val result = LocalSoulseek.results(token)
-                    search = result
-                    if (result.complete) {
-                        break
-                    }
-                }
-            } else {
-                val started = withContext(Dispatchers.IO) { Api.soulseekSearch(query) }
-                val id = started["id"]?.toString() ?: throw IllegalStateException("нет id поиска")
-                for (poll in 0 until SERVER_POLLS) {
-                    delay(POLL_MS)
-                    val result = withContext(Dispatchers.IO) { Api.soulseekResults(id) }
-                    search = result
-                    if (result.complete) {
-                        break
-                    }
+            val token = LocalSoulseek.search(query)
+            for (poll in 0 until POLLS) {
+                delay(POLL_MS)
+                val result = LocalSoulseek.results(token)
+                search = result
+                if (result.complete) {
+                    break
                 }
             }
         } catch (e: CancellationException) {
@@ -122,14 +114,8 @@ fun SoulseekSearch(query: String) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
         item(key = "status") {
             Column(Modifier.padding(bottom = 6.dp)) {
-                if (local) {
-                    val line = when {
-                        localStatus.connected -> "Ищу с телефона как ${localStatus.username.orEmpty()}"
-                        localStatus.connecting -> "Подключаюсь к Soulseek…"
-                        localStatus.error != null -> "Soulseek: ${localStatus.error}"
-                        else -> "Поиск и загрузка идут прямо с телефона"
-                    }
-                    Text(line, color = if (localStatus.error != null && !localStatus.connected) Danger else TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(bottom = 6.dp))
+                if (localStatus.error != null && !localStatus.connected) {
+                    Text("Soulseek: ${localStatus.error}", color = Danger, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(bottom = 6.dp))
                 }
                 val message = error
                 val summary = when {
@@ -146,24 +132,14 @@ fun SoulseekSearch(query: String) {
                 val key = "${candidate.username}|${candidate.directory}"
                 CandidateCard(
                     candidate = candidate,
+                    inLibrary = candidate.in_library || inLibrary(candidate, library),
                     queued = key in queued,
                     expanded = expanded == key,
                     onToggle = { expanded = if (expanded == key) null else key },
                     onDownload = {
-                        if (local) {
-                            val files = LocalSoulseek.cachedFiles(candidate.username, candidate.directory)
-                            PhoneDownloads.addSoulseek(candidate.username, candidate.directory, listOf(candidate.parent, candidate.name).filter { it.isNotBlank() }.joinToString(" — "), files)
-                            queued = queued + key
-                        } else {
-                            scope.launch {
-                                try {
-                                    withContext(Dispatchers.IO) { Api.soulseekDownload(candidate.username, candidate.directory, null) }
-                                    queued = queued + key
-                                } catch (e: Exception) {
-                                    error = e.message
-                                }
-                            }
-                        }
+                        val files = LocalSoulseek.cachedFiles(candidate.username, candidate.directory)
+                        PhoneDownloads.addSoulseek(candidate.username, candidate.directory, listOf(candidate.parent, candidate.name).filter { it.isNotBlank() }.joinToString(" — "), files)
+                        queued = queued + key
                     },
                 )
             }
@@ -173,7 +149,7 @@ fun SoulseekSearch(query: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CandidateCard(candidate: SoulseekCandidate, queued: Boolean, expanded: Boolean, onToggle: () -> Unit, onDownload: () -> Unit) {
+private fun CandidateCard(candidate: SoulseekCandidate, inLibrary: Boolean, queued: Boolean, expanded: Boolean, onToggle: () -> Unit, onDownload: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -210,7 +186,7 @@ private fun CandidateCard(candidate: SoulseekCandidate, queued: Boolean, expande
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Tag(candidateQuality(candidate), candidate.format.lowercase() in losslessFormats)
-            if (candidate.in_library) {
+            if (inLibrary) {
                 Tag("уже есть", true)
             }
             Tag(if (candidate.free_slot) "слот свободен" else "очередь ${candidate.queue_length}", false, dim = !candidate.free_slot)
@@ -237,6 +213,13 @@ private fun RoundAction(icon: String, accent: Boolean, enabled: Boolean = true, 
     ) {
         PIcon(icon, 20.dp, if (accent && enabled) OnAccent else TextFaint)
     }
+}
+
+private fun inLibrary(candidate: SoulseekCandidate, library: List<Pair<String, String>>): Boolean {
+    val titlePart = candidate.name.split(TITLE_SEPARATOR).last()
+    val base = LibraryBuilder.albumBaseKey(YEAR_PREFIX.replace(titlePart, ""))
+    val path = LibraryBuilder.compact(candidate.directory)
+    return library.any { (albumKey, artist) -> base == albumKey && artist.isNotEmpty() && path.contains(artist) }
 }
 
 private fun candidateQuality(candidate: SoulseekCandidate): String {

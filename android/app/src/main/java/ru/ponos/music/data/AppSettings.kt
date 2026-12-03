@@ -14,27 +14,10 @@ object AppSettings {
     private const val KEY_LAST_PUSH = "last_push"
     private const val KEY_STYLIZED_COVERS = "ponos.stylizedCovers"
 
-    private const val KEY_DOWNLOAD_TARGET = "download_target"
     private const val KEY_SLSK_USER = "slsk_user"
     private const val KEY_SLSK_PASSWORD = "slsk_password"
 
     private lateinit var prefs: SharedPreferences
-    private val targetState = androidx.compose.runtime.mutableStateOf<String?>(null)
-
-    var downloadTarget: String
-        get() {
-            val cached = targetState.value
-            if (cached != null) {
-                return cached
-            }
-            val stored = prefs.getString(KEY_DOWNLOAD_TARGET, "pc") ?: "pc"
-            targetState.value = stored
-            return stored
-        }
-        set(value) {
-            targetState.value = value
-            prefs.edit().putString(KEY_DOWNLOAD_TARGET, value).apply()
-        }
 
     fun soulseekCredentials(): Pair<String, String> {
         val user = prefs.getString(KEY_SLSK_USER, null)

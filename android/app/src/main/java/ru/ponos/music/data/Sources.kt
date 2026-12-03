@@ -49,9 +49,6 @@ object Sources {
         return LocalYoutube.radio(videoId, title, artist)
     }
 
-    val downloadToPhone: Boolean
-        get() = AppSettings.downloadTarget == "phone" || !ServerStatus.isOnline
-
     fun youtubeStream(videoId: String): String {
         if (ServerStatus.current()) {
             return Api.youtubeStreamUrl(videoId)

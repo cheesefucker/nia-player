@@ -401,11 +401,7 @@ object PlayerController {
         }
         io.launch {
             val error = try {
-                if (ru.ponos.music.data.Sources.downloadToPhone) {
-                    ru.ponos.music.data.local.PhoneDownloads.addYoutube(video, item.title, item.artist, item.album, item.thumbnail, item.duration)
-                } else {
-                    Api.youtubeDownload(video, item.title, item.artist, item.album.orEmpty(), item.thumbnail)
-                }
+                ru.ponos.music.data.local.PhoneDownloads.addYoutube(video, item.title, item.artist, item.album, item.thumbnail, item.duration)
                 null
             } catch (e: Exception) {
                 e.message ?: "ошибка"

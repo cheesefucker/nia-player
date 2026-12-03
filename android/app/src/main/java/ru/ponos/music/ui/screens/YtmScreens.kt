@@ -88,35 +88,15 @@ fun YtmAlbumScreen(target: NavTarget.YtmAlbum) {
 private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
     val items = remember(data) { data.tracks.map { PlayItem.fromRemote(it) } }
     val allLocal = data.tracks.isNotEmpty() && data.local_count == data.tracks.size
-    var download by remember { mutableStateOf<DownloadItem?>(null) }
-    var poll by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    val toPhone = browseId.startsWith(ru.ponos.music.data.local.LocalYoutube.PREFIX) || ru.ponos.music.data.Sources.downloadToPhone
     val phoneJobs by ru.ponos.music.data.local.PhoneDownloads.jobs.collectAsState()
-    LaunchedEffect(browseId, poll, toPhone) {
-        if (toPhone) {
-            return@LaunchedEffect
-        }
-        while (true) {
-            val found = runCatching {
-                withContext(Dispatchers.IO) { Api.downloads() }.firstOrNull { it.source == "youtube" && it.ref == "album:$browseId" }
-            }.getOrNull()
-            download = found
-            if (found == null || (found.status != "queued" && found.status != "downloading")) {
-                break
-            }
-            delay(1500)
-        }
-    }
-    val current = if (toPhone) phoneAlbumState(phoneJobs.filter { it.group == browseId }) else download
+    val current = phoneAlbumState(phoneJobs.filter { it.group == browseId })
     val downloading = current != null && (current.status == "queued" || current.status == "downloading")
     val label = when {
         downloading -> "Качаю… ${Math.round((current?.progress ?: 0.0) * 100)}%"
         current?.status == "done" -> "Скачан"
         current?.status == "error" -> "Докачать"
-        toPhone -> "Скачать на телефон"
-        else -> "Скачать альбом"
+        else -> "Скачать"
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item(key = "bar") { BackBar() }
@@ -199,18 +179,7 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
                     if (!allLocal) {
                         PonosButton(label, if (current?.status == "done") "check" else "download", enabled = !downloading && current?.status != "done") {
                             error = null
-                            if (toPhone) {
-                                ru.ponos.music.data.local.PhoneDownloads.addYoutubeAlbum(browseId, data.title, data.artist, data.thumbnail, data.tracks)
-                                return@PonosButton
-                            }
-                            scope.launch {
-                                try {
-                                    withContext(Dispatchers.IO) { Api.ytmAlbumDownload(browseId) }
-                                    poll += 1
-                                } catch (e: Exception) {
-                                    error = e.message
-                                }
-                            }
+                            ru.ponos.music.data.local.PhoneDownloads.addYoutubeAlbum(browseId, data.title, data.artist, data.thumbnail, data.tracks)
                         }
                     }
                     PonosButton("В очередь", "plus", enabled = items.isNotEmpty()) {
