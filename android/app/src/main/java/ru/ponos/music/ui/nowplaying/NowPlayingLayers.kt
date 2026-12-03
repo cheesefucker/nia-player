@@ -29,7 +29,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint as ComposePaint
@@ -388,7 +387,7 @@ fun BandLine(
     val typeface = rememberDisplayTypeface()
     val density = LocalDensity.current.density
     val direction = if (alignEnd) 1f else -1f
-    BoxWithConstraints(modifier.clipToBounds()) {
+    BoxWithConstraints(modifier) {
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         val bitmaps by produceState<BandBitmaps?>(null, text, width, height, typeface, maxLines) {
@@ -459,8 +458,9 @@ private fun renderBandLine(text: String, typeface: Typeface, width: Int, height:
         return null
     }
     val margin = BAND_MARGIN * density
+    val drift = (GHOST_MIN_OFFSET + (BandMeter.BANDS - 1) * GHOST_OFFSET_STEP) * density
     val availableWidth = width - margin * 2
-    val availableHeight = height - margin * 2
+    val availableHeight = height - margin * 2 - drift
     val probe = outlinePaint(typeface, BAND_BASE * density, -0.03f, 1f, Color.White)
     val probeMetrics = probe.fontMetrics
     val probeLine = probeMetrics.descent - probeMetrics.ascent
@@ -479,19 +479,21 @@ private fun renderBandLine(text: String, typeface: Typeface, width: Int, height:
     }
     sizePx = min(sizePx, BAND_LIMIT * density)
     return BandBitmaps(
-        main = drawBandLines(lines, typeface, sizePx, 1.5f * density, width, height, margin, alignEnd),
-        ghost = drawBandLines(lines, typeface, sizePx, density, width, height, margin, alignEnd),
+        main = drawBandLines(lines, typeface, sizePx, 1.5f * density, width, height, margin, drift, alignEnd),
+        ghost = drawBandLines(lines, typeface, sizePx, density, width, height, margin, drift, alignEnd),
     )
 }
 
-private fun drawBandLines(lines: List<String>, typeface: Typeface, sizePx: Float, strokePx: Float, width: Int, height: Int, margin: Float, alignEnd: Boolean): ImageBitmap {
+private fun drawBandLines(lines: List<String>, typeface: Typeface, sizePx: Float, strokePx: Float, width: Int, height: Int, margin: Float, drift: Float, alignEnd: Boolean): ImageBitmap {
     val paint = outlinePaint(typeface, sizePx, -0.03f, strokePx, Color.White)
     val metrics = paint.fontMetrics
     val lineHeight = metrics.descent - metrics.ascent
     val blockHeight = lineHeight * lines.size
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)
     val canvas = android.graphics.Canvas(bitmap)
-    var baseline = (height - blockHeight) / 2f - metrics.ascent
+    val top = if (alignEnd) margin else margin + drift
+    val bottom = if (alignEnd) height - margin - drift else height - margin
+    var baseline = top + (bottom - top - blockHeight) / 2f - metrics.ascent
     for (line in lines) {
         val x = if (alignEnd) width - margin - paint.measureText(line) else margin
         canvas.drawText(line, x, baseline, paint)
