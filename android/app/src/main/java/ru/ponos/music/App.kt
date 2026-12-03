@@ -78,6 +78,7 @@ object App {
     val stack = mutableStateOf<List<NavTarget>>(listOf(NavTarget.Home))
     val nowPlayingOpen = mutableStateOf(false)
     val queueOpen = mutableStateOf(false)
+    val pendingSearch = mutableStateOf<Pair<String, Boolean>?>(null)
     val libraryTick = mutableStateOf(0)
     val scanState = mutableStateOf<ScanState?>(null)
     val scanAlbums = mutableStateOf<List<ScannedAlbum>>(emptyList())
@@ -178,7 +179,9 @@ object App {
         AppSettings.init(context)
         Api.baseUrl = AppSettings.serverUrl
         db = LocalDb(context.applicationContext)
+        ru.ponos.music.ui.library.History.init(context)
         PlayerController.init(context)
+        PlayerController.onPlay { ru.ponos.music.ui.library.History.record(it) }
     }
 
     fun navigate(target: NavTarget) {

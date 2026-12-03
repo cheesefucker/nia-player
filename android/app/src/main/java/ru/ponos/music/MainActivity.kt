@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,7 +62,6 @@ import ru.ponos.music.ui.screens.ArtistsScreen
 import ru.ponos.music.ui.screens.DownloadsScreen
 import ru.ponos.music.ui.screens.HomeScreen
 import ru.ponos.music.ui.screens.MoreScreen
-import ru.ponos.music.ui.screens.SearchScreen
 import ru.ponos.music.ui.screens.SettingsScreen
 import ru.ponos.music.ui.screens.SyncScreen
 import ru.ponos.music.ui.theme.Accent
@@ -131,6 +131,16 @@ class MainActivity : ComponentActivity() {
                 App.nowPlayingOpen.value = false
             }
             "radio" -> PlayerController.current?.let { PlayerController.startRadio(it) }
+            "albums" -> App.goToRoot(NavTarget.Albums)
+            "artists" -> App.goToRoot(NavTarget.Artists)
+            "home" -> App.goToRoot(NavTarget.Home)
+            "back" -> App.pop()
+            "album" -> App.db.localAlbums().firstOrNull()?.let {
+                App.navigate(NavTarget.Album(id = it.id, title = it.title, artist = it.artist, cover = it.coverPath, local = true))
+            }
+            "artist" -> App.db.localArtists().firstOrNull { it.albumCount > 1 }?.let {
+                App.navigate(NavTarget.Artist(id = it.id, name = it.name, cover = it.coverPath, local = true))
+            }
         }
     }
 
@@ -215,13 +225,14 @@ private fun RootContent() {
     val isRoot = current is NavTarget.Home ||
         current is NavTarget.Albums ||
         current is NavTarget.Artists ||
-        current is NavTarget.Search ||
+        current is NavTarget.Downloads ||
         current is NavTarget.More
     val hasTrack = playerState.items.isNotEmpty()
 
     Box(Modifier.fillMaxSize().background(Base)) {
         Scaffold(
             containerColor = Base,
+            contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             bottomBar = {
                 Column(Modifier.background(if (isRoot) Glass else androidx.compose.ui.graphics.Color.Transparent)) {
                     if (hasTrack) {
@@ -247,15 +258,15 @@ private fun RootContent() {
                     is NavTarget.Home -> HomeScreen()
                     is NavTarget.Albums -> AlbumsScreen()
                     is NavTarget.Artists -> ArtistsScreen()
-                    is NavTarget.Search -> SearchScreen()
-                    is NavTarget.More -> MoreScreen()
-                    is NavTarget.Downloads -> DownloadsScreen()
-                    is NavTarget.Settings -> SettingsScreen()
-                    is NavTarget.Sync -> SyncScreen()
+                    is NavTarget.Search -> HomeScreen()
+                    is NavTarget.More -> Box(Modifier.statusBarsPadding()) { MoreScreen() }
+                    is NavTarget.Downloads -> Box(Modifier.statusBarsPadding()) { DownloadsScreen() }
+                    is NavTarget.Settings -> Box(Modifier.statusBarsPadding()) { SettingsScreen() }
+                    is NavTarget.Sync -> Box(Modifier.statusBarsPadding()) { SyncScreen() }
                     is NavTarget.Album -> AlbumScreen(current)
                     is NavTarget.Artist -> ArtistScreen(current)
-                    is NavTarget.YtmAlbum -> Unit
-                    is NavTarget.YtmArtist -> Unit
+                    is NavTarget.YtmAlbum -> ru.ponos.music.ui.screens.YtmAlbumScreen(current)
+                    is NavTarget.YtmArtist -> ru.ponos.music.ui.screens.YtmArtistScreen(current)
                 }
             }
         }
@@ -294,7 +305,7 @@ private val navEntries = listOf(
     NavEntry(NavTarget.Home, "Главная", "home"),
     NavEntry(NavTarget.Albums, "Альбомы", "albums"),
     NavEntry(NavTarget.Artists, "Артисты", "artists"),
-    NavEntry(NavTarget.Search, "Поиск", "search"),
+    NavEntry(NavTarget.Downloads, "Загрузки", "download"),
     NavEntry(NavTarget.More, "Ещё", "more"),
 )
 

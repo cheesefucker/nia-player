@@ -3,6 +3,8 @@ package ru.ponos.music.ui.nowplaying
 import android.graphics.Paint
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.produceState
@@ -60,6 +62,7 @@ private const val BACKDROP_SCALE = 0.035f
 private const val BACKDROP_MIX = 0.216f
 private const val SHAPE_RESOLUTION = 0.5f
 private const val BAR_SLICES = 24
+private const val PAGE_BACKDROP_ALPHA = 0.34f
 private const val BAND_BASE = 100f
 private const val BAND_LIMIT = 100f
 private const val GHOST_MIN_OFFSET = 6f
@@ -237,7 +240,7 @@ fun CoverBackdrop(lines: CoverLines?, base: Color, active: Boolean, modifier: Mo
         val layers by produceState<BackdropLayers?>(null, lines, width, height) {
             value = null
             if (lines != null && width > 0 && height > 0) {
-                value = withContext(Dispatchers.Default) { renderBackdrop(lines, width, height, density) }
+                value = withContext(Dispatchers.Default) { renderBackdrop(lines, width, height, density, page = false) }
             }
         }
         val alpha by animateFloatAsState(if (layers != null) 1f else 0f, tween(600), label = "backdrop")
@@ -279,7 +282,7 @@ private fun mixFilter(base: Color, amount: Float): ColorFilter {
     )
 }
 
-private fun renderBackdrop(lines: CoverLines, width: Int, height: Int, density: Float): BackdropLayers {
+private fun renderBackdrop(lines: CoverLines, width: Int, height: Int, density: Float, page: Boolean): BackdropLayers {
     val shapes = ArrayList<ImageBitmap>()
     val strokes = ArrayList<ImageBitmap>()
     for (band in 0 until BandMeter.BANDS) {
@@ -307,7 +310,17 @@ private fun renderBackdrop(lines: CoverLines, width: Int, height: Int, density: 
                         1 -> 2f
                         else -> 2.6f
                     }
+                    val alpha = if (!page) {
+                        1f
+                    } else {
+                        when (stroke.tier) {
+                            0 -> 0.5f
+                            1 -> 0.72f
+                            else -> 0.9f
+                        }
+                    }
                     paint.color = color
+                    paint.alpha = (alpha * 255).toInt()
                     paint.strokeWidth = widthPx * density / scale
                     canvas.drawPath(stroke.path.asAndroidPath(), paint)
                 }
@@ -466,4 +479,72 @@ private fun renderStrip(
     canvas.drawText(text, x, baseline - top, paint)
     bitmap.prepareToDraw()
     return TextStrip(bitmap.asImageBitmap(), top)
+}
+
+@Composable
+fun PageBackdrop(cover: String?, modifier: Modifier = Modifier) {
+    val lines = ru.ponos.music.ui.cover.rememberCoverLines(cover)
+    val state by ru.ponos.music.player.PlayerController.state.collectAsState()
+    val covered by ru.ponos.music.App.nowPlayingOpen
+    val active = state.isPlaying && !covered
+    val meter = remember { BandMeter() }
+    val frame = remember { SpectrumFrame() }
+    val levels = remember { mutableStateListOf(0f, 0f, 0f, 0f) }
+    val idle = remember { mutableIntStateOf(0) }
+    AnalyserFrame(lines != null && !covered) {
+        if (!active && idle.intValue > BACKDROP_IDLE_FRAMES) {
+            return@AnalyserFrame
+        }
+        val values = meter.update(frame.refresh(active))
+        idle.intValue = if (values.all { it < 0.005f }) idle.intValue + 1 else 0
+        for (band in 0 until BandMeter.BANDS) {
+            levels[band] = values[band]
+        }
+    }
+    val density = LocalDensity.current.density
+    val base = ru.ponos.music.ui.theme.Base
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val layers by produceState<BackdropLayers?>(null, lines, width, height) {
+            value = null
+            val source = lines
+            if (source != null && width > 0 && height > 0) {
+                value = withContext(Dispatchers.Default) { renderBackdrop(source, width, height, density, page = true) }
+            }
+        }
+        val alpha by animateFloatAsState(if (layers != null) PAGE_BACKDROP_ALPHA else 0f, tween(600), label = "page")
+        val ready = layers ?: return@BoxWithConstraints
+        val all = ready.shapes + ready.strokes
+        all.forEachIndexed { index, bitmap ->
+            val band = index % BandMeter.BANDS
+            val shape = index < BandMeter.BANDS
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val level = levels[band]
+                        val scale = 1f + level * BACKDROP_SCALE
+                        scaleX = scale
+                        scaleY = scale
+                        this.alpha = alpha * (0.72f + level * 0.28f) * (if (shape) 0.3f else 1f)
+                        transformOrigin = TransformOrigin.Center
+                    },
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.55f to Color.Transparent,
+                        1f to base.copy(alpha = 0.45f),
+                    ),
+                ),
+        )
+    }
 }

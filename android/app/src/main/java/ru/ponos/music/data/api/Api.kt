@@ -92,6 +92,11 @@ object Api {
 
     fun artistTracks(id: Long): List<Track> = getJson("/api/artists/$id/tracks")
 
+    fun artistExternal(id: Long, refresh: Boolean = false): ArtistExternal =
+        getJson("/api/artists/$id/external" + if (refresh) "?refresh=true" else "")
+
+    fun mbCoverUrl(releaseGroupId: String): String = url("/api/mb/cover/$releaseGroupId").toString()
+
     fun search(q: String): SearchResponse =
         getJson("/api/search?q=" + encode(q))
 

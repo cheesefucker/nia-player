@@ -1,0 +1,214 @@
+package ru.ponos.music.ui.library
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import ru.ponos.music.App
+import ru.ponos.music.NavTarget
+import ru.ponos.music.data.AppSettings
+import ru.ponos.music.data.api.Album
+import ru.ponos.music.data.api.Api
+import ru.ponos.music.data.db.LocalDb
+import ru.ponos.music.player.PlayItem
+import ru.ponos.music.player.PlayerController
+import ru.ponos.music.ui.components.CoverImage
+import ru.ponos.music.ui.components.MiniCover
+import ru.ponos.music.ui.components.PIcon
+import ru.ponos.music.ui.cover.CoverColor
+import ru.ponos.music.ui.theme.Accent
+import ru.ponos.music.ui.theme.Crust
+import ru.ponos.music.ui.theme.MonoFont
+import ru.ponos.music.ui.theme.OnAccent
+import ru.ponos.music.ui.theme.TextFaint
+import ru.ponos.music.ui.theme.TextPrimary
+
+data class AlbumEntry(
+    val title: String,
+    val artist: String,
+    val cover: String?,
+    val year: Int?,
+    val trackCount: Int,
+    val duration: Double,
+    val addedAt: Long,
+    val localId: Long?,
+    val remoteId: Long?,
+    val editions: Int = 1,
+) {
+    val key: String
+        get() = if (localId != null) "l$localId" else "r$remoteId"
+
+    fun nav(): NavTarget {
+        val local = localId
+        if (local != null) {
+            return NavTarget.Album(id = local, title = title, artist = artist, cover = cover, year = year, trackCount = trackCount, duration = duration, local = true)
+        }
+        return NavTarget.Album(id = remoteId ?: 0L, title = title, artist = artist, cover = cover, year = year, trackCount = trackCount, duration = duration)
+    }
+
+    companion object {
+        fun fromLocal(album: LocalDb.LocalAlbum, fallbackCover: String? = null): AlbumEntry {
+            return AlbumEntry(
+                title = album.title,
+                artist = album.artist,
+                cover = album.coverPath ?: fallbackCover,
+                year = album.year,
+                trackCount = album.trackCount,
+                duration = album.duration,
+                addedAt = album.addedAt,
+                localId = album.id,
+                remoteId = null,
+            )
+        }
+
+        fun fromRemote(album: Album): AlbumEntry {
+            return AlbumEntry(
+                title = album.title,
+                artist = album.artist,
+                cover = if (album.has_cover == 1) Api.albumCoverUrl(album.id) else null,
+                year = album.year,
+                trackCount = album.track_count,
+                duration = album.duration,
+                addedAt = (album.added_at * 1000).toLong(),
+                localId = null,
+                remoteId = album.id,
+                editions = album.edition_count,
+            )
+        }
+    }
+}
+
+private val albumScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+suspend fun loadAlbumItems(album: AlbumEntry): List<PlayItem> {
+    return withContext(Dispatchers.IO) {
+        val local = album.localId
+        if (local != null) {
+            App.db.localTracksByAlbum(local).map { PlayItem.fromLocal(it) }
+        } else {
+            App.toPlayItems(Api.albumDetail(album.remoteId ?: 0L).tracks)
+        }
+    }
+}
+
+fun playAlbum(album: AlbumEntry) {
+    albumScope.launch {
+        try {
+            val items = loadAlbumItems(album)
+            PlayerController.playQueue(items, 0)
+        } catch (e: Exception) {
+            android.util.Log.w("Albums", "play album failed", e)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AlbumCard(
+    album: AlbumEntry,
+    showArtist: Boolean = true,
+    stylized: Boolean = false,
+    remap: List<CoverColor>? = null,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .combinedClickable(onClick = { App.navigate(album.nav()) }, onLongClick = { playAlbum(album) }),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .shadow(12.dp, RoundedCornerShape(12.dp)),
+        ) {
+            CoverImage(uri = album.cover, modifier = Modifier.fillMaxSize(), radius = 12)
+            val showMini = (stylized && AppSettings.stylizedCovers) || remap != null
+            if (showMini && album.cover != null) {
+                MiniCover(
+                    src = album.cover,
+                    target = remap,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(12.dp)),
+                )
+            }
+            if (album.editions > 1) {
+                Text(
+                    text = "${album.editions} изд.",
+                    color = TextPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = MonoFont,
+                    modifier = Modifier
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Crust.copy(alpha = 0.8f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(10.dp)
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Accent)
+                    .clickable { playAlbum(album) },
+                contentAlignment = Alignment.Center,
+            ) {
+                PIcon("play", 20.dp, OnAccent)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = album.title,
+            color = TextPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = MonoFont,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val sub = if (showArtist) {
+            listOfNotNull(album.artist, album.year?.toString()).joinToString(" · ")
+        } else {
+            album.year?.toString().orEmpty()
+        }
+        Text(
+            text = sub,
+            color = TextFaint,
+            fontSize = 13.sp,
+            fontFamily = MonoFont,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 3.dp, bottom = 4.dp),
+        )
+    }
+}

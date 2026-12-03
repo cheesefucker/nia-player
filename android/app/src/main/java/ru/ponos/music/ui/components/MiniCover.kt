@@ -1,29 +1,43 @@
 package ru.ponos.music.ui.components
 
-import androidx.compose.foundation.Canvas
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.util.LruCache
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.PaintingStyle
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import ru.ponos.music.data.AppSettings
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ru.ponos.music.App
+import java.io.File
+import java.security.MessageDigest
 import ru.ponos.music.ui.cover.CoverColor
 import ru.ponos.music.ui.cover.CoverLines
+import ru.ponos.music.ui.cover.coverLines
 import ru.ponos.music.ui.cover.displayColor
 import ru.ponos.music.ui.cover.matchClusters
-import ru.ponos.music.ui.cover.rememberCoverLines
 import ru.ponos.music.ui.theme.hsl
 import ru.ponos.music.ui.theme.hslFromRgb
+import kotlin.math.max
 import kotlin.math.min
 
 private const val MINI_COVER_FALLBACK = 0xFF8C8C8C.toInt()
+private const val MINI_SHAPE_ALPHA = 0.75f
 
-data class MiniCoverStyle(
+class MiniCoverStyle(
     val background: Int,
     val fills: List<Int>,
     val strokes: List<Int>,
@@ -48,67 +62,132 @@ data class MiniCoverStyle(
     }
 }
 
+object MiniCoverCache {
+    private val memory = object : LruCache<String, Bitmap>(48 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int {
+            return value.byteCount
+        }
+    }
+
+    fun get(key: String): Bitmap? {
+        return memory.get(key)
+    }
+
+    fun load(key: String): Bitmap? {
+        val cached = memory.get(key)
+        if (cached != null) {
+            return cached
+        }
+        val file = file(key)
+        if (!file.exists()) {
+            return null
+        }
+        val bitmap = BitmapFactory.decodeFile(file.path) ?: return null
+        memory.put(key, bitmap)
+        return bitmap
+    }
+
+    fun put(key: String, bitmap: Bitmap) {
+        memory.put(key, bitmap)
+        try {
+            val file = file(key)
+            file.parentFile?.mkdirs()
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 90, it) }
+        } catch (e: Exception) {
+            android.util.Log.w("MiniCover", "cache write failed", e)
+        }
+    }
+
+    private fun file(key: String): File {
+        val digest = MessageDigest.getInstance("SHA-1").digest(key.toByteArray())
+        val name = digest.joinToString("") { "%02x".format(it) }
+        return File(File(App.context.cacheDir, "minicovers"), "$name.webp")
+    }
+}
+
+fun renderMiniCover(lines: CoverLines, style: MiniCoverStyle, size: Int, density: Float): Bitmap {
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(style.background)
+    val scale = max(size.toFloat() / lines.width, size.toFloat() / lines.height)
+    canvas.translate((size - lines.width * scale) / 2f, (size - lines.height * scale) / 2f)
+    canvas.scale(scale, scale)
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    fill.style = Paint.Style.FILL
+    for (shape in lines.shapes) {
+        val color = style.fills.getOrNull(shape.cluster) ?: continue
+        fill.color = color
+        fill.alpha = (MINI_SHAPE_ALPHA * 255).toInt()
+        canvas.drawPath(shape.path.asAndroidPath(), fill)
+    }
+    val stroke = Paint(Paint.ANTI_ALIAS_FLAG)
+    stroke.style = Paint.Style.STROKE
+    stroke.strokeCap = Paint.Cap.ROUND
+    stroke.strokeJoin = Paint.Join.ROUND
+    for (line in lines.strokes) {
+        if (line.tier <= 0) {
+            continue
+        }
+        val color = style.strokes.getOrNull(line.cluster) ?: continue
+        stroke.color = color
+        if (line.tier == 2) {
+            stroke.strokeWidth = 1.5f * density / scale
+            stroke.alpha = 255
+        } else {
+            stroke.strokeWidth = 1f * density / scale
+            stroke.alpha = (0.75f * 255).toInt()
+        }
+        canvas.drawPath(line.path.asAndroidPath(), stroke)
+    }
+    bitmap.prepareToDraw()
+    return bitmap
+}
+
 @Composable
 fun MiniCover(
     src: String?,
     target: List<CoverColor>? = null,
-    native: Boolean = false,
-    always: Boolean = false,
-    shapeAlpha: Float = 0.78f,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    val stylizedEnabled = AppSettings.stylizedCovers
-    val active = if (native) stylizedEnabled || always else target != null
-    val lines = rememberCoverLines(if (active) src else null)
-    val targetColors: List<CoverColor>? = if (native) lines?.centers else target
-    if (lines == null || targetColors == null || lines.centers.size != targetColors.size) {
+    if (src == null) {
         return
     }
-    val style = remember(lines, targetColors) { MiniCoverStyle.build(lines, targetColors) }
-    Canvas(modifier) {
-        drawMiniCover(lines, style, shapeAlpha)
-    }
-}
-
-fun DrawScope.drawMiniCover(lines: CoverLines, style: MiniCoverStyle, shapeAlpha: Float = 0.78f) {
-    val scale = maxOf(size.width / lines.width, size.height / lines.height)
-    val dx = (size.width - lines.width * scale) / 2f
-    val dy = (size.height - lines.height * scale) / 2f
-    val fillPaint = Paint()
-    val strokePaint = Paint()
-    fillPaint.style = PaintingStyle.Fill
-    strokePaint.style = PaintingStyle.Stroke
-    strokePaint.strokeCap = StrokeCap.Round
-    strokePaint.strokeJoin = StrokeJoin.Round
-    val backgroundPaint = Paint()
-    backgroundPaint.color = Color(style.background)
-    backgroundPaint.style = PaintingStyle.Fill
-    drawIntoCanvas { canvas ->
-        canvas.save()
-        canvas.translate(dx, dy)
-        canvas.scale(scale, scale)
-        canvas.drawRect(0f, 0f, lines.width.toFloat(), lines.height.toFloat(), backgroundPaint)
-        fillPaint.alpha = shapeAlpha
-        for (shape in lines.shapes) {
-            val fill = style.fills.getOrNull(shape.cluster) ?: continue
-            fillPaint.color = Color(fill)
-            canvas.drawPath(shape.path, fillPaint)
-        }
-        for (stroke in lines.strokes) {
-            if (stroke.tier <= 0) {
-                continue
+    val density = LocalDensity.current.density
+    BoxWithConstraints(modifier) {
+        val size = min(constraints.maxWidth, constraints.maxHeight).coerceAtMost(720)
+        val targetKey = target?.joinToString(";") { "${it.r.toInt()},${it.g.toInt()},${it.b.toInt()}" } ?: "native"
+        val key = "$src|$size|$targetKey"
+        val bitmap by produceState<ImageBitmap?>(MiniCoverCache.get(key)?.asImageBitmap(), key) {
+            if (value != null || size <= 0) {
+                return@produceState
             }
-            val strokeColor = style.strokes.getOrNull(stroke.cluster) ?: continue
-            strokePaint.color = Color(strokeColor)
-            if (stroke.tier == 2) {
-                strokePaint.strokeWidth = 1.5f / scale
-                strokePaint.alpha = 1f
-            } else {
-                strokePaint.strokeWidth = 1f / scale
-                strokePaint.alpha = 0.75f
+            val stored = withContext(Dispatchers.IO) { MiniCoverCache.load(key) }
+            if (stored != null) {
+                value = stored.asImageBitmap()
+                return@produceState
             }
-            canvas.drawPath(stroke.path, strokePaint)
+            val lines = coverLines(src) ?: return@produceState
+            val colors = target ?: lines.centers
+            if (colors.size != lines.centers.size) {
+                return@produceState
+            }
+            val rendered = withContext(Dispatchers.Default) {
+                renderMiniCover(lines, MiniCoverStyle.build(lines, colors), size, density)
+            }
+            withContext(Dispatchers.IO) { MiniCoverCache.put(key, rendered) }
+            value = rendered.asImageBitmap()
         }
-        canvas.restore()
+        val ready = bitmap
+        val alpha by animateFloatAsState(if (ready != null) 1f else 0f, tween(400), label = "mini")
+        if (ready != null) {
+            Image(
+                bitmap = ready,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { this.alpha = alpha },
+            )
+        }
     }
 }

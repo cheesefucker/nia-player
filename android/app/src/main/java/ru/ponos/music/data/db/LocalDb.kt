@@ -587,6 +587,18 @@ class LocalDb(context: Context) :
         )
     }
 
+    fun albumArtists(albumId: Long): List<Pair<Long, String>> =
+        rawQuery(
+            "SELECT ar.id, ar.name FROM album_artists aa JOIN artists ar ON ar.id = aa.artist_id WHERE aa.album_id = ? ORDER BY aa.position",
+            arrayOf(albumId.toString()),
+        ).use { c ->
+            val result = ArrayList<Pair<Long, String>>()
+            while (c.moveToNext()) {
+                result.add(c.getLong(0) to (c.getString(1) ?: ""))
+            }
+            result
+        }
+
     fun localTracksByAlbum(albumId: Long): List<LocalTrack> =
         trackQuery(
             "t.album_id = ?",
@@ -779,7 +791,7 @@ class LocalDb(context: Context) :
             """
             SELECT a.id, a.title, COALESCE(a.artist_credit, '') AS artist, a.year, a.cover_path,
                    a.has_local, a.has_remote,
-                   COUNT(t.id) AS track_count, COALESCE(SUM(t.duration), 0) AS duration
+                   COUNT(t.id) AS track_count, COALESCE(SUM(t.duration), 0) AS duration, a.added_at
             FROM albums a LEFT JOIN tracks t ON t.album_id = a.id AND t.duplicate_of IS NULL
             WHERE a.id IN ($inClause)
             """,
@@ -802,6 +814,7 @@ class LocalDb(context: Context) :
                         hasRemote = c.getInt(6) == 1,
                         trackCount = c.getInt(7),
                         duration = c.getDouble(8),
+                        addedAt = c.getLong(9),
                     )
                 )
             }
@@ -814,7 +827,9 @@ class LocalDb(context: Context) :
             "SELECT t.id, t.title, t.artist, t.album, t.year, t.track_no, t.disc_no, t.duration, " +
                 "t.format, t.path, t.size, t.mtime, t.added_at, " +
                 "COALESCE(t.cover_path, (SELECT b.cover_path FROM albums b WHERE b.id = t.album_id)), t.is_local, t.remote_id, " +
-                "t.pushed, t.album_id, t.bitrate, t.sample_rate, t.bit_depth FROM tracks t",
+                "t.pushed, t.album_id, t.bitrate, t.sample_rate, t.bit_depth, " +
+                "(SELECT aa.artist_id FROM album_artists aa WHERE aa.album_id = t.album_id ORDER BY aa.position LIMIT 1) " +
+                "FROM tracks t",
         )
         if (where != null) {
             sql.append(" WHERE ").append(where)
@@ -846,6 +861,7 @@ class LocalDb(context: Context) :
                         bitrate = if (c.isNull(18)) null else normalizeBitrate(c.getInt(18)),
                         sampleRate = if (c.isNull(19)) null else c.getInt(19),
                         bitDepth = if (c.isNull(20)) null else c.getInt(20),
+                        artistId = if (c.isNull(21)) null else c.getLong(21),
                     )
                 )
             }
@@ -925,6 +941,7 @@ class LocalDb(context: Context) :
         val bitrate: Int?,
         val sampleRate: Int?,
         val bitDepth: Int?,
+        val artistId: Long? = null,
     ) {
         fun uri(): String = "file://" + path
     }
@@ -939,6 +956,7 @@ class LocalDb(context: Context) :
         val hasRemote: Boolean = false,
         val trackCount: Int,
         val duration: Double,
+        val addedAt: Long = 0L,
     )
 
     class LocalArtist(

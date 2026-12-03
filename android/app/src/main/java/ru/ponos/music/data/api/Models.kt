@@ -102,6 +102,7 @@ data class Artist(
     val id: Long,
     val name: String,
     val album_count: Int = 0,
+    val cover_album_id: Long? = null,
     val cover_v: String? = null,
 )
 
@@ -139,7 +140,7 @@ data class YtmAlbumCard(
     val browse_id: String,
     val title: String,
     val artist: String = "",
-    val year: Int? = null,
+    val year: String? = null,
     val type: String? = null,
     val thumbnail: String? = null,
 )
@@ -157,7 +158,7 @@ data class YtmArtistPage(
     val name: String,
     val description: String? = null,
     val thumbnail: String? = null,
-    val monthly_listeners: Long? = null,
+    val monthly_listeners: String? = null,
     val albums: List<YtmAlbumCard> = emptyList(),
     val singles: List<YtmAlbumCard> = emptyList(),
     val songs: List<Track> = emptyList(),
@@ -169,7 +170,7 @@ data class YtmAlbumPage(
     val browse_id: String,
     val title: String,
     val type: String? = null,
-    val year: Int? = null,
+    val year: String? = null,
     val artist: String = "",
     val artist_browse_id: String? = null,
     val thumbnail: String? = null,
@@ -206,9 +207,12 @@ data class DownloadItem(
     val title: String = "",
     val status: String = "queued",
     val progress: Double = 0.0,
-    val speed: Int = 0,
+    val size: Long? = null,
+    val speed: Double? = null,
+    val eta: Double? = null,
     val error: String? = null,
     val created_at: Double = 0.0,
+    val finished_at: Double? = null,
     val library_dir: String? = null,
     val meta: kotlinx.serialization.json.JsonObject? = null,
 )
@@ -273,4 +277,35 @@ data class SoulseekCandidate(
     val tracks: List<String> = emptyList(),
     val score: Double = 0.0,
     val in_library: Boolean = false,
+)
+
+@Serializable
+data class ExternalLink(val label: String, val url: String)
+
+@Serializable
+data class ExternalBio(val text: String, val url: String? = null, val lang: String = "")
+
+@Serializable
+data class ExternalRelease(
+    val id: String,
+    val title: String,
+    val type: String? = null,
+    val secondary: List<String> = emptyList(),
+    val year: Int? = null,
+    val owned: Boolean = false,
+)
+
+@Serializable
+data class ArtistExternal(
+    val available: Boolean = false,
+    val type: String? = null,
+    val country: String? = null,
+    val begin_area: String? = null,
+    val begin: Int? = null,
+    val end: Int? = null,
+    val genres: List<String> = emptyList(),
+    val links: List<ExternalLink> = emptyList(),
+    val bio: ExternalBio? = null,
+    val releases: List<ExternalRelease> = emptyList(),
+    val fetched_at: Double? = null,
 )

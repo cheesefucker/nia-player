@@ -1,161 +1,125 @@
 package ru.ponos.music.ui.screens
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.ponos.music.App
-import ru.ponos.music.NavTarget
 import ru.ponos.music.data.db.LibraryBuilder
-import ru.ponos.music.ui.components.SourceBadges
-import ru.ponos.music.ui.components.EmptyView
-import ru.ponos.music.ui.components.ErrorView
 import ru.ponos.music.ui.components.LoadingView
-
-class ArtistItem(
-    val name: String,
-    val albumCount: Int,
-    val cover: String?,
-    val localId: Long?,
-    val remoteId: Long?,
-    val hasLocal: Boolean,
-    val hasRemote: Boolean,
-)
+import ru.ponos.music.ui.library.ArtistCard
+import ru.ponos.music.ui.library.ArtistEntry
+import ru.ponos.music.ui.library.ArtistMosaic
+import ru.ponos.music.ui.library.mergedArtists
+import ru.ponos.music.ui.theme.Accent
+import ru.ponos.music.ui.theme.Border
+import ru.ponos.music.ui.theme.Elevated
+import ru.ponos.music.ui.theme.MonoFont
+import ru.ponos.music.ui.theme.Overlay1
+import ru.ponos.music.ui.theme.TextPrimary
 
 @Composable
 fun ArtistsScreen() {
-    var generation by remember { mutableStateOf(0) }
+    var filter by rememberSaveable { mutableStateOf("") }
     val libraryTick by App.libraryTick
-    val scanActive by App.scanState
-    val remoteCache by App.remoteArtistsCache
-    var artists by remember { mutableStateOf<List<ArtistItem>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(generation) {
+    val remote by App.remoteArtistsCache
+    LaunchedEffect(Unit) {
         App.refreshRemoteArtists()
     }
-
-    LaunchedEffect(generation, libraryTick, remoteCache) {
-        try {
-            artists = withContext(Dispatchers.IO) {
-                val localArtists = App.db.localArtists().map { ArtistItem(
-                    name = it.name,
-                    albumCount = it.albumCount,
-                    cover = it.coverPath,
-                    localId = it.id,
-                    remoteId = null,
-                    hasLocal = true,
-                    hasRemote = false,
-                ) }
-                val localArtistKeys = localArtists.map { LibraryBuilder.artistMergeKey(it.name) }.toSet()
-                val remoteArtists = remoteCache?.items
-                    ?.filter { LibraryBuilder.artistMergeKey(it.name) !in localArtistKeys }
-                    ?.map { ArtistItem(
-                        name = it.name,
-                        albumCount = it.album_count,
-                        cover = null,
-                        localId = null,
-                        remoteId = it.id,
-                        hasLocal = false,
-                        hasRemote = true,
-                    ) } ?: emptyList()
-                (localArtists + remoteArtists).sortedBy { it.name.lowercase() }
-            }
-        } catch (e: Exception) {
-            error = e.message ?: "ошибка"
+    val artists by produceState<List<ArtistEntry>?>(null, libraryTick, remote) {
+        val local = withContext(Dispatchers.IO) { App.db.localArtists() }
+        value = mergedArtists(local, remote?.items ?: emptyList()).sortedBy { it.name.lowercase() }
+    }
+    val visible = remember(artists, filter) {
+        val words = LibraryBuilder.normalize(filter).split(' ').filter { it.isNotEmpty() }
+        (artists ?: emptyList()).filter { artist ->
+            val name = LibraryBuilder.normalize(artist.name)
+            words.all { name.contains(it) }
         }
     }
-
-    when (val list = artists) {
-        null -> {
-            if (error == null) {
-                if (scanActive != null) EmptyView("Сканируем локальную музыку…")
-                else LoadingView(Modifier.fillMaxSize())
+    val mosaic = remember(artists) { (artists ?: emptyList()).mapNotNull { it.cover }.take(16) }
+    Box(Modifier.fillMaxSize()) {
+        ArtistMosaic(mosaic)
+        LazyColumn(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+        ) {
+            item(key = "title") { PageTitle("Артисты", if (artists != null) visible.size else null) }
+            item(key = "filter") { FilterField(filter) { filter = it } }
+            if (artists == null) {
+                item { LoadingView(Modifier.padding(vertical = 48.dp)) }
             } else {
-                ErrorView(error ?: "ошибка") { generation++ }
-            }
-        }
-        else -> {
-            if (list.isEmpty()) {
-                EmptyView("Артисты не найдены")
-            } else {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    item {
-                        Text(
-                            text = "${list.size} ${plural(list.size, "артист", "артиста", "артистов")}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        )
-                    }
-                    items(list) { artist ->
-                        Column(
-                            modifier = Modifier
+                visible.chunked(2).forEachIndexed { index, row ->
+                    item(key = "row-$index") {
+                        Row(
+                            Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    if (artist.hasLocal && artist.localId != null) {
-                                        App.navigate(
-                                            NavTarget.Artist(
-                                                id = artist.localId,
-                                                name = artist.name,
-                                                cover = artist.cover,
-                                                local = true,
-                                            )
-                                        )
-                                    } else if (artist.remoteId != null) {
-                                        App.navigate(
-                                            NavTarget.Artist(
-                                                id = artist.remoteId,
-                                                name = artist.name,
-                                                cover = artist.cover,
-                                                local = false,
-                                            )
-                                        )
-                                    }
-                                }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    artist.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                SourceBadges(hasLocal = artist.hasLocal, hasRemote = artist.hasRemote, modifier = Modifier.padding(start = 8.dp))
+                            for (artist in row) {
+                                ArtistCard(artist, Modifier.weight(1f))
                             }
-                            if (artist.albumCount > 0) {
-                                Text(
-                                    text = "${artist.albumCount} ${plural(artist.albumCount, "альбом", "альбома", "альбомов")}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            if (row.size < 2) {
+                                Spacer(Modifier.weight(1f))
                             }
                         }
                     }
-                    item { Spacer(Modifier.height(24.dp)) }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun FilterField(value: String, onValue: (String) -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+            .background(Elevated, shape)
+            .border(1.dp, Border, shape)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        if (value.isEmpty()) {
+            Text("Фильтр", color = Overlay1, fontSize = 15.sp, fontFamily = MonoFont)
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValue,
+            singleLine = true,
+            textStyle = TextStyle(color = TextPrimary, fontSize = 15.sp, fontFamily = MonoFont),
+            cursorBrush = SolidColor(Accent),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

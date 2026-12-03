@@ -398,6 +398,10 @@ private fun albumTarget(item: PlayItem): NavTarget? {
 }
 
 private fun artistTarget(item: PlayItem): NavTarget? {
+    val local = item.localArtistId
+    if (local != null) {
+        return NavTarget.Artist(id = local, name = item.artist, local = true)
+    }
     val remote = item.artistId
     if (remote != null && item.source != Source.YOUTUBE) {
         return NavTarget.Artist(id = remote, name = item.artist)
