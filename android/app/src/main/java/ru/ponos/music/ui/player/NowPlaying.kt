@@ -53,7 +53,8 @@ import ru.ponos.music.ui.cover.rememberCoverLines
 import ru.ponos.music.ui.nowplaying.AlbumWall
 import ru.ponos.music.ui.nowplaying.CoverBackdrop
 import ru.ponos.music.ui.nowplaying.SpectrumBars
-import ru.ponos.music.ui.nowplaying.TitleBand
+import ru.ponos.music.ui.nowplaying.BandLine
+import ru.ponos.music.ui.nowplaying.rememberBandLevels
 import ru.ponos.music.ui.theme.Accent
 import ru.ponos.music.ui.theme.Base
 import ru.ponos.music.ui.theme.Border
@@ -65,6 +66,8 @@ import ru.ponos.music.ui.theme.TextPrimary
 
 private const val MOBILE_SPECTRUM_COUNT = 12
 private const val MOBILE_SPECTRUM_MAX_HEIGHT = 0.5f
+private val ARTIST_BAND_HEIGHT = 64.dp
+private val TITLE_BAND_HEIGHT = 104.dp
 
 @Composable
 fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
@@ -114,13 +117,8 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
             maxHeight = MOBILE_SPECTRUM_MAX_HEIGHT,
         )
         CoverBackdrop(lines, base, state.isPlaying)
-        TitleBand(
-            artist = item.artist,
-            title = item.title,
-            accent = accent,
-            tints = lines?.colors ?: emptyList(),
-            active = state.isPlaying,
-        )
+        val tints = lines?.colors ?: emptyList()
+        val levels = rememberBandLevels(state.isPlaying)
         Column(
             Modifier
                 .fillMaxSize()
@@ -134,15 +132,29 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 RoundIconButton("down", onClose, iconSize = 26.dp, tint = TextPrimary.copy(alpha = 0.4f))
-                RoundIconButton("queue", onOpenQueue, tint = TextPrimary.copy(alpha = 0.4f))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TrackActions(item)
+                    RoundIconButton("queue", onOpenQueue, tint = TextPrimary.copy(alpha = 0.4f))
+                }
             }
             Column(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.SpaceEvenly,
             ) {
+                BandLine(
+                    text = item.artist,
+                    alignEnd = false,
+                    accent = accent,
+                    tints = tints,
+                    levels = levels,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(ARTIST_BAND_HEIGHT),
+                )
+                Spacer(Modifier.height(12.dp))
                 Box(
                     Modifier
                         .weight(1f)
@@ -151,7 +163,7 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                 ) {
                     val scale by animateFloatAsState(if (state.isPlaying) 1f else 0.94f, tween(500), label = "cover")
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        val side = min(min(maxWidth, maxHeight), screenHeight * 0.46f)
+                        val side = min(min(maxWidth, maxHeight), screenHeight * 0.5f)
                         CoverImage(
                             uri = item.cover,
                             radius = 14,
@@ -165,8 +177,18 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                         )
                     }
                 }
-                Spacer(Modifier.height(20.dp))
-                TrackMeta(item, onNavigate = onClose)
+                Spacer(Modifier.height(12.dp))
+                BandLine(
+                    text = item.title,
+                    alignEnd = true,
+                    accent = accent,
+                    tints = tints,
+                    levels = levels,
+                    maxLines = 2,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(TITLE_BAND_HEIGHT),
+                )
                 Spacer(Modifier.height(16.dp))
                 SeekBar()
                 Spacer(Modifier.height(16.dp))

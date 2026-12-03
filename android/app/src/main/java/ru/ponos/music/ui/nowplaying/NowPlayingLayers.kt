@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint as ComposePaint
@@ -65,6 +66,7 @@ private const val BAR_SLICES = 24
 private const val PAGE_BACKDROP_ALPHA = 0.34f
 private const val BAND_BASE = 100f
 private const val BAND_LIMIT = 100f
+private const val BAND_MARGIN = 4f
 private const val GHOST_MIN_OFFSET = 6f
 private const val GHOST_OFFSET_STEP = 4f
 private const val BAND_IDLE_FRAMES = 30
@@ -351,21 +353,10 @@ private inline fun renderLayer(
     return bitmap.asImageBitmap()
 }
 
-private class TextStrip(val bitmap: ImageBitmap, val top: Float)
-
-private class BandStrips(val artistMain: TextStrip?, val artistGhost: TextStrip?, val titleMain: TextStrip?, val titleGhost: TextStrip?)
+private class BandBitmaps(val main: ImageBitmap, val ghost: ImageBitmap)
 
 @Composable
-fun TitleBand(
-    artist: String,
-    title: String,
-    accent: Color,
-    tints: List<Int>,
-    active: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val typeface = rememberDisplayTypeface()
-    val density = LocalDensity.current.density
+fun rememberBandLevels(active: Boolean): List<Float> {
     val meter = remember { BandMeter() }
     val frame = remember { SpectrumFrame() }
     val levels = remember { mutableStateListOf(0f, 0f, 0f, 0f) }
@@ -381,54 +372,59 @@ fun TitleBand(
         }
         true
     }
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        val strips by produceState<BandStrips?>(null, artist, title, width, height, typeface) {
-            value = withContext(Dispatchers.Default) {
-                renderBand(artist.uppercase(), title.uppercase(), typeface, width, height, density)
-            }
-        }
-        val alpha by animateFloatAsState(if (strips != null) 1f else 0f, tween(600), label = "band")
-        val ready = strips ?: return@BoxWithConstraints
-        for (band in 0 until BandMeter.BANDS) {
-            val tint = bandTint(tints, band) ?: continue
-            val filter = ColorFilter.tint(tint.copy(alpha = 0.4f))
-            BandImage(ready.artistGhost, filter) {
-                val offset = levels[band] * (GHOST_MIN_OFFSET + band * GHOST_OFFSET_STEP) * density
-                translationX = -offset
-                translationY = -offset
-                this.alpha = alpha
-            }
-            BandImage(ready.titleGhost, filter) {
-                val offset = levels[band] * (GHOST_MIN_OFFSET + band * GHOST_OFFSET_STEP) * density
-                translationX = offset
-                translationY = offset
-                this.alpha = alpha
-            }
-        }
-        val mainFilter = ColorFilter.tint(accent.copy(alpha = 0.35f))
-        BandImage(ready.artistMain, mainFilter) { this.alpha = alpha }
-        BandImage(ready.titleMain, mainFilter) { this.alpha = alpha }
-    }
+    return levels
 }
 
 @Composable
-private fun BandImage(strip: TextStrip?, filter: ColorFilter, layer: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit) {
-    if (strip == null) {
-        return
+fun BandLine(
+    text: String,
+    alignEnd: Boolean,
+    accent: Color,
+    tints: List<Int>,
+    levels: List<Float>,
+    maxLines: Int,
+    modifier: Modifier = Modifier,
+) {
+    val typeface = rememberDisplayTypeface()
+    val density = LocalDensity.current.density
+    val direction = if (alignEnd) 1f else -1f
+    BoxWithConstraints(modifier.clipToBounds()) {
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val bitmaps by produceState<BandBitmaps?>(null, text, width, height, typeface, maxLines) {
+            value = withContext(Dispatchers.Default) {
+                renderBandLine(text.uppercase(), typeface, width, height, density, alignEnd, maxLines)
+            }
+        }
+        val alpha by animateFloatAsState(if (bitmaps != null) 1f else 0f, tween(600), label = "band")
+        val ready = bitmaps ?: return@BoxWithConstraints
+        for (band in 0 until BandMeter.BANDS) {
+            val tint = bandTint(tints, band) ?: continue
+            Image(
+                bitmap = ready.ghost,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                colorFilter = ColorFilter.tint(tint.copy(alpha = 0.4f)),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val offset = levels[band] * (GHOST_MIN_OFFSET + band * GHOST_OFFSET_STEP) * density * direction
+                        translationX = offset
+                        translationY = offset
+                        this.alpha = alpha
+                    },
+            )
+        }
+        Image(
+            bitmap = ready.main,
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            colorFilter = ColorFilter.tint(accent.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { this.alpha = alpha },
+        )
     }
-    val density = LocalDensity.current
-    Image(
-        bitmap = strip.bitmap,
-        contentDescription = null,
-        contentScale = ContentScale.FillBounds,
-        colorFilter = filter,
-        modifier = Modifier
-            .offset(y = with(density) { strip.top.toDp() })
-            .size(with(density) { strip.bitmap.width.toDp() }, with(density) { strip.bitmap.height.toDp() })
-            .graphicsLayer(layer),
-    )
 }
 
 private fun bandTint(colors: List<Int>, band: Int): Color? {
@@ -439,49 +435,70 @@ private fun bandTint(colors: List<Int>, band: Int): Color? {
     return Color(colors[index])
 }
 
-private fun renderBand(artist: String, title: String, typeface: Typeface, width: Int, height: Int, density: Float): BandStrips? {
-    if (width <= 0 || height <= 0) {
+private fun splitBalanced(text: String): List<String> {
+    val words = text.split(' ').filter { it.isNotEmpty() }
+    if (words.size < 2) {
+        return listOf(text)
+    }
+    var best = listOf(text)
+    var bestWidth = Int.MAX_VALUE
+    for (cut in 1 until words.size) {
+        val first = words.subList(0, cut).joinToString(" ")
+        val second = words.subList(cut, words.size).joinToString(" ")
+        val widest = max(first.length, second.length)
+        if (widest < bestWidth) {
+            bestWidth = widest
+            best = listOf(first, second)
+        }
+    }
+    return best
+}
+
+private fun renderBandLine(text: String, typeface: Typeface, width: Int, height: Int, density: Float, alignEnd: Boolean, maxLines: Int): BandBitmaps? {
+    if (width <= 0 || height <= 0 || text.isBlank()) {
         return null
     }
-    val padX = 32f * density
-    val available = width - padX * 2
+    val margin = BAND_MARGIN * density
+    val availableWidth = width - margin * 2
+    val availableHeight = height - margin * 2
     val probe = outlinePaint(typeface, BAND_BASE * density, -0.03f, 1f, Color.White)
-    val artistSize = min(BAND_LIMIT * density, 2f * BAND_BASE * density * available / max(1f, probe.measureText(artist)))
-    val titleSize = min(BAND_LIMIT * density, 2f * BAND_BASE * density * available / max(1f, probe.measureText(title)))
-    return BandStrips(
-        artistMain = renderStrip(artist, typeface, artistSize, 1.5f * density, width, height, padX, 14f * density, false),
-        artistGhost = renderStrip(artist, typeface, artistSize, density, width, height, padX, 14f * density, false),
-        titleMain = renderStrip(title, typeface, titleSize, 1.5f * density, width, height, padX, 64f * density, true),
-        titleGhost = renderStrip(title, typeface, titleSize, density, width, height, padX, 64f * density, true),
+    val probeMetrics = probe.fontMetrics
+    val probeLine = probeMetrics.descent - probeMetrics.ascent
+    val options = if (maxLines > 1) listOf(listOf(text), splitBalanced(text)).distinct() else listOf(listOf(text))
+    var lines = options.first()
+    var sizePx = 0f
+    for (option in options) {
+        val widest = option.maxOf { probe.measureText(it) }
+        val byWidth = BAND_BASE * density * availableWidth / max(1f, widest)
+        val byHeight = BAND_BASE * density * availableHeight / (probeLine * option.size)
+        val fitted = min(byWidth, byHeight)
+        if (fitted > sizePx) {
+            sizePx = fitted
+            lines = option
+        }
+    }
+    sizePx = min(sizePx, BAND_LIMIT * density)
+    return BandBitmaps(
+        main = drawBandLines(lines, typeface, sizePx, 1.5f * density, width, height, margin, alignEnd),
+        ghost = drawBandLines(lines, typeface, sizePx, density, width, height, margin, alignEnd),
     )
 }
 
-private fun renderStrip(
-    text: String,
-    typeface: Typeface,
-    sizePx: Float,
-    strokePx: Float,
-    width: Int,
-    height: Int,
-    padX: Float,
-    edge: Float,
-    alignEnd: Boolean,
-): TextStrip? {
-    if (text.isEmpty()) {
-        return null
-    }
+private fun drawBandLines(lines: List<String>, typeface: Typeface, sizePx: Float, strokePx: Float, width: Int, height: Int, margin: Float, alignEnd: Boolean): ImageBitmap {
     val paint = outlinePaint(typeface, sizePx, -0.03f, strokePx, Color.White)
     val metrics = paint.fontMetrics
-    val margin = 4f * strokePx
-    val stripHeight = ceil(margin * 2 + metrics.descent - metrics.ascent).toInt()
-    val baseline = if (alignEnd) height - edge - metrics.descent * 0.35f else edge - metrics.ascent * 0.82f
-    val top = baseline - margin + metrics.ascent
-    val bitmap = Bitmap.createBitmap(width, stripHeight, Bitmap.Config.ALPHA_8)
+    val lineHeight = metrics.descent - metrics.ascent
+    val blockHeight = lineHeight * lines.size
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)
     val canvas = android.graphics.Canvas(bitmap)
-    val x = if (alignEnd) width - padX - paint.measureText(text) else padX
-    canvas.drawText(text, x, baseline - top, paint)
+    var baseline = (height - blockHeight) / 2f - metrics.ascent
+    for (line in lines) {
+        val x = if (alignEnd) width - margin - paint.measureText(line) else margin
+        canvas.drawText(line, x, baseline, paint)
+        baseline += lineHeight
+    }
     bitmap.prepareToDraw()
-    return TextStrip(bitmap.asImageBitmap(), top)
+    return bitmap.asImageBitmap()
 }
 
 @Composable
