@@ -21,15 +21,19 @@ import androidx.compose.ui.unit.dp
 import ru.ponos.music.ui.components.MiniCover
 import ru.ponos.music.ui.theme.Base
 
-private const val MOSAIC_TILES = 24
-private const val MOSAIC_COLUMNS = 3
-
 @Composable
-fun ArtistMosaic(covers: List<String>, opacity: Float = 0.2f, modifier: Modifier = Modifier) {
+fun ArtistMosaic(
+    covers: List<String>,
+    opacity: Float = 0.2f,
+    columns: Int = 3,
+    rows: Int = 8,
+    modifier: Modifier = Modifier,
+) {
     if (covers.isEmpty()) {
         return
     }
-    val tiles = List(MOSAIC_TILES) { i -> covers[(i * 7 + i / covers.size) % covers.size] }
+    val count = columns * rows
+    val tiles = List(count) { i -> covers[(i * 7 + i / covers.size) % covers.size] }
     val base = Base
     Box(modifier.fillMaxSize().clipToBounds()) {
         Column(
@@ -44,7 +48,7 @@ fun ArtistMosaic(covers: List<String>, opacity: Float = 0.2f, modifier: Modifier
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            for (row in tiles.chunked(MOSAIC_COLUMNS)) {
+            for (row in tiles.chunked(columns)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     for (cover in row) {
                         Box(

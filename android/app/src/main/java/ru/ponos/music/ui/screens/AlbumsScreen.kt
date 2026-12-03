@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.sp
 import ru.ponos.music.App
 import ru.ponos.music.ui.components.LoadingView
 import ru.ponos.music.ui.library.AlbumEntry
-import ru.ponos.music.ui.library.ArtistMosaic
 import ru.ponos.music.ui.library.Chip
 import ru.ponos.music.ui.library.LibraryData
 import ru.ponos.music.ui.theme.DisplayFont
@@ -59,7 +58,6 @@ fun AlbumsScreen() {
     }
     val mosaic = remember(albums) { (albums ?: emptyList()).take(16).mapNotNull { it.cover } }
     Box(Modifier.fillMaxSize()) {
-        ArtistMosaic(mosaic)
         LazyColumn(
             Modifier
                 .fillMaxSize()

@@ -35,7 +35,6 @@ import ru.ponos.music.data.db.LibraryBuilder
 import ru.ponos.music.ui.components.LoadingView
 import ru.ponos.music.ui.library.ArtistCard
 import ru.ponos.music.ui.library.ArtistEntry
-import ru.ponos.music.ui.library.ArtistMosaic
 import ru.ponos.music.ui.library.mergedArtists
 import ru.ponos.music.ui.theme.Accent
 import ru.ponos.music.ui.theme.Border
@@ -65,7 +64,6 @@ fun ArtistsScreen() {
     }
     val mosaic = remember(artists) { (artists ?: emptyList()).mapNotNull { it.cover }.take(16) }
     Box(Modifier.fillMaxSize()) {
-        ArtistMosaic(mosaic)
         LazyColumn(
             Modifier
                 .fillMaxSize()

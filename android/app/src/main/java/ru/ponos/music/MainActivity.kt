@@ -41,6 +41,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -331,6 +336,30 @@ private fun RootContent() {
             ) {
                 ru.ponos.music.ui.search.PullToSearch(enabled = !searchOpen) {
                 val onRoot = stack.size == 1 && navEntries.any { it.target::class == current::class }
+                val libraryTick by App.libraryTick
+                val remoteAlbums by App.remoteAlbumsCache
+                val wallpaper by produceState(emptyList<String>(), libraryTick, remoteAlbums) {
+                    value = ru.ponos.music.ui.library.LibraryData.albums().mapNotNull { it.cover }.take(24)
+                }
+                BoxWithConstraints(
+                    Modifier
+                        .fillMaxSize()
+                        .clipToBounds()
+                        .graphicsLayer { alpha = if (onRoot) 1f else 0f },
+                ) {
+                    val widthPx = constraints.maxWidth.toFloat()
+                    Box(
+                        Modifier
+                            .requiredWidth(maxWidth * 2)
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                val progress = pager.currentPage + pager.currentPageOffsetFraction
+                                translationX = widthPx / 2f - progress / (navEntries.size - 1) * widthPx
+                            },
+                    ) {
+                        ru.ponos.music.ui.library.ArtistMosaic(wallpaper, opacity = 0.18f, columns = 6, rows = 8)
+                    }
+                }
                 HorizontalPager(
                     state = pager,
                     key = { navEntries[it].label },
