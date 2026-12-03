@@ -1,62 +1,137 @@
 package ru.ponos.music.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Base = Color(0xFF11111B)
-val Surface = Color(0xFF181825)
-val SurfaceOverlay = Color(0xFF1E1E2E)
-val TextPrimary = Color(0xFFCDD6F4)
-val TextSecondary = Color(0xFFA6ADC8)
-val Mauve = Color(0xFFCBA6F7)
-val Blue = Color(0xFF89B4FA)
-val Green = Color(0xFFA6E3A1)
-val Peach = Color(0xFFFAB387)
-val Red = Color(0xFFF38BA8)
-val Yellow = Color(0xFFF9E2AF)
-val Teal = Color(0xFF94E2D5)
+object AppTheme {
+    private val _palette = androidx.compose.runtime.mutableStateOf(NeutralPalette)
+    val palette: androidx.compose.runtime.State<Palette> get() = _palette
+    var current: Palette
+        get() = _palette.value
+        set(value) {
+            _palette.value = value
+        }
 
-private val DarkColors = darkColorScheme(
-    primary = Mauve,
-    onPrimary = Color(0xFF1E1E2E),
-    primaryContainer = Color(0xFF3B3352),
-    onPrimaryContainer = Color(0xFFEAEAF3),
-    secondary = Blue,
-    onSecondary = Color(0xFF1E1E2E),
-    tertiary = Green,
-    onTertiary = Color(0xFF1E1E2E),
-    background = Base,
-    onBackground = TextPrimary,
-    surface = Surface,
-    onSurface = TextPrimary,
-    surfaceVariant = SurfaceOverlay,
-    onSurfaceVariant = TextSecondary,
-    outline = Color(0xFF45475A),
-    error = Red,
-)
+    fun comp(c: Int): Color = Color(c)
 
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF8839EF),
-    background = Color(0xFFFFFDF7),
-    surface = Color(0xFFFFFDF7),
-)
+    fun colorMixture(a: Color, b: Color, fraction: Float): Color {
+        val f = fraction.coerceIn(0f, 1f)
+        return Color(
+            a.red * (1f - f) + b.red * f,
+            a.green * (1f - f) + b.green * f,
+            a.blue * (1f - f) + b.blue * f,
+            a.alpha,
+        )
+    }
+}
+
+private val AccentComp: Color
+    get() = AppTheme.comp(AppTheme.current.accent)
+private val MantleComp: Color
+    get() = AppTheme.comp(AppTheme.current.mantle)
+
+val Base: Color
+    get() = AppTheme.comp(AppTheme.current.base)
+val Crust: Color
+    get() = AppTheme.comp(AppTheme.current.crust)
+val Mantle: Color
+    get() = MantleComp
+val Surface: Color
+    get() = AppTheme.comp(AppTheme.current.surface0)
+val Surface1: Color
+    get() = AppTheme.comp(AppTheme.current.surface1)
+val Surface2: Color
+    get() = AppTheme.comp(AppTheme.current.surface2)
+val Elevated: Color
+    get() = AppTheme.colorMixture(Surface, Base, 0.45f)
+val Border: Color
+    get() = Surface
+val Overlay0: Color
+    get() = AppTheme.comp(AppTheme.current.overlay0)
+val Overlay1: Color
+    get() = AppTheme.comp(AppTheme.current.overlay1)
+val Overlay2: Color
+    get() = AppTheme.comp(AppTheme.current.overlay2)
+val TextPrimary: Color
+    get() = AppTheme.comp(AppTheme.current.text)
+val TextSecondary: Color
+    get() = AppTheme.comp(AppTheme.current.subtext1)
+val TextFaint: Color
+    get() = AppTheme.comp(AppTheme.current.subtext0)
+val Accent: Color
+    get() = AccentComp
+val OnAccent: Color
+    get() = AppTheme.comp(AppTheme.current.onAccent)
+val Danger: Color
+    get() = if (AppTheme.current.hue < 0.001f) Color(0xFFF38BA8) else AppTheme.colorMixture(Accent, Base, 0.2f)
+val AccentSoft: Color
+    get() = Color(AccentComp.red, AccentComp.green, AccentComp.blue, 0.16f)
+val AccentLine: Color
+    get() = Color(AccentComp.red, AccentComp.green, AccentComp.blue, 0.45f)
+val Glass: Color
+    get() = Color(
+        MantleComp.red * 0.9f,
+        MantleComp.green * 0.9f,
+        MantleComp.blue * 0.9f,
+        0.9f,
+    )
+
+val Radius: Dp = 12.dp
+val PlayerPillHeight: Dp = 64.dp
+val MobileNavHeight: Dp = 60.dp
+val RadiusSmall: Dp = 8.dp
+val RadiusLarge: Dp = 18.dp
+val RadiusFull: Dp = 999.dp
+
+val CoverShape: RoundedCornerShape
+    get() = RoundedCornerShape(Radius)
+val CardShape: RoundedCornerShape
+    get() = RoundedCornerShape(Radius)
+
+val PonosColorScheme: ColorScheme
+    @Composable get() {
+        val palette = AppTheme.palette.value
+        return darkColorScheme(
+            primary = AppTheme.comp(palette.accent),
+            onPrimary = AppTheme.comp(palette.onAccent),
+            primaryContainer = AppTheme.colorMixture(AppTheme.comp(palette.accent), AppTheme.comp(palette.surface1), 0.35f),
+            onPrimaryContainer = AppTheme.comp(palette.text),
+            secondary = AppTheme.comp(palette.subtext1),
+            onSecondary = Crust,
+            tertiary = AppTheme.comp(palette.surface2),
+            onTertiary = Crust,
+            background = AppTheme.comp(palette.base),
+            onBackground = AppTheme.comp(palette.text),
+            surface = AppTheme.comp(palette.surface0),
+            onSurface = AppTheme.comp(palette.text),
+            surfaceVariant = AppTheme.comp(palette.surface1),
+            onSurfaceVariant = AppTheme.comp(palette.subtext1),
+            outline = AppTheme.comp(palette.overlay1),
+            error = Danger,
+            onError = Crust,
+        )
+    }
 
 @Composable
 fun PonosTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = DarkColors,
+        colorScheme = PonosColorScheme,
         typography = PonosTypography,
         content = content,
     )
 }
 
-val PonosTypography = androidx.compose.material3.Typography(
-    displaySmall = TextStyle(fontFamily = null, fontSize = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black),
+val PonosTypography = Typography(
+    displaySmall = TextStyle(fontSize = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black),
     headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
     titleLarge = TextStyle(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
     titleMedium = TextStyle(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),

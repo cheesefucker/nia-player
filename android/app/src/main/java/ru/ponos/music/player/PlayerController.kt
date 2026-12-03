@@ -12,6 +12,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import ru.ponos.music.audio.AudioTap
 import java.io.File
 import kotlin.random.Random
 
@@ -60,7 +61,10 @@ object PlayerController {
 
     fun init(context: Context) {
         if (::player.isInitialized) return
-        player = ExoPlayer.Builder(context.applicationContext)
+        AudioTap.startMeterTicker()
+        val tap = AudioTap.TappingProcessor()
+        val renderersFactory = AudioTap.TappingRenderersFactory(context.applicationContext, tap)
+        player = ExoPlayer.Builder(context.applicationContext, renderersFactory)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)

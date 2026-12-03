@@ -1,6 +1,9 @@
 package ru.ponos.music
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
 import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.api.Api
@@ -13,10 +16,16 @@ import ru.ponos.music.data.scan.ScanProgress
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.player.PlayerController
 import ru.ponos.music.player.Source
+import ru.ponos.music.ui.theme.AppTheme
+import ru.ponos.music.ui.theme.NeutralPalette
+import ru.ponos.music.ui.theme.parseImagePalette
+import ru.ponos.music.ui.theme.seedFromPixels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 sealed class NavTarget {
@@ -57,6 +66,12 @@ class RemoteAlbums(val items: List<Album>, val loadedAt: Long)
 class RemoteArtists(val items: List<Artist>, val loadedAt: Long)
 
 object App {
+    const val NEUTRAL_THEME = "neutral:"
+    const val COVER_SEPARATOR = "\n"
+    const val THEME_PRIORITY_PLAYING = 0
+    const val THEME_PRIORITY_PAGE = 1
+    const val THEME_PRIORITY_NOW_PLAYING = 2
+
     private const val remoteCacheTtlMs = 10 * 60 * 1000L
 
     lateinit var context: Context
@@ -70,6 +85,14 @@ object App {
     private val ioScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val albumsRefreshing = AtomicBoolean(false)
     private val artistsRefreshing = AtomicBoolean(false)
+
+    private class ThemeRequest(val url: String, val priority: Int, val order: Int)
+
+    private val themeRequests = mutableMapOf<Int, ThemeRequest>()
+    private var themeOrder = 0
+    private val themePixelCache = mutableMapOf<String, IntArray?>()
+    private val themeResolveScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var themeResolveJob: kotlinx.coroutines.Job? = null
 
     fun beginScan() {
         scanState.value = ScanState(0, 0, "")
@@ -166,6 +189,123 @@ object App {
     }
 
     fun remoteAlbumCover(albumId: Long): String = Api.albumCoverUrl(albumId)
+
+    fun trackThemeUrl(item: PlayItem?): String? {
+        if (item == null) return null
+        return when (item.source) {
+            Source.LOCAL -> {
+                val path = if (item.url.startsWith("file://")) item.url.substring("file://".length) else item.url
+                if (path.isNotBlank() && File(path).exists()) item.url else null
+            }
+            Source.YOUTUBE -> item.cover
+            Source.REMOTE -> item.cover
+        }
+    }
+
+    fun requestTheme(url: String?, priority: Int): Int? {
+        if (url == null || url.isBlank()) {
+            return null
+        }
+        themeOrder += 1
+        val id = themeOrder
+        themeRequests[id] = ThemeRequest(url, priority, id)
+        resolveTheme()
+        return id
+    }
+
+    fun releaseTheme(handle: Int?) {
+        if (handle == null) return
+        themeRequests.remove(handle)
+        resolveTheme()
+    }
+
+    private fun activeThemeUrl(): String? {
+        var best: ThemeRequest? = null
+        for (request in themeRequests.values) {
+            if (best == null || request.priority > best.priority || (request.priority == best.priority && request.order > best.order)) {
+                best = request
+            }
+        }
+        return best?.url
+    }
+
+    private fun resolveTheme() {
+        val url = activeThemeUrl()
+        themeResolveJob?.cancel()
+        if (url == null) {
+            AppTheme.current = NeutralPalette
+            themeResolveJob = null
+            return
+        }
+        val job = themeResolveScope.launch {
+            if (url == NEUTRAL_THEME) {
+                AppTheme.current = NeutralPalette
+                return@launch
+            }
+            val loaded = mutableListOf<IntArray>()
+            for (part in url.split(COVER_SEPARATOR)) {
+                if (part.isBlank()) continue
+                val pixels = themePixels(part)
+                if (pixels != null) {
+                    loaded.add(pixels)
+                }
+            }
+            if (!isActive) {
+                return@launch
+            }
+            if (loaded.isEmpty()) {
+                AppTheme.current = NeutralPalette
+                return@launch
+            }
+            val merged = IntArray(loaded.sumOf { it.size })
+            var offset = 0
+            for (pixels in loaded) {
+                System.arraycopy(pixels, 0, merged, offset, pixels.size)
+                offset += pixels.size
+            }
+            AppTheme.current = seedFromPixels(merged)
+        }
+        themeResolveJob = job
+    }
+
+    private fun themePixels(part: String): IntArray? {
+        themePixelCache[part]?.let { return it }
+        var pixels: IntArray? = null
+        val bitmap = try {
+            if (part.startsWith("http://") || part.startsWith("https://")) {
+                val response = Api.client.newCall(Api.coverRequest(part)).execute()
+                try {
+                    if (!response.isSuccessful) {
+                        null
+                    } else {
+                        val bytes = response.body?.bytes()
+                        if (bytes == null) null else BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    }
+                } finally {
+                    response.close()
+                }
+            } else {
+                val path = if (part.startsWith("file://")) Uri.decode(part.substring("file://".length)) else part
+                val file = File(path)
+                if (file.exists()) BitmapFactory.decodeFile(path) else null
+            }
+        } catch (e: Exception) {
+            null
+        }
+        if (bitmap != null) {
+            val size = 32
+            val scaled = if (bitmap.width == size && bitmap.height == size) bitmap else Bitmap.createScaledBitmap(bitmap, size, size, true)
+            val values = IntArray(size * size)
+            scaled.getPixels(values, 0, size, 0, 0, size, size)
+            if (scaled !== bitmap) {
+                scaled.recycle()
+            }
+            pixels = values
+            bitmap.recycle()
+        }
+        themePixelCache[part] = pixels
+        return pixels
+    }
 
     fun remoteAlbumNav(album: Album): NavTarget.Album =
         NavTarget.Album(

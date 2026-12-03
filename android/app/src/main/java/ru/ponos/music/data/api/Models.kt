@@ -221,3 +221,56 @@ data class SyncTrackUploadResult(
     val album: String,
     val duplicate_of: Long? = null,
 )
+
+@Serializable
+data class MbStatus(
+    val running: Boolean = false,
+    val processed: Int = 0,
+    val total: Int = 0,
+    val matched: Int = 0,
+    val started_at: Double? = null,
+    val finished_at: Double? = null,
+    val errors: List<String> = emptyList(),
+    val albums: Int = 0,
+    val checked: Int = 0,
+)
+
+@Serializable
+data class SoulseekStatus(
+    val ok: Boolean = false,
+    val connected: Boolean = false,
+    val logged_in: Boolean = false,
+    val connecting: Boolean = false,
+    val state: String? = null,
+    val username: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class SoulseekSearchResponse(
+    val id: String,
+    val complete: Boolean = false,
+    val response_count: Int = 0,
+    val results: List<SoulseekCandidate> = emptyList(),
+)
+
+@Serializable
+data class SoulseekCandidate(
+    val username: String,
+    val directory: String,
+    val name: String = "",
+    val parent: String = "",
+    val track_count: Int = 0,
+    val size: Long = 0L,
+    val duration: Int = 0,
+    val format: String? = null,
+    val bitrate: Int? = null,
+    val bit_depth: Int? = null,
+    val sample_rate: Int? = null,
+    val free_slot: Boolean = false,
+    val upload_speed: Long = 0L,
+    val queue_length: Int = 0,
+    val tracks: List<String> = emptyList(),
+    val score: Double = 0.0,
+    val in_library: Boolean = false,
+)
