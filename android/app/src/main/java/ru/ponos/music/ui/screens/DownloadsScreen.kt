@@ -20,6 +20,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,13 +84,19 @@ private val statusLabels = mapOf(
     "error" to "Ошибка",
 )
 
+private const val SOURCE_SOULSEEK = "soulseek"
+private const val SOURCE_TORRENT = "torrent"
+private const val FINISHED_PREVIEW = 3
+
 private val sourceLabels = mapOf("torrent" to "Торрент", "soulseek" to "Soulseek", "youtube" to "YouTube")
 
 object DownloadsInbox {
     val message = mutableStateOf<Pair<String, Boolean>?>(null)
+    val showTorrent = mutableStateOf(false)
     private val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Main + kotlinx.coroutines.SupervisorJob())
 
     fun addMagnet(magnet: String) {
+        showTorrent.value = true
         if (ru.ponos.music.data.Sources.downloadToPhone) {
             ru.ponos.music.data.local.PhoneDownloads.addMagnet(magnet)
             message.value = "Качаю на телефон" to false
@@ -101,6 +113,7 @@ object DownloadsInbox {
     }
 
     fun addTorrent(name: String, bytes: ByteArray) {
+        showTorrent.value = true
         if (ru.ponos.music.data.Sources.downloadToPhone) {
             ru.ponos.music.data.local.PhoneDownloads.addTorrent(name, bytes)
             message.value = "Качаю на телефон: $name" to false
@@ -122,7 +135,8 @@ fun DownloadsScreen() {
     val context = LocalContext.current
     var items by remember { mutableStateOf<List<DownloadItem>>(emptyList()) }
     var qbitError by remember { mutableStateOf<String?>(null) }
-    var magnet by remember { mutableStateOf("") }
+    var source by rememberSaveable { mutableStateOf(SOURCE_SOULSEEK) }
+    var showAllFinished by rememberSaveable { mutableStateOf(false) }
     val message by DownloadsInbox.message
     val phoneJobs by ru.ponos.music.data.local.PhoneDownloads.jobs.collectAsState()
     val scope = rememberCoroutineScope()
@@ -140,98 +154,127 @@ fun DownloadsScreen() {
             if (qbit != null && qbit["ok"] != true) (qbit["error"]?.toString() ?: "недоступен") else null
         }.getOrNull()
     }
+    val showTorrent by DownloadsInbox.showTorrent
+    LaunchedEffect(showTorrent) {
+        if (showTorrent) {
+            source = SOURCE_TORRENT
+            DownloadsInbox.showTorrent.value = false
+        }
+    }
     LaunchedEffect(tick, message) {
         while (true) {
             items = runCatching { withContext(Dispatchers.IO) { Api.downloads() } }.getOrDefault(items)
             delay(2000)
         }
     }
-    val active = items.filter { it.status != "done" && it.status != "error" }
-    val finished = items.filter { it.status == "done" || it.status == "error" }
+    val removePc: (DownloadItem) -> Unit = { item ->
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { Api.deleteDownload(item.id) } }
+            tick += 1
+        }
+    }
+    val entries = phoneJobs.map { job ->
+        DownloadEntry(
+            key = "p${job.id}",
+            item = DownloadItem(id = job.id, source = job.kind, title = job.title, status = job.status, progress = job.progress, size = job.size, speed = job.speed, error = job.error),
+            note = job.note,
+            onPhone = true,
+            onRemove = { ru.ponos.music.data.local.PhoneDownloads.remove(job.id) },
+        )
+    } + items.map { item ->
+        DownloadEntry(key = "s${item.id}", item = item, note = null, onPhone = false, onRemove = { removePc(item) })
+    }
+    val active = entries.filter { it.item.status != "done" && it.item.status != "error" }
+    val finished = entries.filter { it.item.status == "done" || it.item.status == "error" }
+    val shownFinished = if (showAllFinished) finished else finished.take(FINISHED_PREVIEW)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item(key = "title") { PageTitle("Загрузки", null) }
-        item(key = "soulseek-title") { SectionTitle("Поиск в Soulseek") }
-        item(key = "soulseek") {
-            Column(Modifier.padding(bottom = 16.dp)) {
-                SoulseekPanel()
-            }
-        }
-        val error = qbitError
-        if (error != null) {
-            item(key = "qbit") { Notice("qBittorrent недоступен: $error", true) }
-        }
-        item(key = "add") {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Elevated)
-                    .padding(16.dp),
-            ) {
-                Text("Добавить с RuTracker", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = ru.ponos.music.ui.theme.DisplayFont)
-                Text(
-                    "Найди раздачу в браузере и вставь magnet-ссылку, выбери .torrent или в браузере нажми «Поделиться» → ponos music.",
-                    color = TextFaint,
-                    fontSize = 13.sp,
-                    fontFamily = MonoFont,
-                    modifier = Modifier.padding(vertical = 10.dp),
-                )
-                InputField(magnet, "magnet:?xt=urn:btih:…") { magnet = it }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PonosButton("Скачать", "download", accent = true, enabled = magnet.isNotBlank()) {
-                        DownloadsInbox.addMagnet(magnet.trim())
-                        magnet = ""
-                    }
-                    PonosButton(".torrent") {
-                        picker.launch("application/x-bittorrent")
-                    }
-                }
-                val note = message
-                if (note != null) {
-                    Text(note.first, color = if (note.second) Danger else Accent, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 10.dp))
-                }
-            }
-        }
         item(key = "target") { TargetSelector() }
-        if (phoneJobs.isNotEmpty()) {
-            item(key = "phone-title") { SectionTitle("На телефоне") }
-            items(phoneJobs, key = { "p${it.id}" }) { job ->
-                DownloadRow(
-                    DownloadItem(id = job.id, source = job.kind, title = job.title, status = job.status, progress = job.progress, size = job.size, speed = job.speed, error = job.error),
-                    job.note,
-                ) {
-                    ru.ponos.music.data.local.PhoneDownloads.remove(job.id)
-                }
+        item(key = "sources") {
+            Row(
+                Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 18.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ru.ponos.music.ui.library.Chip("Soulseek", source == SOURCE_SOULSEEK) { source = SOURCE_SOULSEEK }
+                ru.ponos.music.ui.library.Chip("Торрент", source == SOURCE_TORRENT) { source = SOURCE_TORRENT }
+            }
+        }
+        item(key = "panel-$source") {
+            if (source == SOURCE_SOULSEEK) {
+                SoulseekPanel()
+            } else {
+                TorrentPanel(message, qbitError) { picker.launch("application/x-bittorrent") }
             }
         }
         if (active.isNotEmpty()) {
-            item(key = "active-title") { SectionTitle("Активные") }
-            items(active, key = { "a${it.id}" }) { item ->
-                DownloadRow(item) {
-                    scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { Api.deleteDownload(item.id) } }
-                        tick += 1
-                    }
-                }
+            item(key = "active-title") { SectionTitle("Качается · ${active.size}") }
+            items(active, key = { it.key }) { entry ->
+                DownloadRow(entry.item, entry.note, entry.onPhone, entry.onRemove)
             }
         }
         if (finished.isNotEmpty()) {
-            item(key = "done-title") { SectionTitle("Готово") }
-            items(finished, key = { "f${it.id}" }) { item ->
-                DownloadRow(item) {
-                    scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { Api.deleteDownload(item.id) } }
-                        tick += 1
+            item(key = "done-title") {
+                SectionTitle("Готово · ${finished.size}") {
+                    if (finished.size > FINISHED_PREVIEW) {
+                        Text(
+                            if (showAllFinished) "Свернуть" else "Все",
+                            color = Accent,
+                            fontSize = 14.sp,
+                            fontFamily = MonoFont,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showAllFinished = !showAllFinished }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
                     }
                 }
             }
-        }
-        if (items.isEmpty()) {
-            item(key = "empty") {
-                Text("Пока ничего не качали.", color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont, modifier = Modifier.padding(16.dp))
+            items(shownFinished, key = { it.key }) { entry ->
+                DownloadRow(entry.item, entry.note, entry.onPhone, entry.onRemove)
             }
+        }
+        if (entries.isEmpty()) {
+            item(key = "empty") {
+                Text("Пока ничего не качали.", color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont, modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp))
+            }
+        }
+    }
+}
+
+private class DownloadEntry(
+    val key: String,
+    val item: DownloadItem,
+    val note: String?,
+    val onPhone: Boolean,
+    val onRemove: () -> Unit,
+)
+
+@Composable
+private fun TorrentPanel(message: Pair<String, Boolean>?, qbitError: String?, onPickFile: () -> Unit) {
+    var magnet by remember { mutableStateOf("") }
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Text(
+            "Вставь magnet-ссылку, выбери .torrent или в браузере нажми «Поделиться» → ponos music.",
+            color = TextFaint,
+            fontSize = 13.sp,
+            fontFamily = MonoFont,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
+        if (qbitError != null && !ru.ponos.music.data.Sources.downloadToPhone) {
+            Text("qBittorrent на ПК недоступен: $qbitError", color = Danger, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.padding(bottom = 10.dp))
+        }
+        InputField(magnet, "magnet:?xt=urn:btih:…") { magnet = it }
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PonosButton("Скачать", "download", accent = true, enabled = magnet.isNotBlank()) {
+                DownloadsInbox.addMagnet(magnet.trim())
+                magnet = ""
+            }
+            PonosButton(".torrent", onClick = onPickFile)
+        }
+        if (message != null) {
+            Text(message.first, color = if (message.second) Danger else Accent, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 10.dp))
         }
     }
 }
@@ -265,10 +308,10 @@ fun Notice(text: String, error: Boolean) {
 }
 
 @Composable
-fun InputField(value: String, placeholder: String, onValue: (String) -> Unit) {
+fun InputField(value: String, placeholder: String, modifier: Modifier = Modifier, onSubmit: (() -> Unit)? = null, onValue: (String) -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .background(ru.ponos.music.ui.theme.Base, shape)
             .border(1.dp, Border, shape)
@@ -283,6 +326,8 @@ fun InputField(value: String, placeholder: String, onValue: (String) -> Unit) {
             singleLine = true,
             textStyle = TextStyle(color = TextPrimary, fontSize = 15.sp, fontFamily = MonoFont),
             cursorBrush = SolidColor(Accent),
+            keyboardOptions = if (onSubmit != null) KeyboardOptions(imeAction = ImeAction.Search) else KeyboardOptions.Default,
+            keyboardActions = KeyboardActions(onSearch = { onSubmit?.invoke() }),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -290,7 +335,7 @@ fun InputField(value: String, placeholder: String, onValue: (String) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DownloadRow(item: DownloadItem, note: String? = null, onRemove: () -> Unit) {
+private fun DownloadRow(item: DownloadItem, note: String?, onPhone: Boolean, onRemove: () -> Unit) {
     val percent = Math.round(item.progress * 100)
     Row(
         Modifier.swipeMotion()
@@ -310,6 +355,7 @@ private fun DownloadRow(item: DownloadItem, note: String? = null, onRemove: () -
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Tag(sourceLabels[item.source] ?: item.source, false)
+                Tag(if (onPhone) "телефон" else "ПК", false, dim = true)
                 Text(
                     statusLabels[item.status] ?: item.status,
                     color = when (item.status) {
@@ -403,7 +449,7 @@ private fun candidateQuality(candidate: SoulseekCandidate): String {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SoulseekPanel() {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var search by remember { mutableStateOf<SoulseekSearchResponse?>(null) }
     var running by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -412,22 +458,12 @@ private fun SoulseekPanel() {
     var local by remember { mutableStateOf(ru.ponos.music.data.Sources.downloadToPhone) }
     val localStatus by ru.ponos.music.data.local.LocalSoulseek.status.collectAsState()
     val scope = rememberCoroutineScope()
-    Column(Modifier.padding(horizontal = 16.dp)) {
-        if (ru.ponos.music.data.Sources.downloadToPhone) {
-            val line = when {
-                localStatus.connected -> "Soulseek прямо с телефона · ${localStatus.username.orEmpty()}"
-                localStatus.connecting -> "Подключаюсь к Soulseek…"
-                localStatus.error != null -> "Soulseek: ${localStatus.error}"
-                else -> "Поиск и загрузка идут прямо с телефона, без ПК"
-            }
-            Text(line, color = if (localStatus.error != null && !localStatus.connected) Danger else TextFaint, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.padding(bottom = 10.dp))
-        }
-        InputField(query, "артист альбом") { query = it }
-        Spacer(Modifier.height(10.dp))
-        PonosButton(if (running) "Ищу в Soulseek…" else "Искать в Soulseek", "search", accent = true, enabled = !running && query.isNotBlank()) {
+    val startSearch: () -> Unit = {
+        if (!running && query.isNotBlank()) {
             error = null
             running = true
             search = null
+            expanded = null
             local = ru.ponos.music.data.Sources.downloadToPhone
             val onPhone = local
             scope.launch {
@@ -461,73 +497,119 @@ private fun SoulseekPanel() {
                 }
             }
         }
+    }
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            InputField(query, "артист альбом", Modifier.weight(1f), onSubmit = startSearch) { query = it }
+            Spacer(Modifier.width(10.dp))
+            RoundAction(if (running) "sync" else "search", accent = true, enabled = !running && query.isNotBlank(), onClick = startSearch)
+        }
+        if (ru.ponos.music.data.Sources.downloadToPhone) {
+            val line = when {
+                localStatus.connected -> "Ищу с телефона как ${localStatus.username.orEmpty()}"
+                localStatus.connecting -> "Подключаюсь к Soulseek…"
+                localStatus.error != null -> "Soulseek: ${localStatus.error}"
+                else -> "Поиск и загрузка идут прямо с телефона"
+            }
+            Text(line, color = if (localStatus.error != null && !localStatus.connected) Danger else TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 8.dp))
+        }
         val message = error
         if (message != null) {
             Text(message, color = Danger, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 8.dp))
         }
         val result = search
+        if (result == null && running) {
+            Text("Ищу…", color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 12.dp))
+        }
         if (result != null) {
-            Text(
-                "${if (result.complete) "Готово" else "Ищу…"} · ответили ${result.response_count} · нашлось ${result.results.size} папок",
-                color = TextFaint,
-                fontSize = 13.sp,
-                fontFamily = MonoFont,
-                modifier = Modifier.padding(vertical = 10.dp),
-            )
+            Row(Modifier.padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${if (result.complete) "Нашлось" else "Ищу… нашлось"} ${result.results.size} папок · ответили ${result.response_count}",
+                    color = TextFaint,
+                    fontSize = 13.sp,
+                    fontFamily = MonoFont,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!running) {
+                    Text(
+                        "Очистить",
+                        color = Accent,
+                        fontSize = 13.sp,
+                        fontFamily = MonoFont,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                search = null
+                                expanded = null
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
             for (candidate in result.results) {
                 val key = "${candidate.username}|${candidate.directory}"
                 val isQueued = key in queued
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 5.dp)
+                        .padding(vertical = 4.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Elevated)
                         .clickable { expanded = if (expanded == key) null else key }
-                        .padding(12.dp),
+                        .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
                 ) {
-                    Text(candidate.name, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        listOfNotNull(
-                            candidate.parent.ifBlank { null },
-                            "${candidate.track_count} тр.",
-                            formatBytes(candidate.size),
-                            if (candidate.duration > 0) longDuration(candidate.duration) else null,
-                        ).joinToString(" · "),
-                        color = TextFaint,
-                        fontSize = 13.sp,
-                        fontFamily = MonoFont,
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(candidate.name, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                listOfNotNull(
+                                    candidate.parent.ifBlank { null },
+                                    "${candidate.track_count} тр.",
+                                    formatBytes(candidate.size),
+                                    if (candidate.duration > 0) longDuration(candidate.duration) else null,
+                                ).joinToString(" · "),
+                                color = TextFaint,
+                                fontSize = 12.sp,
+                                fontFamily = MonoFont,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 3.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        RoundAction(if (isQueued) "check" else "download", accent = !isQueued, enabled = !isQueued) {
+                            if (local) {
+                                val files = ru.ponos.music.data.local.LocalSoulseek.cachedFiles(candidate.username, candidate.directory)
+                                ru.ponos.music.data.local.PhoneDownloads.addSoulseek(candidate.username, candidate.directory, listOf(candidate.parent, candidate.name).filter { it.isNotBlank() }.joinToString(" — "), files)
+                                queued = queued + key
+                                return@RoundAction
+                            }
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { Api.soulseekDownload(candidate.username, candidate.directory, null) }
+                                    queued = queued + key
+                                } catch (e: Exception) {
+                                    error = e.message
+                                }
+                            }
+                        }
+                    }
+                    FlowRow(
+                        Modifier.padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Tag(candidateQuality(candidate), candidate.format.lowercase() in losslessFormats)
                         if (candidate.in_library) {
-                            Tag("уже в библиотеке", true)
+                            Tag("уже есть", true)
                         }
                         Tag(if (candidate.free_slot) "слот свободен" else "очередь ${candidate.queue_length}", false, dim = !candidate.free_slot)
                         Tag("${formatBytes(candidate.upload_speed.toLong())}/с", false, dim = true)
-                        Tag(candidate.username, false, dim = true)
                     }
                     if (expanded == key) {
+                        Text(candidate.username, color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 8.dp))
                         candidate.tracks.forEachIndexed { index, track ->
                             Text("${index + 1}. $track", color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 4.dp))
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    PonosButton(if (isQueued) "В загрузках" else if (local) "Скачать на телефон" else "Скачать", if (isQueued) "check" else "download", accent = !isQueued, enabled = !isQueued) {
-                        if (local) {
-                            val files = ru.ponos.music.data.local.LocalSoulseek.cachedFiles(candidate.username, candidate.directory)
-                            ru.ponos.music.data.local.PhoneDownloads.addSoulseek(candidate.username, candidate.directory, listOf(candidate.parent, candidate.name).filter { it.isNotBlank() }.joinToString(" — "), files)
-                            queued = queued + key
-                            return@PonosButton
-                        }
-                        scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) { Api.soulseekDownload(candidate.username, candidate.directory, null) }
-                                queued = queued + key
-                            } catch (e: Exception) {
-                                error = e.message
-                            }
                         }
                     }
                 }
@@ -537,21 +619,35 @@ private fun SoulseekPanel() {
 }
 
 @Composable
+private fun RoundAction(icon: String, accent: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (accent && enabled) Accent else Surface1)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        PIcon(icon, 20.dp, if (accent && enabled) ru.ponos.music.ui.theme.OnAccent else TextFaint)
+    }
+}
+
+@Composable
 private fun TargetSelector() {
     val online by ru.ponos.music.data.ServerStatus.online
     val target = ru.ponos.music.data.AppSettings.downloadTarget
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text("Куда качать", color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ru.ponos.music.ui.library.Chip("На ПК", online && target == "pc") {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Качать", color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.padding(end = 4.dp))
+            ru.ponos.music.ui.library.Chip("на ПК", online && target == "pc") {
                 ru.ponos.music.data.AppSettings.downloadTarget = "pc"
             }
-            ru.ponos.music.ui.library.Chip("На телефон", !online || target == "phone") {
+            ru.ponos.music.ui.library.Chip("на телефон", !online || target == "phone") {
                 ru.ponos.music.data.AppSettings.downloadTarget = "phone"
             }
         }
         if (!online) {
-            Text("ПК недоступен — торренты, YouTube и Soulseek качаются прямо на телефон", color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 6.dp))
+            Text("ПК недоступен — всё качается на телефон", color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
