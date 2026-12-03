@@ -484,11 +484,15 @@ private class LibraryResults(val artists: List<ArtistEntry>, val albums: List<Al
 
 @Composable
 fun LibrarySearch(query: String, albums: List<AlbumEntry>, onYoutube: () -> Unit) {
-    val results by produceState<LibraryResults?>(null, query) {
+    val results by produceState<LibraryResults?>(null, query, albums) {
         delay(200)
         value = searchLibrary(query, albums)
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(results) {
+        listState.scrollToItem(0)
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         val data = results
         if (data != null) {
             if (data.artists.isEmpty() && data.albums.isEmpty() && data.tracks.isEmpty()) {
@@ -504,13 +508,13 @@ fun LibrarySearch(query: String, albums: List<AlbumEntry>, onYoutube: () -> Unit
                     }
                 }
             }
-            if (data.tracks.isNotEmpty()) {
-                item(key = "tracks-title") { SectionTitle("Треки") }
-                trackItems(data.tracks, showCover = true, showAlbum = true, numbers = false, keyPrefix = "search")
-            }
             if (data.albums.isNotEmpty()) {
                 item(key = "albums-title") { SectionTitle("Альбомы") }
                 albumRows(data.albums, "search-albums")
+            }
+            if (data.tracks.isNotEmpty()) {
+                item(key = "tracks-title") { SectionTitle("Треки") }
+                trackItems(data.tracks, showCover = true, showAlbum = true, numbers = false, keyPrefix = "search")
             }
         }
         if (query.length >= 3) {
