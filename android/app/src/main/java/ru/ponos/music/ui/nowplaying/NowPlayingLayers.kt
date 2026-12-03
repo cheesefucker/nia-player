@@ -64,7 +64,8 @@ private const val WALL_LINE_GAP = 0.95f
 private const val BACKDROP_SCALE = 0.035f
 private const val BACKDROP_MIX = 0.216f
 private const val SHAPE_RESOLUTION = 0.5f
-private const val BAR_SLICES = 24
+private const val BARS_FADE_START = 0.18f
+private const val BARS_FADE_END = 0.52f
 private const val PAGE_BACKDROP_ALPHA = 0.34f
 private const val BAND_BASE = 100f
 private const val BAND_MAX_LINES = 3
@@ -172,55 +173,36 @@ fun SpectrumBars(
     }
     val from = lerp(base, if (colors.isEmpty()) accent else Color(colors.first()), 0.22f)
     val to = lerp(base, if (colors.isEmpty()) accent else Color(colors.last()), 0.22f)
-    val slices = remember(from, to) { barSlices(from, to) }
-    Canvas(modifier.fillMaxSize().graphicsLayer()) {
+    Canvas(modifier.fillMaxSize().graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)) {
         tick.intValue
-        drawBars(meter.levels, slices, maxHeight)
+        drawBars(meter.levels, from, to, maxHeight)
+        drawRect(
+            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                (1f - BARS_FADE_END) to Color.Transparent,
+                (1f - BARS_FADE_START) to Color.Black,
+            ),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
     }
 }
 
-private fun DrawScope.drawBars(levels: FloatArray, slices: List<Color>, maxHeight: Float) {
+private fun DrawScope.drawBars(levels: FloatArray, from: Color, to: Color, maxHeight: Float) {
     val count = levels.size
     val width = size.width
     val height = size.height
     val padding = width * 0.011f
     val gap = width * 0.022f
     val barWidth = (width - padding * 2 - gap * (count - 1)) / count
-    val sliceHeight = height / BAR_SLICES
     for (i in 0 until count) {
         val level = max(BarsMeter.MIN_LEVEL, levels[i] * maxHeight)
         val top = height - height * level
         val x = padding + i * (barWidth + gap)
-        for (s in slices.indices) {
-            val sliceBottom = height - s * sliceHeight
-            if (sliceBottom <= top) {
-                break
-            }
-            val y = max(top, sliceBottom - sliceHeight)
-            drawRect(
-                color = slices[s],
-                topLeft = androidx.compose.ui.geometry.Offset(x, y),
-                size = Size(barWidth, sliceBottom - y + 0.5f),
-            )
-        }
+        drawRect(
+            brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(to, from), startY = top, endY = height),
+            topLeft = androidx.compose.ui.geometry.Offset(x, top),
+            size = Size(barWidth, height - top),
+        )
     }
-}
-
-private fun barSlices(from: Color, to: Color): List<Color> {
-    val result = ArrayList<Color>()
-    for (s in 0 until BAR_SLICES) {
-        val t = (s + 0.5f) / BAR_SLICES
-        val alpha = when {
-            t <= 0.18f -> 1f
-            t >= 0.52f -> 0f
-            else -> (0.52f - t) / (0.52f - 0.18f)
-        }
-        if (alpha <= 0f) {
-            break
-        }
-        result.add(lerp(from, to, t).copy(alpha = alpha))
-    }
-    return result
 }
 
 private class BackdropLayers(
@@ -429,7 +411,7 @@ fun BandLine(
         Box(Modifier.fillMaxSize()) {
             val ready = bitmaps ?: return@Box
             for (band in 0 until BandMeter.BANDS) {
-                val tint = bandTint(tints, band) ?: continue
+                val tint = bandTint(tints, band) ?: accent
                 Image(
                     bitmap = ready.ghost,
                     contentDescription = null,
