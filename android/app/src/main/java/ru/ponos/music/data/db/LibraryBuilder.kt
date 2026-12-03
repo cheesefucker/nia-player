@@ -162,6 +162,7 @@ object LibraryBuilder {
         val isLocal: Boolean,
         val remoteId: Long?,
         val path: String,
+        val albumDir: String,
     ) {
         fun albumArtistCredit(): String = albumArtist ?: artist
     }
@@ -177,6 +178,7 @@ object LibraryBuilder {
 
         private class Draft(
             val key: String,
+            val dir: String,
             var title: String,
             var credit: String,
             var year: Int?,
@@ -193,11 +195,12 @@ object LibraryBuilder {
             val drafts = LinkedHashMap<String, Draft>()
             for (track in tracks) {
                 val credit = track.albumArtistCredit()
-                val key = albumKey(credit, track.album)
+                val key = albumKey(track.albumDir, track.album)
                 var draft = drafts[key]
                 if (draft == null) {
                     draft = Draft(
                         key = key,
+                        dir = track.albumDir,
                         title = track.album,
                         credit = credit,
                         year = track.year,
@@ -218,6 +221,8 @@ object LibraryBuilder {
                     credits.merge(track.albumArtistCredit(), 1, Int::plus)
                 }
                 draft.credit = credits.entries.maxByOrNull { it.value }?.key ?: draft.credit
+                val years = draft.tracks.mapNotNull { it.year }
+                draft.year = years.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
             }
 
             for (draft in drafts.values) {
@@ -281,7 +286,7 @@ object LibraryBuilder {
                 draft.groupKey = if (group.startsWith("album:")) "g:" + group.substring(6) else group
             }
 
-            val written = writeArtists(artistNames)
+            writeArtists(artistNames)
             val albumIds = writeAlbums(drafts)
             val artistIds = db.artistIds()
             writeAlbumArtists(drafts, albumIds, artistIds)
@@ -313,7 +318,7 @@ object LibraryBuilder {
                 val clusters = HashMap<String, MutableList<MutableList<TrackInfo>>>()
                 val ordered = group.flatMap { d -> d.tracks }.sortedWith(
                     compareByDescending<TrackInfo> { trackQuality(it) }
-                        .thenBy { trackAlbum[it.id] == best.key }
+                        .thenBy { if (trackAlbum[it.id] == best.key) 0 else 1 }
                         .thenBy { it.id },
                 )
                 for (track in ordered) {
@@ -362,62 +367,71 @@ object LibraryBuilder {
             )
         }
 
-        private fun writeArtists(artistNames: Map<String, Map<String, Int>>): Int {
-            db.deleteTableRows("artists")
-            val values = ArrayList<ContentValues>()
+        private fun writeArtists(artistNames: Map<String, Map<String, Int>>) {
+            val existing = db.artistIds()
+            val inserts = ArrayList<ContentValues>()
             for ((key, names) in artistNames) {
                 val name = names.entries.maxByOrNull { it.value }?.key ?: key
-                values.add(
-                    ContentValues().apply {
-                        put("key", key)
-                        put("name", name)
-                        put("search", normalize(name))
-                    }
-                )
+                val values = ContentValues().apply {
+                    put("key", key)
+                    put("name", name)
+                    put("search", normalize(name))
+                }
+                val id = existing[key]
+                if (id != null) {
+                    db.writableDatabase.update("artists", values, "id = ?", arrayOf(id.toString()))
+                } else {
+                    inserts.add(values)
+                }
             }
-            db.insertAll("artists", values)
-            return values.size
+            db.insertAll("artists", inserts)
+            for ((key, id) in existing) {
+                if (key !in artistNames) {
+                    db.writableDatabase.delete("artists", "id = ?", arrayOf(id.toString()))
+                }
+            }
         }
 
         private fun writeAlbums(drafts: Map<String, Draft>): Map<String, Long> {
             val ids = HashMap<String, Long>()
             val existing = db.albumIdsByKey()
-            val toDelete = ArrayList<String>()
+            val pcCovers = db.pcCoverIndex()
             for ((key, draft) in drafts) {
-                val search = normalize(draft.title + " " + (draft.displayCredit.ifEmpty { draft.credit }))
+                val credit = draft.displayCredit.ifEmpty { draft.credit }
+                val cover = resolveCover(draft, pcCovers)
+                val values = ContentValues().apply {
+                    put("title", draft.title)
+                    put("artist_credit", credit)
+                    if (draft.year != null) put("year", draft.year) else putNull("year")
+                    put("group_key", draft.groupKey)
+                    put("quality", draft.quality)
+                    put("search", normalize(draft.title + " " + credit))
+                    if (cover != null) put("cover_path", cover) else putNull("cover_path")
+                }
                 val found = existing[key]
                 if (found != null) {
+                    db.writableDatabase.update("albums", values, "id = ?", arrayOf(found.toString()))
                     ids[key] = found
                 } else {
-                    val id = db.insertRow(
-                        "albums",
-                        ContentValues().apply {
-                            put("key", key)
-                            put("title", draft.title)
-                            put("artist_credit", draft.displayCredit.ifEmpty { draft.credit })
-                            if (draft.year != null) put("year", draft.year) else putNull("year")
-                            put("group_key", draft.groupKey)
-                            put("quality", draft.quality)
-                            put("added_at", draft.addedAt)
-                            put("search", search)
-                        },
-                    )
-                    ids[key] = id
+                    values.put("key", key)
+                    values.put("added_at", draft.addedAt)
+                    ids[key] = db.insertRow("albums", values)
                 }
             }
-            for (key in existing.keys) {
-                if (!ids.containsKey(key)) {
-                    toDelete.add(key)
-                }
-            }
-            db.deleteAlbums(toDelete.toSet())
-            for (key in drafts.keys) {
-                val cover = db.coverForAlbum(key)
-                if (cover != null) {
-                    db.updateAlbumCover(key, cover)
-                }
-            }
+            db.deleteAlbums(existing.keys.filter { it !in ids }.toSet())
+            ru.ponos.music.data.scan.CoverExtractor.pruneCache(db.appContext, drafts.keys)
             return ids
+        }
+
+        private fun resolveCover(draft: Draft, pcCovers: Map<String, String>): String? {
+            val sample = draft.tracks.firstOrNull { java.io.File(it.path).exists() }?.let { java.io.File(it.path) }
+            val legacy = draft.tracks.map { albumKey(it.albumArtistCredit(), it.album) }.distinct()
+            val found = ru.ponos.music.data.scan.CoverExtractor.resolve(db.appContext, draft.key, legacy, sample, java.io.File(draft.dir))
+            if (found != null) {
+                return found
+            }
+            val pc = pcCovers[albumMergeKey(draft.credit, draft.title)] ?: pcCovers[compact(draft.title)]
+            return pc?.takeIf { java.io.File(it).exists() }
         }
 
         private fun writeAlbumArtists(
@@ -475,17 +489,23 @@ object LibraryBuilder {
 
         private fun readTracks(): List<TrackInfo> {
             return db.rawQuery(
-                "SELECT id, title, artist, album, album_artist, year, duration, format, bitrate, sample_rate, bit_depth, added_at, is_local, remote_id, path FROM tracks",
+                "SELECT id, title, artist, album, album_artist, year, duration, format, bitrate, sample_rate, bit_depth, added_at, is_local, remote_id, path, album_dir FROM tracks",
             ).use { c ->
                 val result = ArrayList<TrackInfo>()
                 while (c.moveToNext()) {
+                    val path = c.getString(14) ?: ""
+                    val albumDir = if (c.isNull(15)) {
+                        java.io.File(path).parentFile?.let { ru.ponos.music.data.scan.LocalScanner.albumDirOf(it).absolutePath } ?: ""
+                    } else {
+                        c.getString(15)
+                    }
                     result.add(
                         TrackInfo(
                             id = c.getLong(0),
                             title = c.getString(1) ?: "",
-                            artist = c.getString(2) ?: "",
-                            album = c.getString(3) ?: "",
-                            albumArtist = if (c.isNull(4)) null else c.getString(4),
+                            artist = ru.ponos.music.data.scan.TextFix.cleanArtist(c.getString(2)) ?: "",
+                            album = ru.ponos.music.data.scan.TextFix.clean(c.getString(3)) ?: "",
+                            albumArtist = ru.ponos.music.data.scan.TextFix.cleanArtist(if (c.isNull(4)) null else c.getString(4)),
                             year = if (c.isNull(5)) null else c.getInt(5),
                             duration = if (c.isNull(6)) null else c.getDouble(6),
                             format = if (c.isNull(7)) null else c.getString(7),
@@ -495,7 +515,8 @@ object LibraryBuilder {
                             addedAt = c.getLong(11),
                             isLocal = c.getInt(12) == 1,
                             remoteId = if (c.isNull(13)) null else c.getLong(13),
-                            path = c.getString(14) ?: "",
+                            path = path,
+                            albumDir = albumDir,
                         )
                     )
                 }

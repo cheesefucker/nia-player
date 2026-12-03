@@ -107,11 +107,14 @@ fun SettingsScreen() {
 
     fun rescanMusicDir() {
         scope.launch {
-            val scan = withContext(Dispatchers.IO) {
-                val existing = App.db.existingLocalSignatures()
-                LocalScanner.scanDir(LocalScanner.defaultMusicDir, context, existing)
+            importState = ImportState(0, 1, "Сканирую Music…")
+            val result = withContext(Dispatchers.IO) {
+                ru.ponos.music.data.scan.LibraryScan.run(context, full = true) { progress ->
+                    importState = ImportState(progress.done, progress.total, progress.name)
+                }
             }
-            runImport(scan.items)
+            importState = null
+            Toast.makeText(context, "Папок: ${result.groups}, треков прочитано: ${result.read}, удалено: ${result.removed}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -178,7 +181,17 @@ fun SettingsScreen() {
         }
         item {
             SettingsCard("Библиотека телефона") {
-                Muted("Музыка берётся из папки Music. Новые файлы добавляются при запуске приложения.")
+                Muted("Музыка берётся из папки Music прямо на месте, без копирования. Новые файлы добавляются при запуске приложения.")
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && !android.os.Environment.isExternalStorageManager()) {
+                    Muted("Чтобы читать .cue (альбомы одним файлом) и обложки из папок, дай приложению доступ ко всем файлам.")
+                    ru.ponos.music.ui.library.PonosButton("Дать доступ к файлам") {
+                        val intent = Intent(
+                            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            Uri.parse("package:" + context.packageName),
+                        )
+                        runCatching { context.startActivity(intent) }
+                    }
+                }
                 androidx.compose.foundation.layout.FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -34,6 +34,53 @@ object CoverExtractor {
         }
     }
 
+    fun resolve(context: Context, albumKey: String, legacyKeys: List<String>, sample: File?, albumDir: File?): String? {
+        val target = cacheFile(context, albumKey)
+        if (target.exists() && target.length() > 0) {
+            return target.absolutePath
+        }
+        val data = sample?.let { embedded(context, it) }
+            ?: findFolderImage(albumDir)
+            ?: sample?.parentFile?.takeIf { it != albumDir }?.let { findFolderImage(it) }
+        if (data != null) {
+            return runCatching {
+                target.outputStream().use { it.write(data) }
+                target.absolutePath
+            }.getOrNull()
+        }
+        for (legacy in legacyKeys) {
+            val file = cacheFile(context, legacy)
+            if (file.exists() && file.length() > 0 && legacy != albumKey) {
+                return runCatching {
+                    file.copyTo(target, overwrite = true)
+                    target.absolutePath
+                }.getOrNull()
+            }
+        }
+        return null
+    }
+
+    fun pruneCache(context: Context, keep: Set<String>) {
+        val files = coversRoot(context).listFiles() ?: return
+        for (file in files) {
+            if (file.name.endsWith(".img") && file.name.removeSuffix(".img") !in keep) {
+                file.delete()
+            }
+        }
+    }
+
+    private fun embedded(context: Context, file: File): ByteArray? {
+        val retriever = android.media.MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, android.net.Uri.fromFile(file))
+            retriever.embeddedPicture
+        } catch (e: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
     private fun findFolderImage(dir: File?): ByteArray? {
         if (dir == null || !dir.isDirectory) return null
         val images = imagesIn(dir)

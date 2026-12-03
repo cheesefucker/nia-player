@@ -11,7 +11,7 @@ import ru.ponos.music.data.scan.CoverExtractor
 class LocalDb(context: Context) :
     android.database.sqlite.SQLiteOpenHelper(context.applicationContext, "ponos_local.db", null, DB_VERSION) {
 
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -33,7 +33,11 @@ class LocalDb(context: Context) :
                 album_key TEXT,
                 album_id INTEGER,
                 duplicate_of INTEGER,
-                path TEXT UNIQUE,
+                path TEXT,
+                source TEXT,
+                album_dir TEXT,
+                clip_start REAL,
+                clip_end REAL,
                 size INTEGER DEFAULT 0,
                 mtime INTEGER DEFAULT 0,
                 added_at INTEGER DEFAULT 0,
@@ -121,6 +125,8 @@ class LocalDb(context: Context) :
             """
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_tracks_album ON tracks(album_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_tracks_source ON tracks(source)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_tracks_path ON tracks(path)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_tracks_dup ON tracks(duplicate_of)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_tracks_added ON tracks(added_at)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_tracks_title ON tracks(title)")
@@ -134,6 +140,10 @@ class LocalDb(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion >= 2) {
+            migrateTracksV3(db)
+            return
+        }
         db.execSQL("DROP TABLE IF EXISTS tracks")
         db.execSQL("DROP TABLE IF EXISTS albums")
         db.execSQL("DROP TABLE IF EXISTS artists")
@@ -142,6 +152,21 @@ class LocalDb(context: Context) :
         db.execSQL("DROP TABLE IF EXISTS pc_tracks")
         db.execSQL("DROP TABLE IF EXISTS pc_albums")
         onCreate(db)
+    }
+
+    private fun migrateTracksV3(db: SQLiteDatabase) {
+        val columns = "id, title, artist, album, album_artist, year, track_no, disc_no, duration, format, bitrate, " +
+            "sample_rate, bit_depth, album_key, album_id, duplicate_of, path, size, mtime, added_at, cover_path, is_local, remote_id, pushed"
+        db.execSQL("ALTER TABLE tracks RENAME TO tracks_v2")
+        db.execSQL("DROP INDEX IF EXISTS idx_tracks_album")
+        db.execSQL("DROP INDEX IF EXISTS idx_tracks_dup")
+        db.execSQL("DROP INDEX IF EXISTS idx_tracks_added")
+        db.execSQL("DROP INDEX IF EXISTS idx_tracks_title")
+        db.execSQL("DROP INDEX IF EXISTS idx_tracks_artist")
+        db.execSQL("DROP INDEX IF EXISTS idx_tracks_album_key")
+        onCreate(db)
+        db.execSQL("INSERT INTO tracks ($columns) SELECT $columns FROM tracks_v2")
+        db.execSQL("DROP TABLE tracks_v2")
     }
 
     data class ImportedAudio(
@@ -160,7 +185,145 @@ class LocalDb(context: Context) :
         val bitDepth: Int?,
         val size: Long = 0L,
         val mtime: Long = 0L,
+        val source: String? = null,
+        val albumDir: String? = null,
+        val clipStart: Double? = null,
+        val clipEnd: Double? = null,
     )
+
+    class ScannedSource(val id: Long, val mtime: Long)
+
+    fun scannedSources(rootPrefix: String): Map<String, ScannedSource> =
+        rawQuery("SELECT id, source, mtime FROM tracks WHERE source IS NOT NULL AND source LIKE ?", arrayOf("$rootPrefix%")).use { c ->
+            val map = HashMap<String, ScannedSource>()
+            while (c.moveToNext()) {
+                map[c.getString(1)] = ScannedSource(c.getLong(0), c.getLong(2))
+            }
+            map
+        }
+
+    fun upsertScanned(items: List<ImportedAudio>, known: Map<String, ScannedSource>): Int {
+        val db = writableDatabase
+        var written = 0
+        db.beginTransaction()
+        try {
+            for (item in items) {
+                val file = item.sourceFile ?: continue
+                val source = item.source ?: file.absolutePath
+                val values = scannedValues(item, file)
+                values.put("source", source)
+                val existing = known[source]
+                if (existing != null) {
+                    db.update("tracks", values, "id = ?", arrayOf(existing.id.toString()))
+                } else {
+                    val adopted = if (item.clipStart == null) adoptCopy(db, file) else null
+                    if (adopted != null) {
+                        db.update("tracks", values, "id = ?", arrayOf(adopted.toString()))
+                    } else {
+                        values.put("added_at", System.currentTimeMillis())
+                        values.put("is_local", 1)
+                        values.put("pushed", 0)
+                        db.insert("tracks", null, values)
+                    }
+                }
+                written++
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return written
+    }
+
+    private fun scannedValues(item: ImportedAudio, file: File): ContentValues {
+        return ContentValues().apply {
+            put("title", item.title)
+            put("artist", item.artist)
+            put("album", item.album)
+            if (item.albumArtist != null) put("album_artist", item.albumArtist) else putNull("album_artist")
+            if (item.year != null) put("year", item.year) else putNull("year")
+            if (item.trackNo != null) put("track_no", item.trackNo) else putNull("track_no")
+            if (item.discNo != null) put("disc_no", item.discNo) else putNull("disc_no")
+            put("duration", item.duration)
+            put("format", file.extension.lowercase())
+            if (item.bitrate != null) put("bitrate", item.bitrate) else putNull("bitrate")
+            if (item.sampleRate != null) put("sample_rate", item.sampleRate) else putNull("sample_rate")
+            if (item.bitDepth != null) put("bit_depth", item.bitDepth) else putNull("bit_depth")
+            put("path", file.absolutePath)
+            if (item.albumDir != null) put("album_dir", item.albumDir) else putNull("album_dir")
+            if (item.clipStart != null) put("clip_start", item.clipStart) else putNull("clip_start")
+            if (item.clipEnd != null) put("clip_end", item.clipEnd) else putNull("clip_end")
+            put("size", item.size)
+            put("mtime", item.mtime)
+            putNull("cover_path")
+        }
+    }
+
+    private fun libraryCopyPrefix(): String {
+        return File(appContext.filesDir, "library").absolutePath + "/"
+    }
+
+    private fun adoptCopy(db: SQLiteDatabase, file: File): Long? {
+        val args = arrayOf(file.length().toString(), file.lastModified().toString(), libraryCopyPrefix() + "%")
+        val found = db.rawQuery(
+            "SELECT id, path FROM tracks WHERE source IS NULL AND is_local = 1 AND size = ? AND mtime = ? AND path LIKE ? LIMIT 1",
+            args,
+        ).use { c -> if (c.moveToFirst()) c.getLong(0) to c.getString(1) else null } ?: return null
+        val copy = File(found.second)
+        if (copy.absolutePath != file.absolutePath) {
+            copy.delete()
+        }
+        return found.first
+    }
+
+    fun purgeCopies(signatures: Set<String>): Int {
+        val db = writableDatabase
+        val doomed = ArrayList<Pair<Long, String>>()
+        db.rawQuery(
+            "SELECT id, path, size, mtime FROM tracks WHERE source IS NULL AND is_local = 1 AND path LIKE ?",
+            arrayOf(libraryCopyPrefix() + "%"),
+        ).use { c ->
+            while (c.moveToNext()) {
+                if ("${c.getLong(2)}:${c.getLong(3)}" in signatures) {
+                    doomed.add(c.getLong(0) to c.getString(1))
+                }
+            }
+        }
+        for ((id, path) in doomed) {
+            File(path).delete()
+            db.delete("tracks", "id = ?", arrayOf(id.toString()))
+        }
+        pruneEmptyDirs(File(appContext.filesDir, "library"))
+        return doomed.size
+    }
+
+    private fun pruneEmptyDirs(dir: File) {
+        val children = dir.listFiles() ?: return
+        for (child in children) {
+            if (child.isDirectory) {
+                pruneEmptyDirs(child)
+                if (child.listFiles()?.isEmpty() == true) {
+                    child.delete()
+                }
+            }
+        }
+    }
+
+    fun deleteTracksByIds(ids: Collection<Long>) {
+        if (ids.isEmpty()) {
+            return
+        }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (id in ids) {
+                db.delete("tracks", "id = ?", arrayOf(id.toString()))
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
 
     class ImportProgress(val current: Int, val total: Int, val title: String)
 
@@ -194,13 +357,15 @@ class LocalDb(context: Context) :
                     } else {
                         extensionFromUri(uri)
                     }
-                    val dir = File(File(File(appContext.filesDir, "library"), safe(item.artist)), safe(item.album)).also { it.mkdirs() }
-                    val name = when (item.trackNo) {
-                        null -> safe(item.title) + ext
+                    val dir = File(File(File(appContext.filesDir, "library"), safe(item.albumArtist ?: item.artist)), safe(item.album)).also { it.mkdirs() }
+                    val name = when {
+                        item.clipStart != null && file != null -> safe(file.name)
+                        item.trackNo == null -> safe(item.title) + ext
                         else -> "%02d".format(item.trackNo) + " " + safe(item.title) + ext
                     }
                     val target = File(dir, name)
-                    if (file != null && isUnchangedLocal(file, target, db)) {
+                    val sharedImage = item.clipStart != null && file != null && target.exists() && target.length() == file.length()
+                    if (item.clipStart == null && file != null && isUnchangedLocal(file, target, db)) {
                         db.update(
                             "tracks",
                             ContentValues().apply {
@@ -221,8 +386,12 @@ class LocalDb(context: Context) :
                             if (stream == null) throw Exception("не удалось открыть файл")
                             sourceInput = stream
                         }
-                        sourceInput.use { inStream ->
-                            target.outputStream().use { output -> inStream.copyTo(output) }
+                        if (!sharedImage) {
+                            sourceInput.use { inStream ->
+                                target.outputStream().use { output -> inStream.copyTo(output) }
+                            }
+                        } else {
+                            sourceInput.close()
                         }
                         val values = ContentValues().apply {
                             put("title", item.title)
@@ -241,6 +410,9 @@ class LocalDb(context: Context) :
                             putNull("album_id")
                             putNull("duplicate_of")
                             put("path", target.absolutePath)
+                            put("album_dir", dir.absolutePath)
+                            if (item.clipStart != null) put("clip_start", item.clipStart) else putNull("clip_start")
+                            if (item.clipEnd != null) put("clip_end", item.clipEnd) else putNull("clip_end")
                             put("size", if (item.size > 0) item.size else target.length())
                             put("mtime", if (item.mtime > 0) item.mtime else target.lastModified())
                             put("added_at", System.currentTimeMillis())
@@ -249,7 +421,7 @@ class LocalDb(context: Context) :
                             put("pushed", 0)
                         }
                         val args = arrayOf(item.album, item.artist, item.title)
-                        val rowsUpdated = db.update("tracks", values, "album = ? AND artist = ? AND title = ?", args)
+                        val rowsUpdated = db.update("tracks", values, "album = ? AND artist = ? AND title = ? AND source IS NULL", args)
                         if (rowsUpdated > 0) {
                             updated++
                         } else {
@@ -336,8 +508,8 @@ class LocalDb(context: Context) :
     fun deleteTrack(localTrackId: Long) {
         val db = writableDatabase
         val args = arrayOf(localTrackId.toString())
-        db.rawQuery("SELECT path FROM tracks WHERE id = ?", args).use { c ->
-            if (c.moveToFirst()) {
+        db.rawQuery("SELECT path, source FROM tracks WHERE id = ?", args).use { c ->
+            if (c.moveToFirst() && c.isNull(1)) {
                 File(c.getString(0)).delete()
             }
         }
@@ -623,7 +795,7 @@ class LocalDb(context: Context) :
         )
     }
 
-    fun localTracksToPush(): List<LocalTrack> = trackQuery("t.is_local = 1 AND t.pushed = 0", null, "t.added_at")
+    fun localTracksToPush(): List<LocalTrack> = trackQuery("t.is_local = 1 AND t.pushed = 0 AND t.clip_start IS NULL", null, "t.added_at")
 
     fun localStats(): LocalStats {
         rawQuery("SELECT COUNT(*), COALESCE(SUM(duration), 0), COALESCE(SUM(size), 0) FROM tracks").use { c ->
@@ -679,8 +851,6 @@ class LocalDb(context: Context) :
         val args = keys.toTypedArray()
         db.delete("album_artists", "album_id IN (SELECT id FROM albums WHERE key IN (" +
             keys.joinToString(",") { "?" } + "))", args)
-        db.delete("tracks", "album_id IN (SELECT id FROM albums WHERE key IN (" +
-            keys.joinToString(",") { "?" } + "))", args)
         db.delete("albums", "key IN (" + keys.joinToString(",") { "?" } + ")", args)
     }
 
@@ -716,6 +886,52 @@ class LocalDb(context: Context) :
             }
             map
         }
+
+    fun localEditions(albumId: Long): List<ru.ponos.music.data.api.Edition> =
+        rawQuery(
+            """
+            SELECT a.id, a.title, a.year, a.is_primary, COUNT(t.id),
+                   GROUP_CONCAT(DISTINCT UPPER(t.format)), MAX(t.bit_depth), MAX(t.sample_rate), MIN(t.album_dir)
+            FROM albums a JOIN tracks t ON t.album_id = a.id
+            WHERE a.group_key = (SELECT group_key FROM albums WHERE id = ?)
+            GROUP BY a.id ORDER BY a.is_primary DESC, a.quality DESC, a.id
+            """,
+            arrayOf(albumId.toString()),
+        ).use { c ->
+            val result = ArrayList<Pair<ru.ponos.music.data.api.Edition, String?>>()
+            while (c.moveToNext()) {
+                result.add(
+                    ru.ponos.music.data.api.Edition(
+                        id = c.getLong(0),
+                        title = c.getString(1) ?: "",
+                        year = if (c.isNull(2)) null else c.getInt(2),
+                        is_primary = c.getInt(3),
+                        track_count = c.getInt(4),
+                        formats = c.getString(5),
+                        bit_depth = if (c.isNull(6)) null else c.getInt(6),
+                        sample_rate = if (c.isNull(7)) null else c.getInt(7),
+                    ) to c.getString(8),
+                )
+            }
+            val sameTitles = result.map { it.first.title.lowercase() }.distinct().size == 1
+            result.map { (edition, dir) ->
+                if (sameTitles && dir != null) edition.copy(title = java.io.File(dir).name.replace('_', ' ')) else edition
+            }
+        }
+
+    fun pcCoverIndex(): Map<String, String> {
+        val map = HashMap<String, String>()
+        rawQuery("SELECT title, artist, cover_path FROM pc_albums WHERE cover_path IS NOT NULL").use { c ->
+            while (c.moveToNext()) {
+                val title = c.getString(0) ?: ""
+                val artist = c.getString(1) ?: ""
+                val path = c.getString(2)
+                map[LibraryBuilder.albumMergeKey(artist, title)] = path
+                map.putIfAbsent(LibraryBuilder.compact(title), path)
+            }
+        }
+        return map
+    }
 
     fun albumIdsByKey(): Map<String, Long> =
         rawQuery("SELECT key, id FROM albums").use { c ->
@@ -828,7 +1044,8 @@ class LocalDb(context: Context) :
                 "t.format, t.path, t.size, t.mtime, t.added_at, " +
                 "COALESCE(t.cover_path, (SELECT b.cover_path FROM albums b WHERE b.id = t.album_id)), t.is_local, t.remote_id, " +
                 "t.pushed, t.album_id, t.bitrate, t.sample_rate, t.bit_depth, " +
-                "(SELECT aa.artist_id FROM album_artists aa WHERE aa.album_id = t.album_id ORDER BY aa.position LIMIT 1) " +
+                "(SELECT aa.artist_id FROM album_artists aa WHERE aa.album_id = t.album_id ORDER BY aa.position LIMIT 1), " +
+                "t.clip_start, t.clip_end " +
                 "FROM tracks t",
         )
         if (where != null) {
@@ -862,6 +1079,8 @@ class LocalDb(context: Context) :
                         sampleRate = if (c.isNull(19)) null else c.getInt(19),
                         bitDepth = if (c.isNull(20)) null else c.getInt(20),
                         artistId = if (c.isNull(21)) null else c.getLong(21),
+                        clipStart = if (c.isNull(22)) null else c.getDouble(22),
+                        clipEnd = if (c.isNull(23)) null else c.getDouble(23),
                     )
                 )
             }
@@ -877,13 +1096,13 @@ class LocalDb(context: Context) :
         writableDatabase.rawQuery(sql, args)
 
     companion object {
-        const val DB_VERSION = 2
+        const val DB_VERSION = 3
 
         val AUDIO_EXTENSIONS = setOf(
             "mp3", "ogg", "flac", "m4a", "wav", "opus", "aac", "aiff", "wma", "mka",
         )
 
-        private fun safe(name: String): String =
+        fun safe(name: String): String =
             name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifEmpty { "unknown" }.take(150)
 
         private fun extensionFromUri(uri: Uri?): String = extensionFromName(uri?.lastPathSegment ?: "audio")
@@ -942,6 +1161,8 @@ class LocalDb(context: Context) :
         val sampleRate: Int?,
         val bitDepth: Int?,
         val artistId: Long? = null,
+        val clipStart: Double? = null,
+        val clipEnd: Double? = null,
     ) {
         fun uri(): String = "file://" + path
     }

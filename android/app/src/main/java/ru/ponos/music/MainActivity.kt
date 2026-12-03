@@ -86,9 +86,15 @@ import ru.ponos.music.ui.theme.TextPrimary
 
 class MainActivity : ComponentActivity() {
 
-    private val storagePermissionLauncher: ActivityResultLauncher<String> =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
+    private val storagePermissionLauncher: ActivityResultLauncher<Array<String>> =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            if (ContextCompat.checkSelfPermission(this, storagePermission()) == PackageManager.PERMISSION_GRANTED) {
+                if (localScanDone && result.values.any { it }) {
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        App.db.rebuildLibrary()
+                        App.libraryTick.value++
+                    }
+                }
                 doLocalScan()
             }
         }
@@ -260,8 +266,13 @@ class MainActivity : ComponentActivity() {
             }
             "settings" -> App.navigate(NavTarget.Settings)
             "back" -> App.pop()
-            "album" -> App.db.localAlbums().firstOrNull()?.let {
+            "album" -> App.db.localAlbums().firstOrNull { album -> album.title.contains(intent.getStringExtra("q").orEmpty(), ignoreCase = true) }?.let {
                 App.navigate(NavTarget.Album(id = it.id, title = it.title, artist = it.artist, cover = it.coverPath, local = true))
+                val index = intent.getIntExtra("i", -1)
+                if (index >= 0) {
+                    PlayerController.playQueue(App.toLocalPlayItems(App.db.localTracksByAlbum(it.id)), index)
+                    App.nowPlayingOpen.value = true
+                }
             }
             "artist" -> App.db.localArtists().firstOrNull { it.albumCount > 1 }?.let {
                 App.navigate(NavTarget.Artist(id = it.id, name = it.name, cover = it.coverPath, local = true))
@@ -282,10 +293,21 @@ class MainActivity : ComponentActivity() {
         }
 
     private fun launchLocalScan() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && android.os.Environment.isExternalStorageManager()) {
+            doLocalScan()
+            return
+        }
+        val wanted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            arrayOf(android.Manifest.permission.READ_MEDIA_AUDIO, android.Manifest.permission.READ_MEDIA_IMAGES)
+        } else {
+            arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        val missing = wanted.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (ContextCompat.checkSelfPermission(this, storagePermission()) == PackageManager.PERMISSION_GRANTED) {
             doLocalScan()
-        } else {
-            storagePermissionLauncher.launch(storagePermission())
+        }
+        if (missing.isNotEmpty()) {
+            storagePermissionLauncher.launch(missing.toTypedArray())
         }
     }
 
@@ -298,22 +320,10 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
                 try {
-                    val existing = App.db.existingLocalSignatures()
-                    val scan = LocalScanner.scanDir(musicDir, this@MainActivity, existing) { progress ->
+                    val result = ru.ponos.music.data.scan.LibraryScan.run(this@MainActivity, musicDir) { progress ->
                         App.onScanProgress(progress)
                     }
-                    android.util.Log.i("LocalScan", "всего файлов: ${scan.total}, новых/изменённых: ${scan.items.size}")
-                    if (scan.items.isNotEmpty()) {
-                        val result = App.db.importTracks(scan.items) { progress ->
-                            App.onImportProgress(progress.total, progress.current, progress.title)
-                        }
-                        android.util.Log.i("LocalScan", "добавлено: ${result.added}, обновлено: ${result.updated}, пропущено: ${result.skipped}, ошибок: ${result.errors.size}")
-                        if (result.errors.isNotEmpty()) {
-                            android.util.Log.i("LocalScan", "первые ошибки: " + result.errors.take(5))
-                        }
-                    }
-                    App.db.rebuildLibrary()
-                    App.libraryTick.value++
+                    android.util.Log.i("LocalScan", "папок: ${result.groups}, прочитано: ${result.read}, удалено: ${result.removed}, копий заменено: ${result.adoptedCopies}")
                     android.util.Log.i("LocalScan", "библиотека пересобрана")
                 } catch (e: Exception) {
                     android.util.Log.e("LocalScan", "ошибка сканирования: " + e.message, e)

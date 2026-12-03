@@ -63,8 +63,6 @@ object PhoneDownloads {
     private const val TAG = "PhoneDownloads"
     private const val YOUTUBE_ALBUM_FALLBACK = "YouTube"
     private const val CHUNK_SIZE = 10L * 1024 * 1024
-    private const val UNKNOWN_ARTIST = "Неизвестный"
-    private const val UNKNOWN_ALBUM = "Без альбома"
 
     private val state = MutableStateFlow<List<PhoneJob>>(emptyList())
     val jobs: StateFlow<List<PhoneJob>> = state
@@ -441,70 +439,24 @@ object PhoneDownloads {
             }
         }
         patch(job.id) { it.copy(status = "importing", progress = 1.0, speed = null, note = null) }
-        val (fallbackArtist, fallbackAlbum) = guessArtistAlbum(directory)
-        importFolder(folder, fallbackArtist, fallbackAlbum)
+        importFolder(folder, directory.split('\\').lastOrNull { it.isNotBlank() })
         folder.deleteRecursively()
         if (audioFailed > 0) {
             patch(job.id) { it.copy(error = "не скачалось $audioFailed из $audioCount: ${lastError.orEmpty()}") }
         }
     }
 
-    private fun guessArtistAlbum(directory: String): Pair<String?, String?> {
-        val parts = directory.split('\\').filter { it.isNotBlank() }
-        val name = parts.lastOrNull() ?: return null to null
-        val parent = if (parts.size > 1) parts[parts.size - 2] else null
-        val cleaned = name.replace(Regex("""\s*[\[(][^\])]*(flac|mp3|kbps|bit|khz|web|cd|vinyl)[^\])]*[\])]""", RegexOption.IGNORE_CASE), "").trim()
-        val pieces = cleaned.split(" - ").map { it.trim() }.filter { it.isNotEmpty() }
-        if (pieces.size >= 2) {
-            val first = pieces.first()
-            if (first.matches(Regex("""\d{4}"""))) {
-                return parent to pieces.drop(1).joinToString(" - ")
-            }
-            val album = pieces.drop(1).joinToString(" - ").replace(Regex("""^\d{4}\s*-\s*"""), "")
-            return first to album
-        }
-        val album = cleaned.replace(Regex("""^[\[(]?\d{4}[\])]?\s*[-.]?\s*"""), "").ifBlank { cleaned }
-        return parent to album
-    }
-
-    private fun importFolder(folder: File, fallbackArtist: String? = null, fallbackAlbum: String? = null) {
-        val scan = LocalScanner.scanDir(folder, context, emptySet())
-        if (scan.items.isEmpty()) {
+    private fun importFolder(folder: File, nameHint: String? = null) {
+        val items = LocalScanner.scanFolder(context, folder, nameHint)
+        if (items.isEmpty()) {
             throw IllegalStateException("в раздаче нет аудиофайлов")
         }
-        val items = scan.items.map { item -> withFallback(item, fallbackArtist, fallbackAlbum) }
-        val result = App.db.importTracks(items) { }
+        val imported = items.map { it.copy(source = null, albumDir = null) }
+        val result = App.db.importTracks(imported) { }
         if (result.added + result.updated == 0 && result.errors.isNotEmpty()) {
             throw IllegalStateException(result.errors.first())
         }
         rebuild()
-    }
-
-    private fun withFallback(item: LocalDb.ImportedAudio, fallbackArtist: String?, fallbackAlbum: String?): LocalDb.ImportedAudio {
-        val file = item.sourceFile ?: return item
-        val artist = if (item.artist == UNKNOWN_ARTIST && fallbackArtist != null) fallbackArtist else item.artist
-        val album = if (item.album == UNKNOWN_ALBUM && fallbackAlbum != null) fallbackAlbum else item.album
-        var title = item.title
-        var trackNo = item.trackNo
-        if (title == file.nameWithoutExtension) {
-            val match = Regex("""^(?:\d-)?(\d{1,4})[\s._-]+(?:-\s*)?(.+)$""").find(title)
-            if (match != null) {
-                val digits = match.groupValues[1]
-                trackNo = trackNo ?: digits.toIntOrNull()?.let { if (digits.length > 2) it % 100 else it }
-                title = match.groupValues[2].trim()
-            }
-            val prefix = "$artist - "
-            if (title.startsWith(prefix, ignoreCase = true)) {
-                title = title.substring(prefix.length).trim()
-            }
-        }
-        if (artist == item.artist && album == item.album && title == item.title && trackNo == item.trackNo) {
-            return item
-        }
-        if (album != item.album || artist != item.artist) {
-            CoverExtractor.importCover(context, file, item.albumArtist ?: artist, album, null)
-        }
-        return item.copy(artist = artist, album = album, title = title, trackNo = trackNo)
     }
 
     private fun rebuild() {

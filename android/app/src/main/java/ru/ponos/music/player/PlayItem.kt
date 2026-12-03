@@ -39,6 +39,8 @@ data class PlayItem(
     val bitrate: Int? = null,
     val sampleRate: Int? = null,
     val bitDepth: Int? = null,
+    val clipStart: Double? = null,
+    val clipEnd: Double? = null,
 ) {
     val isYoutube: Boolean
         get() = source == Source.YOUTUBE
@@ -109,6 +111,8 @@ data class PlayItem(
                 bitrate = track.bitrate,
                 sampleRate = track.sampleRate,
                 bitDepth = track.bitDepth,
+                clipStart = track.clipStart,
+                clipEnd = track.clipEnd,
             )
         }
 

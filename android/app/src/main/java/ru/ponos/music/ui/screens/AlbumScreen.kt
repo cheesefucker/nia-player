@@ -66,6 +66,7 @@ private class AlbumPage(
     val currentId: Long,
     val more: List<AlbumEntry>,
     val moreArtist: String?,
+    val local: Boolean = false,
 )
 
 @Composable
@@ -114,7 +115,7 @@ private fun AlbumContent(page: AlbumPage) {
                             for (edition in page.editions) {
                                 Chip(editionLabel(edition), edition.id == page.currentId) {
                                     if (edition.id != page.currentId) {
-                                        App.navigate(NavTarget.Album(id = edition.id, title = edition.title, artist = "", cover = null))
+                                        App.navigate(NavTarget.Album(id = edition.id, title = edition.title, artist = "", cover = null, local = page.local))
                                     }
                                 }
                             }
@@ -223,10 +224,11 @@ private fun loadLocal(target: NavTarget.Album): AlbumPage {
         year = target.year ?: first?.year,
         items = tracks.map { PlayItem.fromLocal(it) },
         duration = tracks.sumOf { it.duration },
-        editions = emptyList(),
+        editions = App.db.localEditions(target.id),
         currentId = target.id,
         more = more,
         moreArtist = artists.firstOrNull()?.second,
+        local = true,
     )
 }
 

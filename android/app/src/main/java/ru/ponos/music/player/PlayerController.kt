@@ -540,12 +540,22 @@ object PlayerController {
             .setTrackNumber(item.trackNo)
             .setArtworkUri(artworkUri(item.cover))
             .build()
-        return MediaItem.Builder()
+        val builder = MediaItem.Builder()
             .setMediaId(item.key)
             .setUri(item.streamUri())
             .setMediaMetadata(metadata)
             .setTag(item)
-            .build()
+        val start = item.clipStart
+        if (item.source == Source.LOCAL && start != null) {
+            val clipping = MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs((start * 1000).toLong())
+            val end = item.clipEnd
+            if (end != null) {
+                clipping.setEndPositionMs((end * 1000).toLong())
+            }
+            builder.setClippingConfiguration(clipping.build())
+        }
+        return builder.build()
     }
 
     private fun artworkUri(cover: String?): Uri? {
