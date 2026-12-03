@@ -369,7 +369,22 @@ private fun RootContent() {
                         .fillMaxSize()
                         .graphicsLayer { alpha = if (onRoot) 1f else 0f },
                 ) { page ->
-                    ScreenFor(navEntries[page].target)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val raw = (pager.currentPage - page) + pager.currentPageOffsetFraction
+                                val distance = kotlin.math.abs(raw).coerceIn(0f, 1f)
+                                val eased = distance * distance * (3f - 2f * distance)
+                                val scale = 1f - PAGE_SCALE_DEPTH * eased
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = 1f - PAGE_FADE_DEPTH * eased
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (raw > 0f) 1f else 0f, 0.5f)
+                            },
+                    ) {
+                        ScreenFor(navEntries[page].target)
+                    }
                 }
                 if (!onRoot) {
                     Box(
@@ -443,6 +458,9 @@ private fun ScreenFor(target: NavTarget) {
         is NavTarget.YtmArtist -> ru.ponos.music.ui.screens.YtmArtistScreen(target)
     }
 }
+
+private const val PAGE_SCALE_DEPTH = 0.06f
+private const val PAGE_FADE_DEPTH = 0.45f
 
 private class NavEntry(val target: NavTarget, val label: String, val icon: String)
 
