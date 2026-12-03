@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.screens
 
+import ru.ponos.music.ui.library.screenPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -110,7 +111,7 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
         current?.status == "error" -> "Докачать"
         else -> "Скачать альбом"
     }
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item(key = "bar") { BackBar() }
         item(key = "header") {
             DetailHeader(

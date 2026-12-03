@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.screens
 
+import ru.ponos.music.ui.library.screenPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -65,10 +66,8 @@ fun ArtistsScreen() {
     val mosaic = remember(artists) { (artists ?: emptyList()).mapNotNull { it.cover }.take(16) }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-            contentPadding = PaddingValues(bottom = 24.dp),
+            Modifier.fillMaxSize(),
+            contentPadding = screenPadding(),
         ) {
             item(key = "title") { PageTitle("Артисты", if (artists != null) visible.size else null) }
             item(key = "filter") { FilterField(filter) { filter = it } }

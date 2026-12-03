@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -335,32 +337,32 @@ private fun RootContent() {
                     .fillMaxSize()
                     .padding(padding),
             ) {
-                ru.ponos.music.ui.search.PullToSearch(enabled = !searchOpen) {
-                val onRoot = stack.size == 1 && navEntries.any { it.target::class == current::class }
-                val libraryTick by App.libraryTick
-                val remoteAlbums by App.remoteAlbumsCache
-                val wallpaper by produceState(emptyList<String>(), libraryTick, remoteAlbums) {
-                    value = ru.ponos.music.ui.library.LibraryData.albums().mapNotNull { it.cover }.take(24)
-                }
-                BoxWithConstraints(
+            val onRoot = stack.size == 1 && navEntries.any { it.target::class == current::class }
+            val libraryTick by App.libraryTick
+            val remoteAlbums by App.remoteAlbumsCache
+            val wallpaper by produceState(emptyList<String>(), libraryTick, remoteAlbums) {
+                value = ru.ponos.music.ui.library.LibraryData.albums().mapNotNull { it.cover }.take(24)
+            }
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+                    .graphicsLayer { alpha = if (onRoot) 1f else 0f },
+            ) {
+                val widthPx = constraints.maxWidth.toFloat()
+                Box(
                     Modifier
-                        .fillMaxSize()
-                        .clipToBounds()
-                        .graphicsLayer { alpha = if (onRoot) 1f else 0f },
+                        .requiredWidth(maxWidth * 2)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            val progress = pager.currentPage + pager.currentPageOffsetFraction
+                            translationX = widthPx / 2f - progress / (navEntries.size - 1) * widthPx
+                        },
                 ) {
-                    val widthPx = constraints.maxWidth.toFloat()
-                    Box(
-                        Modifier
-                            .requiredWidth(maxWidth * 2)
-                            .fillMaxHeight()
-                            .graphicsLayer {
-                                val progress = pager.currentPage + pager.currentPageOffsetFraction
-                                translationX = widthPx / 2f - progress / (navEntries.size - 1) * widthPx
-                            },
-                    ) {
-                        ru.ponos.music.ui.library.ArtistMosaic(wallpaper, opacity = 0.18f, columns = 6, rows = 8)
-                    }
+                    ru.ponos.music.ui.library.ArtistMosaic(wallpaper, opacity = 0.18f, columns = 6, rows = 8)
                 }
+            }
+                ru.ponos.music.ui.search.PullToSearch(enabled = !searchOpen) {
                 HorizontalPager(
                     state = pager,
                     key = { navEntries[it].label },
@@ -406,6 +408,17 @@ private fun RootContent() {
                     }
                 }
                 }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                0f to Base.copy(alpha = 0.92f),
+                                1f to Base.copy(alpha = 0.55f),
+                            ),
+                        ),
+                )
                 AnimatedVisibility(
                     visible = searchOpen,
                     enter = slideInVertically(tween(280)) { -it / 4 } + fadeIn(tween(200)),
@@ -451,10 +464,10 @@ private fun ScreenFor(target: NavTarget) {
         is NavTarget.Albums -> AlbumsScreen()
         is NavTarget.Artists -> ArtistsScreen()
         is NavTarget.Search -> HomeScreen()
-        is NavTarget.More -> Box(Modifier.statusBarsPadding()) { MoreScreen() }
-        is NavTarget.Downloads -> Box(Modifier.statusBarsPadding()) { DownloadsScreen() }
-        is NavTarget.Settings -> Box(Modifier.statusBarsPadding()) { SettingsScreen() }
-        is NavTarget.Sync -> Box(Modifier.statusBarsPadding()) { SyncScreen() }
+        is NavTarget.More -> MoreScreen()
+        is NavTarget.Downloads -> DownloadsScreen()
+        is NavTarget.Settings -> SettingsScreen()
+        is NavTarget.Sync -> SyncScreen()
         is NavTarget.Album -> AlbumScreen(target)
         is NavTarget.Artist -> ArtistScreen(target)
         is NavTarget.YtmAlbum -> ru.ponos.music.ui.screens.YtmAlbumScreen(target)

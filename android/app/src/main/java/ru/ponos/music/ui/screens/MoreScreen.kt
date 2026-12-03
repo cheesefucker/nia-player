@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -30,7 +31,7 @@ import ru.ponos.music.ui.theme.TextPrimary
 
 @Composable
 fun MoreScreen() {
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         PageTitle("Ещё", null)
         MoreRow("sync", "Синхронизация", "Библиотека ПК на телефон и обратно") {
             App.navigate(NavTarget.Sync)

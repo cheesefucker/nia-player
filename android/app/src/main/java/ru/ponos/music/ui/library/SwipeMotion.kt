@@ -9,6 +9,8 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 
 private const val MAX_ANGLE = 45f
 private const val TOP_FACTOR = 0.6f
@@ -34,4 +36,12 @@ fun Modifier.swipeMotion(): Modifier = composed {
             rotationY = raw * MAX_ANGLE * (TOP_FACTOR + (BOTTOM_FACTOR - TOP_FACTOR) * depth)
             cameraDistance = CAMERA_DISTANCE * density
         }
+}
+
+@androidx.compose.runtime.Composable
+fun screenPadding(bottom: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(24f)): androidx.compose.foundation.layout.PaddingValues {
+    val top = androidx.compose.foundation.layout.WindowInsets.statusBars
+        .asPaddingValues()
+        .calculateTopPadding()
+    return androidx.compose.foundation.layout.PaddingValues(top = top, bottom = bottom)
 }

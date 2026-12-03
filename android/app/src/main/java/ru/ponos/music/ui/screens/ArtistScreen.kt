@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.screens
 
+import ru.ponos.music.ui.library.screenPadding
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -127,7 +128,7 @@ private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
     val latest = (page.albums.ifEmpty { page.appearsOn }).sortedWith(compareByDescending<AlbumEntry> { it.year ?: 0 }.thenByDescending { it.addedAt }).firstOrNull()
     val fresh = remember(page) { freshTracks(page.tracks, all) }
     val info = page.external?.takeIf { it.available }
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item(key = "bar") { BackBar() }
         item(key = "hero") {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {

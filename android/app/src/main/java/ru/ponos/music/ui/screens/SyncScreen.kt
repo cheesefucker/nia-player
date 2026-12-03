@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.screens
 
+import ru.ponos.music.ui.library.screenPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -125,7 +126,7 @@ fun SyncScreen() {
         }
     }
 
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item { ru.ponos.music.ui.library.BackBar() }
         item { PageTitle("Синхронизация", null) }
         item {

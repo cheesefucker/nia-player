@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.screens
 
+import ru.ponos.music.ui.library.screenPadding
 import ru.ponos.music.ui.library.swipeMotion
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -135,7 +136,7 @@ fun DownloadsScreen() {
     }
     val active = items.filter { it.status != "done" && it.status != "error" }
     val finished = items.filter { it.status == "done" || it.status == "error" }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item(key = "title") { PageTitle("Загрузки", null) }
         val error = qbitError
         if (error != null) {

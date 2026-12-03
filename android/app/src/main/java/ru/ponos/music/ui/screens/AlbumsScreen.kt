@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.screens
 
+import ru.ponos.music.ui.library.screenPadding
 import ru.ponos.music.ui.library.swipeMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,10 +61,8 @@ fun AlbumsScreen() {
     val mosaic = remember(albums) { (albums ?: emptyList()).take(16).mapNotNull { it.cover } }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-            contentPadding = PaddingValues(bottom = 24.dp),
+            Modifier.fillMaxSize(),
+            contentPadding = screenPadding(),
         ) {
             item(key = "title") {
                 PageTitle("Альбомы", if (albums != null) sorted.size else null)

@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.screens
 
+import ru.ponos.music.ui.library.screenPadding
 import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -125,7 +126,7 @@ fun SettingsScreen() {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item { PageTitle("Настройки", null) }
         item {
             SettingsCard("Сервер") {
