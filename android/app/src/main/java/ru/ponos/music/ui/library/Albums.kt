@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,6 +61,8 @@ data class AlbumEntry(
     val localId: Long?,
     val remoteId: Long?,
     val editions: Int = 1,
+    val onPhone: Boolean = localId != null,
+    val onPc: Boolean = remoteId != null,
 ) {
     val key: String
         get() = if (localId != null) "l$localId" else "r$remoteId"
@@ -84,6 +87,8 @@ data class AlbumEntry(
                 addedAt = album.addedAt,
                 localId = album.id,
                 remoteId = null,
+                onPhone = album.hasLocal || !album.hasRemote,
+                onPc = album.hasRemote || album.pushed,
             )
         }
 
@@ -173,18 +178,13 @@ fun AlbumCard(
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(10.dp)
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(Accent)
-                    .clickable { playAlbum(album) },
-                contentAlignment = Alignment.Center,
-            ) {
-                PIcon("play", 20.dp, OnAccent)
-            }
+            LocationBadge(
+                onPhone = album.onPhone,
+                onPc = album.onPc,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp),
+            )
         }
         Spacer(Modifier.height(10.dp))
         Text(
@@ -210,5 +210,34 @@ fun AlbumCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 3.dp, bottom = 4.dp),
         )
+    }
+}
+
+@Composable
+fun LocationBadge(onPhone: Boolean, onPc: Boolean, modifier: Modifier = Modifier) {
+    if (!onPhone && !onPc) {
+        return
+    }
+    Row(
+        modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Crust.copy(alpha = 0.82f))
+            .padding(horizontal = 7.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onPhone) {
+            PIcon("phone", 14.dp, if (onPc) TextPrimary else Accent)
+        }
+        if (onPhone && onPc) {
+            Box(
+                Modifier
+                    .padding(horizontal = 5.dp)
+                    .size(width = 1.dp, height = 10.dp)
+                    .background(TextFaint.copy(alpha = 0.5f)),
+            )
+        }
+        if (onPc) {
+            PIcon("pc", 14.dp, if (onPhone) TextPrimary else TextFaint)
+        }
     }
 }

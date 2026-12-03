@@ -57,6 +57,8 @@ import ru.ponos.music.data.scan.LocalScanner
 fun SettingsScreen() {
     val context = LocalContext.current
     var serverUrl by remember { mutableStateOf(AppSettings.serverUrl) }
+    var scanProgress by remember { mutableStateOf<Int?>(null) }
+    var found by remember { mutableStateOf<List<String>?>(null) }
     var serverTest by remember { mutableStateOf<String?>(null) }
     var autoSync by remember { mutableStateOf(AppSettings.autoSync) }
     var importState by remember { mutableStateOf<ImportState?>(null) }
@@ -147,6 +149,46 @@ fun SettingsScreen() {
                         testServer()
                     }
                     ru.ponos.music.ui.library.PonosButton("Проверить") { testServer() }
+                    ru.ponos.music.ui.library.PonosButton(
+                        if (scanProgress != null) "Ищу… ${scanProgress}%" else "Найти в сети",
+                        "search",
+                        enabled = scanProgress == null,
+                    ) {
+                        scanProgress = 0
+                        found = null
+                        scope.launch {
+                            val result = ru.ponos.music.data.ServerDiscovery.scan { done, total ->
+                                scanProgress = if (total > 0) done * 100 / total else 100
+                            }
+                            scanProgress = null
+                            found = result
+                            if (result.size == 1) {
+                                serverUrl = result.first()
+                                saveServer()
+                                testServer()
+                            }
+                        }
+                    }
+                }
+                val candidates = found
+                if (candidates != null) {
+                    if (candidates.isEmpty()) {
+                        Muted("В сети ${ru.ponos.music.data.ServerDiscovery.localSubnets().joinToString { "$it.*" }.ifEmpty { "(нет Wi-Fi)" }} сервер не найден. ПК включён и в той же Wi-Fi сети?", ru.ponos.music.ui.theme.Danger)
+                    } else {
+                        Muted(if (candidates.size == 1) "Найден сервер, адрес сохранён:" else "Найдены серверы, выбери:")
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            for (candidate in candidates) {
+                                ru.ponos.music.ui.library.Chip(candidate.removePrefix("http://"), candidate == serverUrl) {
+                                    serverUrl = candidate
+                                    saveServer()
+                                    testServer()
+                                }
+                            }
+                        }
+                    }
                 }
                 val test = serverTest
                 if (test != null) {

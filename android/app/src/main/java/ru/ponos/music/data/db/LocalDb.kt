@@ -1007,7 +1007,8 @@ class LocalDb(context: Context) :
             """
             SELECT a.id, a.title, COALESCE(a.artist_credit, '') AS artist, a.year, a.cover_path,
                    a.has_local, a.has_remote,
-                   COUNT(t.id) AS track_count, COALESCE(SUM(t.duration), 0) AS duration, a.added_at
+                   COUNT(t.id) AS track_count, COALESCE(SUM(t.duration), 0) AS duration, a.added_at,
+                   COALESCE(MAX(t.pushed), 0)
             FROM albums a LEFT JOIN tracks t ON t.album_id = a.id AND t.duplicate_of IS NULL
             WHERE a.id IN ($inClause)
             """,
@@ -1031,6 +1032,7 @@ class LocalDb(context: Context) :
                         trackCount = c.getInt(7),
                         duration = c.getDouble(8),
                         addedAt = c.getLong(9),
+                        pushed = c.getInt(10) == 1,
                     )
                 )
             }
@@ -1178,6 +1180,7 @@ class LocalDb(context: Context) :
         val trackCount: Int,
         val duration: Double,
         val addedAt: Long = 0L,
+        val pushed: Boolean = false,
     )
 
     class LocalArtist(

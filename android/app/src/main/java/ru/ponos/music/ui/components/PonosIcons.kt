@@ -46,6 +46,7 @@ object PonosIcons {
         "sync" to "M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4",
         "playnext" to "M4 6h10M4 12h10M4 18h6M15 15l3 3 3-3M18 9v9",
         "phone" to "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
+        "pc" to "M3 4h18v12H3zM8 20h8M12 16v4",
         "server" to "M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01",
     )
 

@@ -63,7 +63,11 @@ object LibraryData {
                 remoteCovers[LibraryBuilder.albumMergeKey(album.artist, album.title)] =
                     if (album.has_cover == 1) Api.albumCoverUrl(album.id) else null
             }
-            val localEntries = local.map { AlbumEntry.fromLocal(it, remoteCovers[LibraryBuilder.albumMergeKey(it.artist, it.title)]) }
+            val localEntries = local.map {
+                val key = LibraryBuilder.albumMergeKey(it.artist, it.title)
+                val entry = AlbumEntry.fromLocal(it, remoteCovers[key])
+                if (remoteCovers.containsKey(key)) entry.copy(onPc = true) else entry
+            }
             val localKeys = local.map { LibraryBuilder.albumMergeKey(it.artist, it.title) }.toSet()
             val remoteEntries = remote
                 .filter { LibraryBuilder.albumMergeKey(it.artist, it.title) !in localKeys }

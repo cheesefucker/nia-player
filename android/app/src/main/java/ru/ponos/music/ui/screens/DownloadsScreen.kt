@@ -165,7 +165,7 @@ fun DownloadsScreen() {
             ) {
                 Text("Добавить с RuTracker", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = ru.ponos.music.ui.theme.DisplayFont)
                 Text(
-                    "Найди раздачу в браузере и вставь magnet-ссылку, выбери .torrent или в браузере нажми «Поделиться» → ПонOS Музыка.",
+                    "Найди раздачу в браузере и вставь magnet-ссылку, выбери .torrent или в браузере нажми «Поделиться» → ponos music.",
                     color = TextFaint,
                     fontSize = 13.sp,
                     fontFamily = MonoFont,

@@ -255,6 +255,11 @@ class MainActivity : ComponentActivity() {
                     android.util.Log.i("DebugCmd", "dropped ${tracks.size} tracks of $album")
                 }
             }
+            "discover" -> lifecycleScope.launch {
+                val started = System.currentTimeMillis()
+                val found = ru.ponos.music.data.ServerDiscovery.scan { _, _ -> }
+                android.util.Log.i("DebugCmd", "discover subnets=${ru.ponos.music.data.ServerDiscovery.localSubnets()} found=$found in ${System.currentTimeMillis() - started}ms")
+            }
             "downloads" -> App.goToRoot(NavTarget.Downloads)
             "server" -> intent.getStringExtra("url")?.let {
                 AppSettings.serverUrl = it
