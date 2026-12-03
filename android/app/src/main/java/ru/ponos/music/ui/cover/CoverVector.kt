@@ -2,6 +2,7 @@ package ru.ponos.music.ui.cover
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import ru.ponos.music.ui.theme.hsl
 import kotlin.math.abs
 import kotlin.math.exp
@@ -480,6 +481,7 @@ private fun toPath(points: List<FloatArray>): Path {
 
 private fun toClosedPath(points: List<FloatArray>, scale: Float): Path {
     val path = Path()
+    path.fillType = PathFillType.EvenOdd
     val count = points.size
     path.moveTo(points[0][0] * scale, points[0][1] * scale)
     for (i in 0 until count) {

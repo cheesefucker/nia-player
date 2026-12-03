@@ -53,6 +53,7 @@ import ru.ponos.music.audio.BandMeter
 import ru.ponos.music.audio.BarsMeter
 import ru.ponos.music.audio.SpectrumFrame
 import ru.ponos.music.ui.cover.CoverLines
+import ru.ponos.music.ui.theme.Accent
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -222,7 +223,12 @@ private fun barSlices(from: Color, to: Color): List<Color> {
     return result
 }
 
-private class BackdropLayers(val shapes: List<ImageBitmap>, val strokes: List<ImageBitmap>)
+private class BackdropLayers(
+    val shapes: List<ImageBitmap>,
+    val strokes: List<ImageBitmap>,
+    val accentShapes: List<ImageBitmap?>,
+    val accentStrokes: List<ImageBitmap?>,
+)
 
 @Composable
 fun CoverBackdrop(lines: CoverLines?, base: Color, active: Boolean, modifier: Modifier = Modifier) {
@@ -254,14 +260,16 @@ fun CoverBackdrop(lines: CoverLines?, base: Color, active: Boolean, modifier: Mo
         val alpha by animateFloatAsState(if (layers != null) 1f else 0f, tween(600), label = "backdrop")
         val ready = layers ?: return@BoxWithConstraints
         val filter = remember(base) { mixFilter(base, BACKDROP_MIX) }
-        val all = ready.shapes + ready.strokes
-        all.forEachIndexed { index, bitmap ->
+        val accentFilter = ColorFilter.tint(lerp(base, Accent, BACKDROP_MIX))
+        val all = ready.shapes + ready.strokes + ready.accentShapes + ready.accentStrokes
+        all.forEachIndexed { index, layer ->
+            val bitmap = layer ?: return@forEachIndexed
             val band = index % BandMeter.BANDS
             Image(
                 bitmap = bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.FillBounds,
-                colorFilter = filter,
+                colorFilter = if (index >= BandMeter.BANDS * 2) accentFilter else filter,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -293,49 +301,63 @@ private fun mixFilter(base: Color, amount: Float): ColorFilter {
 private fun renderBackdrop(lines: CoverLines, width: Int, height: Int, density: Float, page: Boolean): BackdropLayers {
     val shapes = ArrayList<ImageBitmap>()
     val strokes = ArrayList<ImageBitmap>()
+    val accentShapes = ArrayList<ImageBitmap?>()
+    val accentStrokes = ArrayList<ImageBitmap?>()
     for (band in 0 until BandMeter.BANDS) {
-        shapes.add(renderLayer(lines, width, height, SHAPE_RESOLUTION) { canvas, scale ->
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            paint.style = Paint.Style.FILL
-            for (shape in lines.shapes) {
-                val fill = shape.fill
-                if (shape.band == band && fill != null) {
-                    paint.color = fill
-                    canvas.drawPath(shape.path.asAndroidPath(), paint)
-                }
-            }
-        })
-        strokes.add(renderLayer(lines, width, height, 1f) { canvas, scale ->
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            paint.style = Paint.Style.STROKE
-            paint.strokeCap = Paint.Cap.ROUND
-            paint.strokeJoin = Paint.Join.ROUND
-            for (stroke in lines.strokes) {
-                val color = stroke.stroke
-                if (stroke.band == band && color != null) {
-                    val widthPx = when (stroke.tier) {
-                        0 -> 1.4f
-                        1 -> 2f
-                        else -> 2.6f
-                    }
-                    val alpha = if (!page) {
-                        1f
-                    } else {
-                        when (stroke.tier) {
-                            0 -> 0.5f
-                            1 -> 0.72f
-                            else -> 0.9f
-                        }
-                    }
-                    paint.color = color
-                    paint.alpha = (alpha * 255).toInt()
-                    paint.strokeWidth = widthPx * density / scale
-                    canvas.drawPath(stroke.path.asAndroidPath(), paint)
-                }
-            }
-        })
+        shapes.add(renderShapes(lines, width, height, band, accent = false))
+        strokes.add(renderStrokes(lines, width, height, density, page, band, accent = false))
+        val hasAccentShapes = lines.shapes.any { it.band == band && it.fill == null }
+        val hasAccentStrokes = lines.strokes.any { it.band == band && it.stroke == null }
+        accentShapes.add(if (hasAccentShapes) renderShapes(lines, width, height, band, accent = true) else null)
+        accentStrokes.add(if (hasAccentStrokes) renderStrokes(lines, width, height, density, page, band, accent = true) else null)
     }
-    return BackdropLayers(shapes, strokes)
+    return BackdropLayers(shapes, strokes, accentShapes, accentStrokes)
+}
+
+private fun renderShapes(lines: CoverLines, width: Int, height: Int, band: Int, accent: Boolean): ImageBitmap {
+    return renderLayer(lines, width, height, SHAPE_RESOLUTION) { canvas, _ ->
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.style = Paint.Style.FILL
+        for (shape in lines.shapes) {
+            val fill = shape.fill
+            if (shape.band == band && (fill == null) == accent) {
+                paint.color = fill ?: android.graphics.Color.WHITE
+                canvas.drawPath(shape.path.asAndroidPath(), paint)
+            }
+        }
+    }
+}
+
+private fun renderStrokes(lines: CoverLines, width: Int, height: Int, density: Float, page: Boolean, band: Int, accent: Boolean): ImageBitmap {
+    return renderLayer(lines, width, height, 1f) { canvas, scale ->
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        for (stroke in lines.strokes) {
+            val color = stroke.stroke
+            if (stroke.band == band && (color == null) == accent) {
+                val widthPx = when (stroke.tier) {
+                    0 -> 1.4f
+                    1 -> 2f
+                    else -> 2.6f
+                }
+                val alpha = if (!page) {
+                    1f
+                } else {
+                    when (stroke.tier) {
+                        0 -> 0.5f
+                        1 -> 0.72f
+                        else -> 0.9f
+                    }
+                }
+                paint.color = color ?: android.graphics.Color.WHITE
+                paint.alpha = (alpha * 255).toInt()
+                paint.strokeWidth = widthPx * density / scale
+                canvas.drawPath(stroke.path.asAndroidPath(), paint)
+            }
+        }
+    }
 }
 
 private inline fun renderLayer(
@@ -609,14 +631,18 @@ fun PageBackdrop(cover: String?, modifier: Modifier = Modifier) {
         }
         val alpha by animateFloatAsState(if (layers != null) PAGE_BACKDROP_ALPHA else 0f, tween(600), label = "page")
         val ready = layers ?: return@BoxWithConstraints
-        val all = ready.shapes + ready.strokes
-        all.forEachIndexed { index, bitmap ->
+        val all = ready.shapes + ready.strokes + ready.accentShapes + ready.accentStrokes
+        val accentFilter = ColorFilter.tint(Accent)
+        all.forEachIndexed { index, layer ->
+            val bitmap = layer ?: return@forEachIndexed
             val band = index % BandMeter.BANDS
-            val shape = index < BandMeter.BANDS
+            val group = index / BandMeter.BANDS
+            val shape = group == 0 || group == 2
             Image(
                 bitmap = bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.FillBounds,
+                colorFilter = if (group >= 2) accentFilter else null,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
