@@ -405,7 +405,7 @@ private fun MissingLine(artist: String, release: ExternalRelease) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable { App.openSearch("$artist ${release.title}", youtube = true) }
+            .clickable { App.openSearch("$artist ${release.title}", ru.ponos.music.SearchSource.YOUTUBE) }
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

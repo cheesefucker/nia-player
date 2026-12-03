@@ -8,13 +8,13 @@ import { RemoteSearch } from './RemoteSearch'
 import { TrackList } from './TrackList'
 import { YtmSearchResults } from './YtmSearchResults'
 
-export type SearchTab = 'library' | 'ytm'
+export type SearchTab = 'library' | 'ytm' | 'soulseek'
 
 export function SearchResults({ query, tab, onTab }: { query: string; tab: SearchTab; onTab: (tab: SearchTab) => void }) {
   const [result, setResult] = useState<SearchResult | null>(null)
 
   useEffect(() => {
-    if (!query || tab === 'ytm') {
+    if (!query || tab !== 'library') {
       return
     }
     let cancelled = false
@@ -40,6 +40,10 @@ export function SearchResults({ query, tab, onTab }: { query: string; tab: Searc
 
   if (tab === 'ytm') {
     return <YtmSearchResults query={query} />
+  }
+
+  if (tab === 'soulseek') {
+    return <RemoteSearch query={query} />
   }
 
   const empty = result && !result.artists.length && !result.albums.length && !result.tracks.length
@@ -87,8 +91,6 @@ export function SearchResults({ query, tab, onTab }: { query: string; tab: Searc
           — там вся дискография артистов.
         </p>
       )}
-
-      {query.length >= 3 && <RemoteSearch query={query} />}
     </div>
   )
 }

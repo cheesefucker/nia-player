@@ -52,6 +52,8 @@ sealed class NavTarget {
     data class YtmArtist(val browseId: String, val name: String, val thumbnail: String? = null) : NavTarget()
 }
 
+enum class SearchSource { LIBRARY, YOUTUBE, SOULSEEK }
+
 data class ScannedAlbum(val artist: String, val title: String)
 
 class ScanState(
@@ -82,14 +84,14 @@ object App {
     val queueOpen = mutableStateOf(false)
     val searchOpen = mutableStateOf(false)
     val searchQuery = mutableStateOf("")
-    val searchYoutube = mutableStateOf(false)
+    val searchSource = mutableStateOf(SearchSource.LIBRARY)
 
-    fun openSearch(query: String? = null, youtube: Boolean? = null) {
+    fun openSearch(query: String? = null, source: SearchSource? = null) {
         if (query != null) {
             searchQuery.value = query
         }
-        if (youtube != null) {
-            searchYoutube.value = youtube
+        if (source != null) {
+            searchSource.value = source
         }
         nowPlayingOpen.value = false
         queueOpen.value = false

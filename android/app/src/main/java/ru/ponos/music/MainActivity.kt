@@ -197,8 +197,9 @@ class MainActivity : ComponentActivity() {
             "albums" -> App.goToRoot(NavTarget.Albums)
             "artists" -> App.goToRoot(NavTarget.Artists)
             "home" -> App.goToRoot(NavTarget.Home)
-            "search" -> App.openSearch(intent.getStringExtra("q"), youtube = false)
-            "ytsearch" -> App.openSearch(intent.getStringExtra("q").orEmpty(), youtube = true)
+            "search" -> App.openSearch(intent.getStringExtra("q"), SearchSource.LIBRARY)
+            "ytsearch" -> App.openSearch(intent.getStringExtra("q").orEmpty(), SearchSource.YOUTUBE)
+            "slsearch" -> App.openSearch(intent.getStringExtra("q").orEmpty(), SearchSource.SOULSEEK)
             "ytplay" -> {
                 val query = intent.getStringExtra("q").orEmpty()
                 lifecycleScope.launch {

@@ -7,6 +7,8 @@ import { Icon } from './Icon'
 const RUTRACKER_SEARCH = 'https://rutracker.org/forum/tracker.php?nm='
 const POLL_MS = 1500
 const MAX_POLLS = 25
+const SEARCH_DELAY_MS = 900
+const MIN_QUERY = 3
 
 function quality(candidate: SoulseekCandidate): string {
   const format = candidate.format.toUpperCase()
@@ -27,16 +29,9 @@ export function RemoteSearch({ query }: { query: string }) {
   const [expanded, setExpanded] = useState<string | null>(null)
   const timer = useRef(0)
 
-  useEffect(() => {
-    window.clearTimeout(timer.current)
-    setSearch(null)
-    setRunning(false)
-    setError(null)
-  }, [query])
-
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  const start = async () => {
+  const start = async (query: string) => {
     window.clearTimeout(timer.current)
     setError(null)
     setRunning(true)
@@ -77,32 +72,32 @@ export function RemoteSearch({ query }: { query: string }) {
     }
   }
 
+  useEffect(() => {
+    window.clearTimeout(timer.current)
+    setSearch(null)
+    setRunning(false)
+    setError(null)
+    if (query.length < MIN_QUERY) {
+      return
+    }
+    timer.current = window.setTimeout(() => {
+      start(query)
+    }, SEARCH_DELAY_MS)
+  }, [query])
+
   return (
     <section className="remote-search">
-      <div className="section-header">
-        <h2>Скачать</h2>
-        <div className="actions actions--tight">
-          <button className="button button--accent" onClick={start} disabled={running}>
-            <Icon name="search" /> {running ? 'Ищу в Soulseek…' : 'Искать в Soulseek'}
-          </button>
-          <a className="button" href={RUTRACKER_SEARCH + encodeURIComponent(query)} target="_blank" rel="noreferrer">
-            RuTracker ↗
-          </a>
-        </div>
-      </div>
-      <p className="muted small">
-        С RuTracker: открой раздачу, скопируй magnet-ссылку и вставь её на странице{' '}
-        <Link to="/downloads">Загрузки</Link>, или на телефоне выбери «Поделиться» → ponos music.
-      </p>
-
       {error && <p className="notice notice--error">{error}</p>}
 
-      {search && (
-        <p className="muted small">
-          {search.complete ? 'Готово' : 'Ищу…'} · ответили {search.response_count} пользователей · нашлось{' '}
-          {search.results.length} папок
-        </p>
-      )}
+      <p className="muted small">
+        {query.length < MIN_QUERY
+          ? 'Введи артиста и альбом — ищу папки у пользователей Soulseek.'
+          : search
+            ? `${search.complete ? 'Нашлось' : 'Ищу… нашлось'} ${search.results.length} папок · ответили ${search.response_count}`
+            : running || !error
+              ? 'Ищу в Soulseek…'
+              : ''}
+      </p>
 
       <div className="candidate-list">
         {search?.results.map((candidate) => {
@@ -143,6 +138,13 @@ export function RemoteSearch({ query }: { query: string }) {
           )
         })}
       </div>
+      <p className="muted small">
+        Нет в Soulseek?{' '}
+        <a href={RUTRACKER_SEARCH + encodeURIComponent(query)} target="_blank" rel="noreferrer">
+          Поищи на RuTracker ↗
+        </a>{' '}
+        и вставь magnet-ссылку в <Link to="/downloads">Загрузках</Link>.
+      </p>
     </section>
   )
 }

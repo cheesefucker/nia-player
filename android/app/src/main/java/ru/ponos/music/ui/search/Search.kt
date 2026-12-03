@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import ru.ponos.music.App
+import ru.ponos.music.SearchSource
 import ru.ponos.music.ui.components.PIcon
 import ru.ponos.music.ui.library.AlbumEntry
 import ru.ponos.music.ui.library.LibraryData
@@ -211,7 +212,7 @@ private fun BoxScope.PullIndicator(state: PullState, threshold: Float) {
 @Composable
 fun SearchOverlay(onClose: () -> Unit) {
     val query by App.searchQuery
-    val youtube by App.searchYoutube
+    val source by App.searchSource
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val libraryTick by App.libraryTick
@@ -285,8 +286,9 @@ fun SearchOverlay(onClose: () -> Unit) {
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                TabButton("Библиотека", !youtube, Modifier.weight(1f)) { App.searchYoutube.value = false }
-                TabButton("YouTube", youtube, Modifier.weight(1f)) { App.searchYoutube.value = true }
+                TabButton("Библиотека", source == SearchSource.LIBRARY, Modifier.weight(1f)) { App.searchSource.value = SearchSource.LIBRARY }
+                TabButton("YouTube", source == SearchSource.YOUTUBE, Modifier.weight(1f)) { App.searchSource.value = SearchSource.YOUTUBE }
+                TabButton("Soulseek", source == SearchSource.SOULSEEK, Modifier.weight(1f)) { App.searchSource.value = SearchSource.SOULSEEK }
             }
         }
         Box(Modifier.weight(1f)) {
@@ -298,10 +300,12 @@ fun SearchOverlay(onClose: () -> Unit) {
                     fontFamily = MonoFont,
                     modifier = Modifier.padding(20.dp),
                 )
-            } else if (youtube) {
+            } else if (source == SearchSource.YOUTUBE) {
                 YtmSearch(trimmed)
+            } else if (source == SearchSource.SOULSEEK) {
+                SoulseekSearch(trimmed)
             } else {
-                LibrarySearch(trimmed, albums) { App.searchYoutube.value = true }
+                LibrarySearch(trimmed, albums) { App.searchSource.value = SearchSource.YOUTUBE }
             }
         }
     }

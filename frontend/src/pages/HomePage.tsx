@@ -54,11 +54,13 @@ const SHAPES: [number, number, number][] = [
   [1, 1, 0.68],
 ]
 
+const SEARCH_TABS: SearchTab[] = ['library', 'ytm', 'soulseek']
+
 export function HomePage() {
   const { playTracks } = usePlayer()
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState(params.get('q') ?? '')
-  const [tab, setTab] = useState<SearchTab>(params.get('tab') === 'ytm' ? 'ytm' : 'library')
+  const [tab, setTab] = useState<SearchTab>(SEARCH_TABS.includes(params.get('tab') as SearchTab) ? (params.get('tab') as SearchTab) : 'library')
   const inputRef = useRef<HTMLInputElement>(null)
   const stats = useFetch(api.stats, [])
   const albums = useFetch(() => api.albums('added', 5000), [])
@@ -72,8 +74,8 @@ export function HomePage() {
         if (trimmed) {
           params.set('q', trimmed)
         }
-        if (tab === 'ytm') {
-          params.set('tab', 'ytm')
+        if (tab !== 'library') {
+          params.set('tab', tab)
         }
         return params
       }, { replace: true })
@@ -135,6 +137,9 @@ export function HomePage() {
             </button>
             <button className={tab === 'ytm' ? 'is-active' : ''} onClick={() => setTab('ytm')}>
               YouTube
+            </button>
+            <button className={tab === 'soulseek' ? 'is-active' : ''} onClick={() => setTab('soulseek')}>
+              Soulseek
             </button>
           </span>
         </label>

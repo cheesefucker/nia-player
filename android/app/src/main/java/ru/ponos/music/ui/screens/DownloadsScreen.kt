@@ -84,19 +84,15 @@ private val statusLabels = mapOf(
     "error" to "Ошибка",
 )
 
-private const val SOURCE_SOULSEEK = "soulseek"
-private const val SOURCE_TORRENT = "torrent"
 private const val FINISHED_PREVIEW = 3
 
 private val sourceLabels = mapOf("torrent" to "Торрент", "soulseek" to "Soulseek", "youtube" to "YouTube")
 
 object DownloadsInbox {
     val message = mutableStateOf<Pair<String, Boolean>?>(null)
-    val showTorrent = mutableStateOf(false)
     private val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Main + kotlinx.coroutines.SupervisorJob())
 
     fun addMagnet(magnet: String) {
-        showTorrent.value = true
         if (ru.ponos.music.data.Sources.downloadToPhone) {
             ru.ponos.music.data.local.PhoneDownloads.addMagnet(magnet)
             message.value = "Качаю на телефон" to false
@@ -113,7 +109,6 @@ object DownloadsInbox {
     }
 
     fun addTorrent(name: String, bytes: ByteArray) {
-        showTorrent.value = true
         if (ru.ponos.music.data.Sources.downloadToPhone) {
             ru.ponos.music.data.local.PhoneDownloads.addTorrent(name, bytes)
             message.value = "Качаю на телефон: $name" to false
@@ -135,7 +130,6 @@ fun DownloadsScreen() {
     val context = LocalContext.current
     var items by remember { mutableStateOf<List<DownloadItem>>(emptyList()) }
     var qbitError by remember { mutableStateOf<String?>(null) }
-    var source by rememberSaveable { mutableStateOf(SOURCE_SOULSEEK) }
     var showAllFinished by rememberSaveable { mutableStateOf(false) }
     val message by DownloadsInbox.message
     val phoneJobs by ru.ponos.music.data.local.PhoneDownloads.jobs.collectAsState()
@@ -153,13 +147,6 @@ fun DownloadsScreen() {
             val qbit = status["qbittorrent"] as? Map<*, *>
             if (qbit != null && qbit["ok"] != true) (qbit["error"]?.toString() ?: "недоступен") else null
         }.getOrNull()
-    }
-    val showTorrent by DownloadsInbox.showTorrent
-    LaunchedEffect(showTorrent) {
-        if (showTorrent) {
-            source = SOURCE_TORRENT
-            DownloadsInbox.showTorrent.value = false
-        }
     }
     LaunchedEffect(tick, message) {
         while (true) {
@@ -190,23 +177,10 @@ fun DownloadsScreen() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item(key = "title") { PageTitle("Загрузки", null) }
         item(key = "target") { TargetSelector() }
-        item(key = "sources") {
-            Row(
-                Modifier
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 18.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                ru.ponos.music.ui.library.Chip("Soulseek", source == SOURCE_SOULSEEK) { source = SOURCE_SOULSEEK }
-                ru.ponos.music.ui.library.Chip("Торрент", source == SOURCE_TORRENT) { source = SOURCE_TORRENT }
-            }
-        }
-        item(key = "panel-$source") {
-            if (source == SOURCE_SOULSEEK) {
-                SoulseekPanel()
-            } else {
-                TorrentPanel(message, qbitError) { picker.launch("application/x-bittorrent") }
-            }
+        item(key = "soulseek-link") { SoulseekLink() }
+        item(key = "torrent-title") { SectionTitle("Торрент") }
+        item(key = "torrent") {
+            TorrentPanel(message, qbitError) { picker.launch("application/x-bittorrent") }
         }
         if (active.isNotEmpty()) {
             item(key = "active-title") { SectionTitle("Качается · ${active.size}") }
@@ -416,7 +390,7 @@ private fun DownloadRow(item: DownloadItem, note: String?, onPhone: Boolean, onR
 }
 
 @Composable
-private fun Tag(text: String, accent: Boolean, dim: Boolean = false) {
+fun Tag(text: String, accent: Boolean, dim: Boolean = false) {
     val shape = RoundedCornerShape(6.dp)
     Text(
         text = text,
@@ -430,205 +404,28 @@ private fun Tag(text: String, accent: Boolean, dim: Boolean = false) {
     )
 }
 
-private val losslessFormats = setOf("flac", "wav", "ape", "wv", "alac", "aiff")
-
-private fun candidateQuality(candidate: SoulseekCandidate): String {
-    val format = candidate.format.uppercase()
-    val depth = candidate.bit_depth
-    val rate = candidate.sample_rate
-    if (depth != null && rate != null) {
-        return "$format $depth/${String.format(java.util.Locale.US, "%.1f", rate / 1000.0)}"
-    }
-    val bitrate = candidate.bitrate
-    if (bitrate != null) {
-        return "$format $bitrate"
-    }
-    return format
-}
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SoulseekPanel() {
-    var query by rememberSaveable { mutableStateOf("") }
-    var search by remember { mutableStateOf<SoulseekSearchResponse?>(null) }
-    var running by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var queued by remember { mutableStateOf(setOf<String>()) }
-    var expanded by remember { mutableStateOf<String?>(null) }
-    var local by remember { mutableStateOf(ru.ponos.music.data.Sources.downloadToPhone) }
-    val localStatus by ru.ponos.music.data.local.LocalSoulseek.status.collectAsState()
-    val scope = rememberCoroutineScope()
-    val startSearch: () -> Unit = {
-        if (!running && query.isNotBlank()) {
-            error = null
-            running = true
-            search = null
-            expanded = null
-            local = ru.ponos.music.data.Sources.downloadToPhone
-            val onPhone = local
-            scope.launch {
-                try {
-                    if (onPhone) {
-                        val token = ru.ponos.music.data.local.LocalSoulseek.search(query.trim())
-                        for (poll in 0 until 20) {
-                            delay(1500)
-                            val result = ru.ponos.music.data.local.LocalSoulseek.results(token)
-                            search = result
-                            if (result.complete) {
-                                break
-                            }
-                        }
-                        return@launch
-                    }
-                    val started = withContext(Dispatchers.IO) { Api.soulseekSearch(query.trim()) }
-                    val id = started["id"]?.toString() ?: throw IllegalStateException("нет id поиска")
-                    for (poll in 0 until 25) {
-                        delay(1500)
-                        val result = withContext(Dispatchers.IO) { Api.soulseekResults(id) }
-                        search = result
-                        if (result.complete) {
-                            break
-                        }
-                    }
-                } catch (e: Exception) {
-                    error = e.message
-                } finally {
-                    running = false
-                }
-            }
-        }
-    }
-    Column(Modifier.padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            InputField(query, "артист альбом", Modifier.weight(1f), onSubmit = startSearch) { query = it }
-            Spacer(Modifier.width(10.dp))
-            RoundAction(if (running) "sync" else "search", accent = true, enabled = !running && query.isNotBlank(), onClick = startSearch)
-        }
-        if (ru.ponos.music.data.Sources.downloadToPhone) {
-            val line = when {
-                localStatus.connected -> "Ищу с телефона как ${localStatus.username.orEmpty()}"
-                localStatus.connecting -> "Подключаюсь к Soulseek…"
-                localStatus.error != null -> "Soulseek: ${localStatus.error}"
-                else -> "Поиск и загрузка идут прямо с телефона"
-            }
-            Text(line, color = if (localStatus.error != null && !localStatus.connected) Danger else TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 8.dp))
-        }
-        val message = error
-        if (message != null) {
-            Text(message, color = Danger, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 8.dp))
-        }
-        val result = search
-        if (result == null && running) {
-            Text("Ищу…", color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 12.dp))
-        }
-        if (result != null) {
-            Row(Modifier.padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${if (result.complete) "Нашлось" else "Ищу… нашлось"} ${result.results.size} папок · ответили ${result.response_count}",
-                    color = TextFaint,
-                    fontSize = 13.sp,
-                    fontFamily = MonoFont,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!running) {
-                    Text(
-                        "Очистить",
-                        color = Accent,
-                        fontSize = 13.sp,
-                        fontFamily = MonoFont,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                search = null
-                                expanded = null
-                            }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-            }
-            for (candidate in result.results) {
-                val key = "${candidate.username}|${candidate.directory}"
-                val isQueued = key in queued
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Elevated)
-                        .clickable { expanded = if (expanded == key) null else key }
-                        .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(candidate.name, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                listOfNotNull(
-                                    candidate.parent.ifBlank { null },
-                                    "${candidate.track_count} тр.",
-                                    formatBytes(candidate.size),
-                                    if (candidate.duration > 0) longDuration(candidate.duration) else null,
-                                ).joinToString(" · "),
-                                color = TextFaint,
-                                fontSize = 12.sp,
-                                fontFamily = MonoFont,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 3.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        RoundAction(if (isQueued) "check" else "download", accent = !isQueued, enabled = !isQueued) {
-                            if (local) {
-                                val files = ru.ponos.music.data.local.LocalSoulseek.cachedFiles(candidate.username, candidate.directory)
-                                ru.ponos.music.data.local.PhoneDownloads.addSoulseek(candidate.username, candidate.directory, listOf(candidate.parent, candidate.name).filter { it.isNotBlank() }.joinToString(" — "), files)
-                                queued = queued + key
-                                return@RoundAction
-                            }
-                            scope.launch {
-                                try {
-                                    withContext(Dispatchers.IO) { Api.soulseekDownload(candidate.username, candidate.directory, null) }
-                                    queued = queued + key
-                                } catch (e: Exception) {
-                                    error = e.message
-                                }
-                            }
-                        }
-                    }
-                    FlowRow(
-                        Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Tag(candidateQuality(candidate), candidate.format.lowercase() in losslessFormats)
-                        if (candidate.in_library) {
-                            Tag("уже есть", true)
-                        }
-                        Tag(if (candidate.free_slot) "слот свободен" else "очередь ${candidate.queue_length}", false, dim = !candidate.free_slot)
-                        Tag("${formatBytes(candidate.upload_speed.toLong())}/с", false, dim = true)
-                    }
-                    if (expanded == key) {
-                        Text(candidate.username, color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 8.dp))
-                        candidate.tracks.forEachIndexed { index, track ->
-                            Text("${index + 1}. $track", color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 4.dp))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RoundAction(icon: String, accent: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
+private fun SoulseekLink() {
+    Row(
         Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(if (accent && enabled) Accent else Surface1)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 18.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Elevated)
+            .clickable { App.openSearch(source = ru.ponos.music.SearchSource.SOULSEEK) }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        PIcon(icon, 20.dp, if (accent && enabled) ru.ponos.music.ui.theme.OnAccent else TextFaint)
+        PIcon("search", 20.dp, Accent)
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(start = 14.dp),
+        ) {
+            Text("Искать в Soulseek", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
+            Text("теперь во вкладке поиска", color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 2.dp))
+        }
+        PIcon("forward", 18.dp, TextFaint)
     }
 }
 
