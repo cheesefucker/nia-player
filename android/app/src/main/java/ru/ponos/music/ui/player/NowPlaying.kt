@@ -67,8 +67,6 @@ import ru.ponos.music.ui.theme.TextPrimary
 private const val MOBILE_SPECTRUM_COUNT = 12
 private const val MOBILE_SPECTRUM_MAX_HEIGHT = 0.5f
 private const val TOP_BUTTON_ALPHA = 0.3f
-private val ARTIST_BAND_HEIGHT = 64.dp
-private val TITLE_BAND_HEIGHT = 104.dp
 
 @Composable
 fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
@@ -138,10 +136,6 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                     accent = accent,
                     tints = tints,
                     levels = levels,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(ARTIST_BAND_HEIGHT),
                 )
                 Spacer(Modifier.height(12.dp))
                 Box(
@@ -173,10 +167,6 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                     accent = accent,
                     tints = tints,
                     levels = levels,
-                    maxLines = 2,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(TITLE_BAND_HEIGHT),
                 )
                 Spacer(Modifier.height(16.dp))
                 SeekBar()

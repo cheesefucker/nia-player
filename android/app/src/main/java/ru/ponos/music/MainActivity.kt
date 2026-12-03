@@ -185,6 +185,13 @@ class MainActivity : ComponentActivity() {
                     PlayerController.playQueue(App.toLocalPlayItems(tracks.shuffled().take(50)), 0)
                 }
             }
+            "playq" -> {
+                val query = intent.getStringExtra("q").orEmpty().lowercase()
+                val tracks = App.db.localTracksAll().filter { it.title.lowercase().contains(query) || it.artist.lowercase().contains(query) }
+                if (tracks.isNotEmpty()) {
+                    PlayerController.playQueue(App.toLocalPlayItems(tracks.take(20)), 0)
+                }
+            }
             "toggle" -> PlayerController.toggle()
             "next" -> PlayerController.next()
             "np" -> App.nowPlayingOpen.value = true
