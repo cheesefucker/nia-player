@@ -31,8 +31,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -402,17 +400,6 @@ private fun RootContent() {
                     }
                 }
                 }
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars)
-                        .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                0f to Base.copy(alpha = 0.92f),
-                                1f to Base.copy(alpha = 0.55f),
-                            ),
-                        ),
-                )
                 AnimatedVisibility(
                     visible = hasTrack,
                     enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)),
