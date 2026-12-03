@@ -287,8 +287,15 @@ class MainActivity : ComponentActivity() {
                     App.nowPlayingOpen.value = true
                 }
             }
-            "artist" -> App.db.localArtists().firstOrNull { it.albumCount > 1 }?.let {
-                App.navigate(NavTarget.Artist(id = it.id, name = it.name, cover = it.coverPath, local = true))
+            "artist" -> {
+                val query = intent.getStringExtra("q").orEmpty()
+                val local = App.db.localArtists().firstOrNull { artist -> artist.albumCount > 1 && artist.name.contains(query, ignoreCase = true) }
+                val remote = App.remoteArtistsCache.value?.items?.firstOrNull { artist -> artist.name.contains(query, ignoreCase = true) }
+                if (local != null) {
+                    App.navigate(NavTarget.Artist(id = local.id, name = local.name, cover = local.coverPath, local = true))
+                } else if (remote != null) {
+                    App.navigate(App.remoteArtistNav(remote.id, remote.name))
+                }
             }
         }
     }

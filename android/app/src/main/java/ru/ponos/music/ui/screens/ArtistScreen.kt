@@ -79,6 +79,7 @@ import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
 
 private const val POPULAR_COLLAPSED = 5
+private const val ALBUMS_COLLAPSED = 4
 private const val BIO_COLLAPSED = 420
 
 private class ArtistPage(
@@ -135,6 +136,8 @@ private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
     }
     val popular = remember(page.tracks, top) { ru.ponos.music.data.local.ArtistTop.byPopularity(page.tracks, top).map { it.copy(discNo = null) } }
     var popularExpanded by rememberSaveable(page.name) { mutableStateOf(false) }
+    var albumsExpanded by rememberSaveable(page.name) { mutableStateOf(false) }
+    var appearsExpanded by rememberSaveable(page.name) { mutableStateOf(false) }
     val popularShown = if (popularExpanded) popular else popular.take(POPULAR_COLLAPSED)
     val info = page.external?.takeIf { it.available }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
@@ -183,33 +186,15 @@ private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
             }
             if (popular.size > POPULAR_COLLAPSED) {
                 item(key = "popular-toggle") {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { popularExpanded = !popularExpanded }
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            if (popularExpanded) "Свернуть" else "Показать все ${popular.size}",
-                            color = TextFaint,
-                            fontSize = 14.sp,
-                            fontFamily = MonoFont,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        PIcon(if (popularExpanded) "up" else "down", 16.dp, TextFaint)
-                    }
+                    ExpandToggle(popularExpanded, popular.size) { popularExpanded = !popularExpanded }
                 }
             }
         }
         if (page.albums.isNotEmpty()) {
-            discography("Альбомы", page.albums, showArtist = false)
+            discography("Альбомы", page.albums, showArtist = false, expanded = albumsExpanded) { albumsExpanded = !albumsExpanded }
         }
         if (page.appearsOn.isNotEmpty()) {
-            discography("Участвует в", page.appearsOn, showArtist = true)
+            discography("Участвует в", page.appearsOn, showArtist = true, expanded = appearsExpanded) { appearsExpanded = !appearsExpanded }
         }
         if (info != null) {
             missing(page.name, info.releases)
@@ -315,25 +300,75 @@ private fun About(info: ArtistExternal, onRefresh: () -> Unit) {
     }
 }
 
-private fun LazyListScope.discography(title: String, albums: List<AlbumEntry>, showArtist: Boolean) {
+private fun LazyListScope.discography(title: String, albums: List<AlbumEntry>, showArtist: Boolean, expanded: Boolean, onToggle: () -> Unit) {
     item(key = "disc-$title") {
         SectionTitle(title) {
             Text(albums.size.toString(), color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
         }
     }
-    val groups = albums.sortedByDescending { it.year ?: 0 }.groupBy { it.year?.toString() ?: "—" }
-    for ((year, items) in groups) {
-        item(key = "disc-$title-$year") {
+    val sorted = albums.sortedWith(compareByDescending<AlbumEntry> { it.year ?: 0 }.thenByDescending { it.addedAt })
+    val shown = if (expanded) sorted else sorted.take(ALBUMS_COLLAPSED)
+    for (album in shown) {
+        item(key = "disc-$title-${album.key}") {
+            AlbumLine(album, showArtist)
+        }
+    }
+    if (sorted.size > ALBUMS_COLLAPSED) {
+        item(key = "disc-$title-toggle") {
+            ExpandToggle(expanded, sorted.size, onToggle)
+        }
+    }
+}
+
+@Composable
+private fun AlbumLine(album: AlbumEntry, showArtist: Boolean) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { App.navigate(album.nav()) }
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverImage(uri = album.cover, modifier = Modifier.size(56.dp), radius = 8)
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(start = 14.dp),
+        ) {
+            Text(album.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                text = year,
-                color = Overlay1,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                fontFamily = DisplayFont,
-                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+                text = listOfNotNull(
+                    if (showArtist) album.artist.ifBlank { null } else null,
+                    album.year?.takeIf { it > 0 }?.toString(),
+                    if (album.trackCount > 0) "${album.trackCount} ${plural(album.trackCount, "трек", "трека", "треков")}" else null,
+                    if (album.duration > 0) longDuration(album.duration) else null,
+                ).joinToString(" · "),
+                color = TextFaint,
+                fontSize = 13.sp,
+                fontFamily = MonoFont,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 3.dp),
             )
         }
-        albumRows(items, "disc-$title-$year-rows", showArtist = showArtist)
+    }
+}
+
+@Composable
+private fun ExpandToggle(expanded: Boolean, total: Int, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onToggle)
+            .padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(if (expanded) "Свернуть" else "Показать все $total", color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont)
+        Spacer(Modifier.width(6.dp))
+        PIcon(if (expanded) "up" else "down", 16.dp, TextFaint)
     }
 }
 

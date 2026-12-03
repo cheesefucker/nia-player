@@ -2439,51 +2439,47 @@ body.no-scroll {
   margin-bottom: 44px;
 }
 
-.discography__track {
-  display: flex;
-  gap: 28px;
-  overflow-x: auto;
-  padding: 4px 2px 18px;
-  scroll-snap-type: x proximity;
-  scrollbar-width: thin;
+.discography__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 4px 18px;
 }
 
-.discography__year {
+.discography__item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+
+.discography__item:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.discography__cover {
+  width: 64px;
+  height: 64px;
   flex-shrink: 0;
-  scroll-snap-align: start;
+  border-radius: 8px;
 }
 
-.discography__label {
-  position: relative;
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  font-size: 44px;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: transparent;
-  -webkit-text-stroke: 1.5px var(--accent);
-  border-bottom: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
-}
-
-.discography__label::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: -6px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.discography__albums {
+.discography__meta {
   display: flex;
-  gap: 18px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
-.discography__albums .album-card {
-  width: 184px;
+.discography__meta strong,
+.discography__meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 960px) {
@@ -2504,14 +2500,6 @@ body.no-scroll {
 
   .artist-panel {
     padding: 14px 8px 8px;
-  }
-
-  .discography__albums .album-card {
-    width: 148px;
-  }
-
-  .discography__label {
-    font-size: 34px;
   }
 }
 
@@ -2692,8 +2680,7 @@ body.no-scroll {
   }
 }
 
-.missing__row,
-.discography__track {
+.missing__row {
   scrollbar-color: color-mix(in srgb, var(--text) 18%, transparent) transparent;
 }
 
@@ -2738,7 +2725,6 @@ h1,
 h2,
 .detail-header h1,
 .artist-hero__name,
-.discography__label,
 .artist-stat__value {
   font-family: var(--font-display);
 }
@@ -3326,7 +3312,7 @@ h2 {
 
 .album-grid > *,
 .shelf > *,
-.discography__year,
+.discography__item,
 .missing__row > *,
 .artist-stats > *,
 .artist-about__links > *,
@@ -3358,18 +3344,18 @@ h2 {
 .track-list > .track-row:nth-child(n + 11) { animation-delay: 360ms; }
 
 .artist-stats > :nth-child(2),
-.discography__year:nth-child(2),
+.discography__item:nth-child(2),
 .missing__row > :nth-child(2),
 .shelf > :nth-child(2) { animation-delay: 50ms; }
 .artist-stats > :nth-child(3),
-.discography__year:nth-child(3),
+.discography__item:nth-child(3),
 .missing__row > :nth-child(3),
 .shelf > :nth-child(3) { animation-delay: 100ms; }
 .artist-stats > :nth-child(4),
-.discography__year:nth-child(4),
+.discography__item:nth-child(4),
 .missing__row > :nth-child(4),
 .shelf > :nth-child(4) { animation-delay: 150ms; }
-.discography__year:nth-child(n + 5),
+.discography__item:nth-child(n + 5),
 .missing__row > :nth-child(n + 5),
 .shelf > :nth-child(n + 5) { animation-delay: 200ms; }
 

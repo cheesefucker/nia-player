@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { api, coverUrl, formatLongDuration } from '../api'
 import type { Album, Track } from '../api'
-import { AlbumCard } from '../components/AlbumCard'
+import { Cover } from '../components/Cover'
 import { ArtistAbout, ArtistFacts, MissingReleases } from '../components/ArtistExternal'
 import { ArtistMosaic } from '../components/ArtistMosaic'
 import { Icon } from '../components/Icon'
@@ -12,6 +12,7 @@ import { NEUTRAL_THEME, THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useFetch } from '../useFetch'
 
 const POPULAR_COLLAPSED = 5
+const ALBUMS_COLLAPSED = 6
 const TRANSLIT: Record<string, string> = {
   а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm',
   н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch',
@@ -96,29 +97,41 @@ function Stat({ value, label }: { value: number | string; label: string }) {
 }
 
 function Discography({ title, albums, showArtist = false }: { title: string; albums: Album[]; showArtist?: boolean }) {
-  const groups = new Map<string, Album[]>()
-  for (const album of [...albums].sort((a, b) => (b.year ?? 0) - (a.year ?? 0))) {
-    const key = album.year ? `${album.year}` : '—'
-    groups.set(key, [...(groups.get(key) ?? []), album])
-  }
+  const [expanded, setExpanded] = useState(false)
+  const sorted = [...albums].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || b.added_at - a.added_at)
+  const shown = expanded ? sorted : sorted.slice(0, ALBUMS_COLLAPSED)
   return (
     <section className="discography">
       <div className="section-header">
         <h2>{title}</h2>
         <span className="muted small">{albums.length}</span>
       </div>
-      <div className="discography__track">
-        {[...groups.entries()].map(([year, items]) => (
-          <div key={year} className="discography__year">
-            <div className="discography__label">{year}</div>
-            <div className="discography__albums">
-              {items.map((album) => (
-                <AlbumCard key={album.id} album={album} showArtist={showArtist} />
-              ))}
+      <div className="discography__list">
+        {shown.map((album) => (
+          <Link key={album.id} to={`/albums/${album.id}`} className="discography__item">
+            <Cover albumId={album.id} version={album.cover_v} hasCover={album.has_cover} title={album.title} className="discography__cover" />
+            <div className="discography__meta">
+              <strong>{album.title}</strong>
+              <span className="muted small">
+                {[
+                  showArtist ? album.artist : null,
+                  album.year ? `${album.year}` : null,
+                  album.track_count ? `${album.track_count} ${plural(album.track_count, 'трек', 'трека', 'треков')}` : null,
+                  album.duration ? formatLongDuration(album.duration) : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
+      {sorted.length > ALBUMS_COLLAPSED && (
+        <button className="artist-panel__toggle" onClick={() => setExpanded((value) => !value)}>
+          {expanded ? 'Свернуть' : `Показать все ${sorted.length}`}
+          <Icon name={expanded ? 'up' : 'down'} size={16} />
+        </button>
+      )}
     </section>
   )
 }
