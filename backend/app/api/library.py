@@ -5,18 +5,13 @@ from dataclasses import asdict
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
-from .. import artist_info, artist_photos, covers, musicbrainz, scanner
+from .. import artist_info, artist_photos, artist_top, covers, musicbrainz, scanner
+from ..artist_top import TRANSLIT
 from ..library_build import album_base_key
 from ..db import get_db, normalize
 
 router = APIRouter(prefix="/api", tags=["library"])
 
-TRANSLIT = str.maketrans({
-    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ж": "zh", "з": "z", "и": "i", "й": "y",
-    "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
-    "ф": "f", "х": "h", "ц": "c", "ч": "ch", "ш": "sh", "щ": "sch", "ъ": "", "ы": "y", "ь": "", "э": "e",
-    "ю": "yu", "я": "ya",
-})
 VOLUME_RE = re.compile(r"(vol(ume)?|част[ьи]|pt|part)(?=\d)")
 
 ALBUM_COLUMNS = """
@@ -94,6 +89,11 @@ def artist_photo_by_name(name: str) -> Response:
         raise HTTPException(404, "no photo")
     data = path.read_bytes()
     return Response(data, media_type=covers.sniff_media_type(data), headers={"Cache-Control": "public, max-age=86400"})
+
+
+@router.get("/artist-top")
+def artist_top_titles(name: str) -> dict:
+    return {"titles": artist_top.top_titles(name)}
 
 
 @router.get("/artists/{artist_id}/photo")

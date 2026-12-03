@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import ru.ponos.music.ui.library.screenPadding
 import android.content.Intent
 import android.net.Uri
@@ -77,8 +78,7 @@ import ru.ponos.music.ui.theme.Overlay1
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
 
-private const val FRESH_TRACKS = 10
-private const val PER_ALBUM = 2
+private const val POPULAR_COLLAPSED = 5
 private const val BIO_COLLAPSED = 420
 
 private class ArtistPage(
@@ -130,8 +130,12 @@ private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
     val all = page.albums + page.appearsOn
     val years = all.mapNotNull { it.year }.filter { it > 0 }
     val duration = page.tracks.sumOf { it.duration ?: 0.0 }
-    val latest = (page.albums.ifEmpty { page.appearsOn }).sortedWith(compareByDescending<AlbumEntry> { it.year ?: 0 }.thenByDescending { it.addedAt }).firstOrNull()
-    val fresh = remember(page) { freshTracks(page.tracks, all) }
+    val top by produceState(emptyList<String>(), page.name) {
+        value = ru.ponos.music.data.local.ArtistTop.titles(page.name)
+    }
+    val popular = remember(page.tracks, top) { ru.ponos.music.data.local.ArtistTop.byPopularity(page.tracks, top).map { it.copy(discNo = null) } }
+    var popularExpanded by rememberSaveable(page.name) { mutableStateOf(false) }
+    val popularShown = if (popularExpanded) popular else popular.take(POPULAR_COLLAPSED)
     val info = page.external?.takeIf { it.available }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item(key = "bar") { BackBar() }
@@ -165,24 +169,50 @@ private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
                 }
             }
         }
-        if (latest != null) {
-            item(key = "latest") { Latest(latest) }
-        }
         if (info != null && (info.bio != null || info.links.isNotEmpty())) {
             item(key = "about") { About(info, onRefresh) }
         }
-        if (fresh.isNotEmpty()) {
-            item(key = "fresh-title") { SectionTitle("Свежие треки") }
-            trackItems(fresh, showCover = true, showAlbum = true, numbers = false, keyPrefix = "fresh")
+        if (popular.isNotEmpty()) {
+            item(key = "popular-title") {
+                SectionTitle("Популярные треки") {
+                    Text(popular.size.toString(), color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
+                }
+            }
+            trackItems(popularShown, showCover = true, showAlbum = true, numbers = false, keyPrefix = "popular") { index ->
+                PlayerController.playQueue(popular, index)
+            }
+            if (popular.size > POPULAR_COLLAPSED) {
+                item(key = "popular-toggle") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { popularExpanded = !popularExpanded }
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (popularExpanded) "Свернуть" else "Показать все ${popular.size}",
+                            color = TextFaint,
+                            fontSize = 14.sp,
+                            fontFamily = MonoFont,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        PIcon(if (popularExpanded) "up" else "down", 16.dp, TextFaint)
+                    }
+                }
+            }
         }
         if (page.albums.isNotEmpty()) {
-            discography("Дискография", page.albums, showArtist = false)
-        }
-        if (info != null) {
-            missing(page.name, info.releases)
+            discography("Альбомы", page.albums, showArtist = false)
         }
         if (page.appearsOn.isNotEmpty()) {
             discography("Участвует в", page.appearsOn, showArtist = true)
+        }
+        if (info != null) {
+            missing(page.name, info.releases)
         }
     }
 }
@@ -221,46 +251,6 @@ private fun Stat(value: String, label: String) {
     Column {
         Text(value, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = DisplayFont)
         Text(label.uppercase(), color = TextFaint, fontSize = 11.sp, fontFamily = MonoFont, letterSpacing = 1.2.sp)
-    }
-}
-
-@Composable
-private fun Latest(album: AlbumEntry) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Elevated)
-            .clickable { App.navigate(album.nav()) }
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CoverImage(uri = album.cover, modifier = Modifier.size(84.dp), radius = 10)
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(horizontal = 14.dp),
-        ) {
-            Eyebrow("Последний релиз")
-            Text(album.title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFont, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 4.dp))
-            Text(
-                text = listOfNotNull(album.year?.toString(), "${album.trackCount} ${plural(album.trackCount, "трек", "трека", "треков")}", longDuration(album.duration)).joinToString(" · "),
-                color = TextFaint,
-                fontSize = 13.sp,
-                fontFamily = MonoFont,
-            )
-        }
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(Accent)
-                .clickable { playAlbum(album) },
-            contentAlignment = Alignment.Center,
-        ) {
-            PIcon("play", 22.dp, OnAccent)
-        }
     }
 }
 
@@ -407,25 +397,6 @@ private fun MissingCard(artist: String, release: ExternalRelease) {
         Text(release.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         Text(listOfNotNull(release.year?.toString(), kind.ifBlank { null }).joinToString(" · "), color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-}
-
-private fun freshTracks(tracks: List<PlayItem>, albums: List<AlbumEntry>): List<PlayItem> {
-    val yearsByAlbum = HashMap<String, Int>()
-    for (album in albums) {
-        yearsByAlbum[album.title.lowercase()] = album.year ?: 0
-    }
-    val taken = HashMap<String, Int>()
-    return tracks
-        .mapIndexed { order, track -> Triple(track, order, yearsByAlbum[track.album.orEmpty().lowercase()] ?: track.year ?: 0) }
-        .sortedWith(compareByDescending<Triple<PlayItem, Int, Int>> { it.third }.thenBy { it.second })
-        .filter { (track, _, _) ->
-            val key = track.album.orEmpty()
-            val count = taken[key] ?: 0
-            taken[key] = count + 1
-            count < PER_ALBUM
-        }
-        .take(FRESH_TRACKS)
-        .map { it.first }
 }
 
 private fun ArtistPage.withExternal(info: ArtistExternal?): ArtistPage {

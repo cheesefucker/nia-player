@@ -278,6 +278,7 @@ export const api = {
   search: (q: string) => get<SearchResult>(`/api/search?q=${encodeURIComponent(q)}`),
   randomTracks: (limit = 50) => get<Track[]>(`/api/tracks/random?limit=${limit}`),
   artistTracks: (id: number | string) => get<Track[]>(`/api/artists/${id}/tracks`),
+  artistTop: (name: string) => get<{ titles: string[] }>(`/api/artist-top?name=${encodeURIComponent(name)}`),
   artistExternal: (id: number | string, refresh = false) => get<ArtistExternal>(`/api/artists/${id}/external${refresh ? '?refresh=true' : ''}`),
   musicbrainzStatus: () => get<MbStatus>('/api/musicbrainz/status'),
   musicbrainzSync: (force = false) => post<{ started: boolean }>(`/api/musicbrainz/sync?force=${force}`),
