@@ -150,6 +150,12 @@ fun DownloadsScreen() {
     val finished = items.filter { it.status == "done" || it.status == "error" }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item(key = "title") { PageTitle("Загрузки", null) }
+        item(key = "soulseek-title") { SectionTitle("Поиск в Soulseek") }
+        item(key = "soulseek") {
+            Column(Modifier.padding(bottom = 16.dp)) {
+                SoulseekPanel()
+            }
+        }
         val error = qbitError
         if (error != null) {
             item(key = "qbit") { Notice("qBittorrent недоступен: $error", true) }
@@ -227,8 +233,6 @@ fun DownloadsScreen() {
                 Text("Пока ничего не качали.", color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont, modifier = Modifier.padding(16.dp))
             }
         }
-        item(key = "soulseek-title") { SectionTitle("Поиск в Soulseek") }
-        item(key = "soulseek") { SoulseekPanel() }
     }
 }
 
