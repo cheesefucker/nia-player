@@ -1,19 +1,17 @@
 package ru.ponos.music
 
 import android.content.Context
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.Album
 import ru.ponos.music.data.api.Track
 import ru.ponos.music.data.db.LocalDb
+import ru.ponos.music.data.scan.LocalScanner
+import ru.ponos.music.data.scan.ScanProgress
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.player.PlayerController
 import ru.ponos.music.player.Source
-
-enum class SourceMode { LOCAL, REMOTE }
 
 sealed class NavTarget {
     object Home : NavTarget()
@@ -40,11 +38,48 @@ sealed class NavTarget {
     data class YtmArtist(val browseId: String, val name: String, val thumbnail: String? = null) : NavTarget()
 }
 
+data class ScannedAlbum(val artist: String, val title: String)
+
+class ScanState(
+    val total: Int,
+    val done: Int,
+    val fileName: String,
+)
+
 object App {
     lateinit var context: Context
     lateinit var db: LocalDb
     val stack = mutableStateOf<List<NavTarget>>(listOf(NavTarget.Home))
-    var sourceMode by mutableStateOf(SourceMode.LOCAL)
+    val libraryTick = mutableStateOf(0)
+    val scanState = mutableStateOf<ScanState?>(null)
+    val scanAlbums = mutableStateOf<List<ScannedAlbum>>(emptyList())
+
+    fun beginScan() {
+        scanState.value = ScanState(0, 0, "")
+        scanAlbums.value = emptyList()
+    }
+
+    fun onScanProgress(progress: ScanProgress) {
+        scanState.value = ScanState(progress.total, progress.done, progress.name)
+        if (progress.artist.isNotBlank() && progress.album.isNotBlank()) {
+            val album = ScannedAlbum(progress.artist, progress.album)
+            val current = scanAlbums.value
+            if (!current.contains(album)) {
+                scanAlbums.value = current + album
+            }
+        }
+    }
+
+    fun onImportProgress(total: Int, done: Int, title: String) {
+        val current = scanState.value
+        if (current == null) return
+        scanState.value = ScanState(total, done, title)
+    }
+
+    fun finishScan() {
+        scanState.value = null
+        scanAlbums.value = emptyList()
+    }
 
     val current: NavTarget
         get() = stack.value.last()
@@ -53,14 +88,7 @@ object App {
         AppSettings.init(context)
         Api.baseUrl = AppSettings.serverUrl
         db = LocalDb(context.applicationContext)
-        sourceMode = resolveDefaultMode()
         PlayerController.init(context)
-    }
-
-    private fun resolveDefaultMode(): SourceMode {
-        if (db.localStats().tracks > 0) return SourceMode.LOCAL
-        if (AppSettings.serverUrl.isBlank()) return SourceMode.LOCAL
-        return SourceMode.REMOTE
     }
 
     fun navigate(target: NavTarget) {
@@ -76,11 +104,6 @@ object App {
 
     fun goToRoot(root: NavTarget) {
         stack.value = listOf(root)
-    }
-
-    fun applySourceMode(mode: SourceMode) {
-        sourceMode = mode
-        Api.baseUrl = AppSettings.serverUrl
     }
 
     fun remoteAlbumCover(albumId: Long): String = Api.albumCoverUrl(albumId)

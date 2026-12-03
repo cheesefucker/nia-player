@@ -53,7 +53,7 @@ fun AlbumScreen(target: NavTarget.Album) {
 
 @Composable
 private fun LocalAlbumContent(target: NavTarget.Album) {
-    val tracks = remember(target.id) { App.db.localTracksByAlbum(target.title, target.artist) }
+    val tracks = remember(target.id) { App.db.localTracksByAlbum(target.id) }
     LazyColumn(Modifier.fillMaxSize()) {
         item { AlbumHeader(target.title, target.artist, target.cover, target.year, tracks.size, target.duration) }
         if (tracks.isEmpty()) {
@@ -85,6 +85,7 @@ private fun LocalAlbumContent(target: NavTarget.Album) {
                     title = "${track.trackNo?.let { "%02d ".format(it) } ?: ""}${track.title}",
                     subtitle = track.format?.uppercase(),
                     duration = track.duration,
+                    source = track.isLocal,
                     onClick = { App.playLocalTrack(track, tracks) },
                 )
             }
@@ -154,7 +155,7 @@ private fun RemoteAlbumContent(target: NavTarget.Album) {
                         Spacer(Modifier.height(8.dp))
                     }
                     items(tracks) { track ->
-                        RemoteTrackRow(track = track, queue = tracks, isCurrentQueue = true)
+                        RemoteTrackRow(track = track, queue = tracks, isCurrentQueue = true, source = false)
                     }
                 } else {
                     item { EmptyView("Треки не найдены") }
@@ -166,7 +167,13 @@ private fun RemoteAlbumContent(target: NavTarget.Album) {
 }
 
 @Composable
-fun RemoteTrackRow(track: Track, queue: List<Track>, isCurrentQueue: Boolean = false, modifier: Modifier = Modifier) {
+fun RemoteTrackRow(
+    track: Track,
+    queue: List<Track>,
+    isCurrentQueue: Boolean = false,
+    source: Boolean? = null,
+    modifier: Modifier = Modifier,
+) {
     val currentKey = PlayerController.current?.key
     val isCurrent = isCurrentQueue && currentKey == track.id
     TrackRow(
@@ -174,6 +181,7 @@ fun RemoteTrackRow(track: Track, queue: List<Track>, isCurrentQueue: Boolean = f
         subtitle = track.artist.ifBlank { track.album.orEmpty() },
         duration = track.duration,
         cover = track.thumbnail,
+        source = source,
         isCurrent = isCurrent,
         trailing = {
             if (track.video_id != null) {

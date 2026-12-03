@@ -1,13 +1,12 @@
 package ru.ponos.music.ui.screens
 
-import android.content.Context
+import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,10 +15,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -37,17 +38,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
-import ru.ponos.music.SourceMode
 import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.db.LocalDb
+import ru.ponos.music.data.scan.LocalScanner
 
 @Composable
 fun SettingsScreen() {
@@ -56,9 +57,9 @@ fun SettingsScreen() {
     var serverTest by remember { mutableStateOf<String?>(null) }
     var quality by remember { mutableStateOf(AppSettings.streamQuality) }
     var autoSync by remember { mutableStateOf(AppSettings.autoSync) }
-    var localTracksTick by remember { mutableStateOf(0) }
-    var pendingAudio by remember { mutableStateOf<PendingAudio?>(null) }
-    var coverUri by remember { mutableStateOf<Uri?>(null) }
+    val libraryTick by App.libraryTick
+    var importState by remember { mutableStateOf<ImportState?>(null) }
+    var importSummary by remember { mutableStateOf<LocalDb.ImportResult?>(null) }
 
     val scope = rememberCoroutineScope()
 
@@ -74,30 +75,50 @@ fun SettingsScreen() {
         val value = serverUrl.trim().removeSuffix("/")
         AppSettings.serverUrl = value
         serverUrl = value
-        App.applySourceMode(App.sourceMode)
+        Api.baseUrl = value
     }
 
-    val audioPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    fun runImport(items: List<LocalDb.ImportedAudio>) {
         scope.launch {
-            val name = withContext(Dispatchers.IO) { displayName(context, uri) }
-            val duration = withContext(Dispatchers.IO) { readDuration(context, uri) }
-            coverUri = null
-            pendingAudio = PendingAudio(
-                uri = uri,
-                fileName = name ?: "track",
-                duration = duration,
-                title = (name ?: "track").removeSuffix(extensionOf(name ?: "track")),
-            )
+            if (items.isEmpty()) {
+                Toast.makeText(context, "Музыкальных файлов не найдено", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            importState = ImportState(1, items.size, items.first().title)
+            val result = withContext(Dispatchers.IO) {
+                val importResult = App.db.importTracks(items) { progress ->
+                    importState = ImportState(progress.current, progress.total, progress.title)
+                }
+                App.db.rebuildLibrary()
+                importResult
+            }
+            importState = null
+            importSummary = result
+            if (result.added > 0 || result.updated > 0) {
+                App.libraryTick.value++
+            }
         }
     }
 
-    val coverPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        if (uri != null) coverUri = uri
+    fun rescanMusicDir() {
+        scope.launch {
+            val scan = withContext(Dispatchers.IO) {
+                val existing = App.db.existingLocalSignatures()
+                LocalScanner.scanDir(LocalScanner.defaultMusicDir, context, existing)
+            }
+            runImport(scan.items)
+        }
+    }
+
+    val folderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { treeUri: Uri? ->
+        if (treeUri == null) return@rememberLauncherForActivityResult
+        context.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        scope.launch {
+            val items = withContext(Dispatchers.IO) { collectAudioFiles(context, treeUri) }
+            runImport(items)
+        }
     }
 
     LazyColumn(Modifier.fillMaxSize()) {
@@ -145,29 +166,6 @@ fun SettingsScreen() {
                     style = MaterialTheme.typography.labelSmall,
                     color = if (it == "Сервер доступен") MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-        }
-
-        item {
-            SectionTitle("Источник")
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = App.sourceMode == SourceMode.LOCAL,
-                    onClick = { App.applySourceMode(SourceMode.LOCAL) },
-                    label = { Text("Библиотека телефона") },
-                    modifier = Modifier.weight(1f),
-                )
-                FilterChip(
-                    selected = App.sourceMode == SourceMode.REMOTE,
-                    onClick = { App.applySourceMode(SourceMode.REMOTE) },
-                    label = { Text("Библиотека ПК") },
-                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -252,63 +250,85 @@ fun SettingsScreen() {
         }
 
         item {
-            SectionTitle("Треки с телефона")
+            SectionTitle("Библиотека телефона")
+            Text(
+                text = "По умолчанию музыка берётся из папки Music телефона. При запуске новая музыка добавляется автоматически.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            )
             OutlinedButton(
-                onClick = { audioPicker.launch(arrayOf("audio/*")) },
+                onClick = { rescanMusicDir() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
             ) {
-                Text("Добавить трек")
+                Text("Пересканировать папку Music")
+            }
+            OutlinedButton(
+                onClick = { folderPicker.launch(null) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                Text("Выбрать другую папку")
             }
             Spacer(Modifier.height(8.dp))
         }
 
         item {
-            LocalTracksSection(tick = localTracksTick, onChanged = { localTracksTick++ })
+            LocalTracksSection(tick = libraryTick, onChanged = { App.libraryTick.value++ })
         }
     }
 
-    pendingAudio?.let { pending ->
-        TrackAddDialog(
-            pending = pending,
-            coverUri = coverUri,
-            onPickCover = { coverPicker.launch(arrayOf("image/*")) },
-            onClearCover = { coverUri = null },
-            onDismiss = {
-                pendingAudio = null
-                coverUri = null
+    importState?.let { state ->
+        AlertDialog(
+            onDismissRequest = { },
+            confirmButton = {},
+            title = { Text("Импорт музыки") },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "${state.current} / ${state.total}",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        text = state.title,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                    )
+                }
             },
-            onSave = { title, artist, album, year, trackNo ->
-                pendingAudio = null
-                scope.launch {
-                    var added = false
-                    var failMessage: String? = null
-                    withContext(Dispatchers.IO) {
-                        try {
-                            App.db.addTrack(
-                                source = pending.uri,
-                                title = title.ifBlank { "Без названия" },
-                                artist = artist.ifBlank { "Неизвестный" },
-                                album = album.ifBlank { "Без альбома" },
-                                year = year.toIntOrNull(),
-                                trackNo = trackNo.toIntOrNull(),
-                                duration = pending.duration,
-                                coverUri = coverUri,
-                            )
-                            added = true
-                        } catch (e: Exception) {
-                            Log.e("SettingsScreen", "Не удалось добавить трек", e)
-                            failMessage = "Не удалось сохранить трек: ${e.message}"
-                        }
-                    }
-                    coverUri = null
-                    if (added) {
-                        localTracksTick++
-                        App.applySourceMode(SourceMode.LOCAL)
-                    }
-                    failMessage?.let { message ->
-                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        )
+    }
+
+    importSummary?.let { result ->
+        AlertDialog(
+            onDismissRequest = { importSummary = null },
+            confirmButton = {
+                TextButton(onClick = { importSummary = null }) {
+                    Text("Ок")
+                }
+            },
+            title = { Text("Импорт завершён") },
+            text = {
+                Column {
+                    Text(
+                        text = "Добавлено: ${result.added}, обновлено: ${result.updated}",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    if (result.errors.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Ошибки: ${result.errors.size}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             },
@@ -316,12 +336,7 @@ fun SettingsScreen() {
     }
 }
 
-class PendingAudio(
-    val uri: Uri,
-    val fileName: String,
-    val duration: Double,
-    val title: String,
-)
+private class ImportState(val current: Int, val total: Int, val title: String)
 
 @Composable
 private fun SectionTitle(title: String) {
@@ -379,104 +394,110 @@ private fun LocalTracksSection(tick: Int, onChanged: () -> Unit) {
     }
 }
 
-@Composable
-private fun TrackAddDialog(
-    pending: PendingAudio,
-    coverUri: Uri?,
-    onPickCover: () -> Unit,
-    onClearCover: () -> Unit,
-    onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String) -> Unit,
-) {
-    var title by remember { mutableStateOf(pending.title) }
-    var artist by remember { mutableStateOf("") }
-    var album by remember { mutableStateOf("") }
-    var year by remember { mutableStateOf("") }
-    var trackNo by remember { mutableStateOf("") }
+private fun collectAudioFiles(context: android.content.Context, treeUri: Uri): List<LocalDb.ImportedAudio> {
+    val result = ArrayList<LocalDb.ImportedAudio>()
+    try {
+        val root = DocumentFile.fromTreeUri(context, treeUri) ?: return result
+        root.listFiles().forEach { file ->
+            walkForAudio(context, file, result)
+        }
+    } catch (e: Exception) {
+        Log.e("SettingsScreen", "Не удалось прочитать папку", e)
+    }
+    return result
+}
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Добавить трек") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Название") },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = artist,
-                    onValueChange = { artist = it },
-                    label = { Text("Исполнитель") },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = album,
-                    onValueChange = { album = it },
-                    label = { Text("Альбом") },
-                    singleLine = true,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = year,
-                        onValueChange = { year = it },
-                        label = { Text("Год") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = trackNo,
-                        onValueChange = { trackNo = it },
-                        label = { Text("№") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (coverUri != null) {
-                    TextButton(onClick = onClearCover) { Text("Убрать обложку") }
-                } else {
-                    TextButton(onClick = onPickCover) { Text("Выбрать обложку") }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(title, artist, album, year, trackNo) }) {
-                Text("Сохранить")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
-        },
+private fun walkForAudio(context: android.content.Context, file: DocumentFile, out: MutableList<LocalDb.ImportedAudio>) {
+    if (file.isDirectory) {
+        val children: List<DocumentFile> = try {
+            file.listFiles()?.toList() ?: emptyList()
+        } catch (e: Exception) {
+            emptyList()
+        }
+        for (child in children) {
+            walkForAudio(context, child, out)
+        }
+        return
+    }
+    val name = file.name ?: return
+    val dot = name.lastIndexOf('.')
+    if (dot < 0) return
+    val ext = name.substring(dot + 1).lowercase()
+    if (ext !in LocalDb.AUDIO_EXTENSIONS) return
+    val uri = file.uri
+    if (uri == null) return
+    val meta = readMetadata(context, uri)
+    val baseTitle = name.substring(0, dot).ifBlank { "track" }
+    val sourceSize = try {
+        file.length()
+    } catch (e: Exception) {
+        0L
+    }
+    val sourceMtime = try {
+        file.lastModified()
+    } catch (e: Exception) {
+        0L
+    }
+    out.add(
+        LocalDb.ImportedAudio(
+            sourceUri = uri,
+            title = meta.title ?: baseTitle,
+            artist = meta.artist ?: "Неизвестный",
+            album = meta.album ?: "Без альбома",
+            albumArtist = meta.albumArtist,
+            year = meta.year,
+            trackNo = meta.trackNo,
+            discNo = meta.discNo,
+            duration = meta.duration,
+            bitrate = meta.bitrate,
+            sampleRate = meta.sampleRate,
+            bitDepth = meta.bitDepth,
+            size = sourceSize,
+            mtime = sourceMtime,
+        )
     )
 }
 
-private fun displayName(context: Context, uri: Uri): String? {
-    context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-        val index = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-        if (index >= 0 && c.moveToFirst()) {
-            return c.getString(index)
-        }
-    }
-    return uri.lastPathSegment
-}
+private data class FileMeta(
+    val title: String?,
+    val artist: String?,
+    val album: String?,
+    val albumArtist: String?,
+    val year: Int?,
+    val trackNo: Int?,
+    val discNo: Int?,
+    val duration: Double,
+    val bitrate: Int?,
+    val sampleRate: Int?,
+    val bitDepth: Int?,
+)
 
-private fun readDuration(context: Context, uri: Uri): Double {
+private fun readMetadata(context: android.content.Context, uri: Uri): FileMeta {
     val retriever = MediaMetadataRetriever()
     try {
         retriever.setDataSource(context, uri)
-        val value = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-        return (value?.toLongOrNull() ?: 0L) / 1000.0
+        val trackNoRaw = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
+        val trackNo = trackNoRaw?.split("/")?.first()?.toIntOrNull()
+        val discNoRaw = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)
+        val discNo = discNoRaw?.split("/")?.first()?.toIntOrNull()
+        return FileMeta(
+            title = nullOrBlank(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)),
+            artist = nullOrBlank(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)),
+            album = nullOrBlank(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)),
+            albumArtist = nullOrBlank(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)),
+            year = nullOrBlank(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR))?.toIntOrNull(),
+            trackNo = trackNo,
+            discNo = discNo,
+            duration = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) / 1000.0,
+            bitrate = nullOrBlank(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE))?.toIntOrNull(),
+            sampleRate = nullOrBlank(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_SAMPLERATE))?.toIntOrNull(),
+            bitDepth = nullOrBlank(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITS_PER_SAMPLE))?.toIntOrNull(),
+        )
     } catch (e: Exception) {
-        return 0.0
+        return FileMeta(null, null, null, null, null, null, null, 0.0, null, null, null)
     } finally {
         retriever.release()
     }
 }
 
-private fun extensionOf(name: String): String {
-    val dot = name.lastIndexOf('.')
-    return if (dot >= 0 && name.length - dot <= 6) name.substring(dot) else ""
-}
+private fun nullOrBlank(value: String?): String? = if (value.isNullOrBlank()) null else value.trim()

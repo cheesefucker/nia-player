@@ -1,10 +1,14 @@
 package ru.ponos.music
 
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.ponos.music.data.AppSettings
+import ru.ponos.music.data.scan.LocalScanner
 import ru.ponos.music.data.sync.SyncManager
 import ru.ponos.music.player.PlayerController
 import ru.ponos.music.ui.components.CoverImage
@@ -67,6 +72,13 @@ import ru.ponos.music.ui.theme.PonosTheme
 
 class MainActivity : ComponentActivity() {
 
+    private val storagePermissionLauncher: ActivityResultLauncher<String> =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                doLocalScan()
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         App.init(this)
@@ -81,11 +93,66 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        launchLocalScan()
         setContent {
             PonosTheme {
                 RootContent()
             }
         }
+    }
+
+    private fun storagePermission(): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            android.Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            android.Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
+    private fun launchLocalScan() {
+        if (ContextCompat.checkSelfPermission(this, storagePermission()) == PackageManager.PERMISSION_GRANTED) {
+            doLocalScan()
+        } else {
+            storagePermissionLauncher.launch(storagePermission())
+        }
+    }
+
+    private fun doLocalScan() {
+        if (localScanDone) return
+        localScanDone = true
+        val musicDir = LocalScanner.defaultMusicDir
+        if (!musicDir.exists()) return
+        App.beginScan()
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                try {
+                    val existing = App.db.existingLocalSignatures()
+                    val scan = LocalScanner.scanDir(musicDir, this@MainActivity, existing) { progress ->
+                        App.onScanProgress(progress)
+                    }
+                    android.util.Log.i("LocalScan", "всего файлов: ${scan.total}, новых/изменённых: ${scan.items.size}")
+                    if (scan.items.isNotEmpty()) {
+                        val result = App.db.importTracks(scan.items) { progress ->
+                            App.onImportProgress(progress.total, progress.current, progress.title)
+                        }
+                        android.util.Log.i("LocalScan", "добавлено: ${result.added}, обновлено: ${result.updated}, пропущено: ${result.skipped}, ошибок: ${result.errors.size}")
+                        if (result.errors.isNotEmpty()) {
+                            android.util.Log.i("LocalScan", "первые ошибки: " + result.errors.take(5))
+                        }
+                    }
+                    App.db.rebuildLibrary()
+                    App.libraryTick.value++
+                    android.util.Log.i("LocalScan", "библиотека пересобрана")
+                } catch (e: Exception) {
+                    android.util.Log.e("LocalScan", "ошибка сканирования: " + e.message, e)
+                } finally {
+                    App.finishScan()
+                }
+            }
+        }
+    }
+
+    companion object {
+        private var localScanDone = false
     }
 }
 

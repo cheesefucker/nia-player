@@ -43,8 +43,8 @@ fun ArtistScreen(target: NavTarget.Artist) {
 
 @Composable
 private fun LocalArtistContent(target: NavTarget.Artist) {
-    val albums = remember(target.name) { App.db.localAlbumsByArtist(target.name) }
-    val tracks = remember(target.name) { App.db.localTracksByArtist(target.name) }
+    val albums = remember(target.id) { App.db.localAlbumsByArtist(target.id, withFeatures = true) }
+    val tracks = remember(target.id) { App.db.localTracksByArtist(target.id, withFeatures = true) }
 
     LazyColumn(Modifier.fillMaxSize()) {
         item {
@@ -68,8 +68,10 @@ private fun LocalArtistContent(target: NavTarget.Artist) {
                         year = album.year,
                         trackCount = album.trackCount,
                         duration = album.duration,
-                        id = album.id,
-                        local = true,
+                        localId = album.id,
+                        remoteId = null,
+                        hasLocal = true,
+                        hasRemote = false,
                     ),
                     onClick = {
                         App.navigate(
@@ -97,6 +99,7 @@ private fun LocalArtistContent(target: NavTarget.Artist) {
                     subtitle = track.album,
                     duration = track.duration,
                     cover = track.coverPath,
+                    source = track.isLocal,
                     onClick = { App.playLocalTrack(track, tracks) },
                 )
             }
@@ -152,8 +155,10 @@ private fun RemoteArtistContent(target: NavTarget.Artist) {
                                 year = album.year,
                                 trackCount = album.track_count,
                                 duration = album.duration,
-                                id = album.id,
-                                local = false,
+                                localId = null,
+                                remoteId = album.id,
+                                hasLocal = false,
+                                hasRemote = true,
                             ),
                             onClick = { App.navigate(App.remoteAlbumNav(album)) },
                             modifier = Modifier.padding(horizontal = 16.dp),
@@ -171,8 +176,10 @@ private fun RemoteArtistContent(target: NavTarget.Artist) {
                                 year = album.year,
                                 trackCount = album.track_count,
                                 duration = album.duration,
-                                id = album.id,
-                                local = false,
+                                localId = null,
+                                remoteId = album.id,
+                                hasLocal = false,
+                                hasRemote = true,
                             ),
                             onClick = { App.navigate(App.remoteAlbumNav(album)) },
                             modifier = Modifier.padding(horizontal = 16.dp),

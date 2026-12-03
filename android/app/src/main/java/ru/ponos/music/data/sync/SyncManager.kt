@@ -1,6 +1,7 @@
 package ru.ponos.music.data.sync
 
 import android.content.Context
+import ru.ponos.music.App
 import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.db.LocalDb
@@ -65,11 +66,14 @@ object SyncManager {
                         title = track.title,
                         artist = track.artist,
                         album = track.album ?: "",
-                        relPath = track.rel_path ?: "",
-                        localPath = target.absolutePath,
-                        size = target.length(),
+                        albumArtist = track.album_artist,
                         duration = track.duration ?: 0.0,
                         format = track.format,
+                        bitrate = track.bitrate,
+                        sampleRate = track.sample_rate,
+                        bitDepth = track.bit_depth,
+                        localPath = target.absolutePath,
+                        size = target.length(),
                     )
                 } catch (e: Exception) {
                     errors.add("${track.title}: ${e.message}")
@@ -107,6 +111,10 @@ object SyncManager {
             }
         }
         db.setPcAlbums(coverRecords)
+        if (downloaded + updated > 0) {
+            db.rebuildLibrary()
+            App.libraryTick.value += 1
+        }
         AppSettings.lastPull = System.currentTimeMillis()
         return PullResult(downloaded, updated, covers, manifestTracks.size, errors)
     }
