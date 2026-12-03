@@ -27,6 +27,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -291,21 +293,39 @@ fun SearchOverlay(onClose: () -> Unit) {
                 TabButton("Soulseek", source == SearchSource.SOULSEEK, Modifier.weight(1f)) { App.searchSource.value = SearchSource.SOULSEEK }
             }
         }
-        Box(Modifier.weight(1f)) {
-            if (trimmed.isEmpty()) {
-                Text(
-                    "Тяни любую страницу вниз, чтобы открыть поиск.",
-                    color = TextFaint,
-                    fontSize = 13.sp,
-                    fontFamily = MonoFont,
-                    modifier = Modifier.padding(20.dp),
-                )
-            } else if (source == SearchSource.YOUTUBE) {
-                YtmSearch(trimmed)
-            } else if (source == SearchSource.SOULSEEK) {
-                SoulseekSearch(trimmed)
-            } else {
-                LibrarySearch(trimmed, albums) { App.searchSource.value = SearchSource.YOUTUBE }
+        val sources = SearchSource.entries
+        val pager = rememberPagerState(initialPage = sources.indexOf(source), pageCount = { sources.size })
+        LaunchedEffect(source) {
+            val target = sources.indexOf(source)
+            if (pager.currentPage != target) {
+                pager.animateScrollToPage(target)
+            }
+        }
+        LaunchedEffect(pager.settledPage) {
+            App.searchSource.value = sources[pager.settledPage]
+        }
+        HorizontalPager(
+            state = pager,
+            key = { sources[it].name },
+            modifier = Modifier.weight(1f),
+        ) { page ->
+            Box(Modifier.fillMaxSize()) {
+                val pageSource = sources[page]
+                if (trimmed.isEmpty()) {
+                    Text(
+                        "Тяни любую страницу вниз, чтобы открыть поиск.",
+                        color = TextFaint,
+                        fontSize = 13.sp,
+                        fontFamily = MonoFont,
+                        modifier = Modifier.padding(20.dp),
+                    )
+                } else if (pageSource == SearchSource.YOUTUBE) {
+                    YtmSearch(trimmed)
+                } else if (pageSource == SearchSource.SOULSEEK) {
+                    SoulseekSearch(trimmed)
+                } else {
+                    LibrarySearch(trimmed, albums) { App.searchSource.value = SearchSource.YOUTUBE }
+                }
             }
         }
     }
