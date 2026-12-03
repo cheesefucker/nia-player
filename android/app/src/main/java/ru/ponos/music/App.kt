@@ -78,7 +78,21 @@ object App {
     val stack = mutableStateOf<List<NavTarget>>(listOf(NavTarget.Home))
     val nowPlayingOpen = mutableStateOf(false)
     val queueOpen = mutableStateOf(false)
-    val pendingSearch = mutableStateOf<Pair<String, Boolean>?>(null)
+    val searchOpen = mutableStateOf(false)
+    val searchQuery = mutableStateOf("")
+    val searchYoutube = mutableStateOf(false)
+
+    fun openSearch(query: String? = null, youtube: Boolean? = null) {
+        if (query != null) {
+            searchQuery.value = query
+        }
+        if (youtube != null) {
+            searchYoutube.value = youtube
+        }
+        nowPlayingOpen.value = false
+        queueOpen.value = false
+        searchOpen.value = true
+    }
     val libraryTick = mutableStateOf(0)
     val scanState = mutableStateOf<ScanState?>(null)
     val scanAlbums = mutableStateOf<List<ScannedAlbum>>(emptyList())
@@ -187,6 +201,7 @@ object App {
     fun navigate(target: NavTarget) {
         nowPlayingOpen.value = false
         queueOpen.value = false
+        searchOpen.value = false
         stack.value = stack.value + target
     }
 
@@ -198,6 +213,7 @@ object App {
     }
 
     fun goToRoot(root: NavTarget) {
+        searchOpen.value = false
         stack.value = listOf(root)
     }
 

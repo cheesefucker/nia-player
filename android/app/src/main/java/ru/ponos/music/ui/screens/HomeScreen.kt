@@ -97,8 +97,6 @@ import kotlin.math.roundToInt
 private const val TILE_GAP = 12
 private const val MOBILE_TARGET_TILE = 120
 
-private enum class SearchTab { LIBRARY, YTM }
-
 private enum class Reason(val label: String) { PLAYED("слушал"), RELATED("похожее"), RANDOM("") }
 
 private class Pick(val album: AlbumEntry, val reason: Reason)
@@ -107,8 +105,6 @@ private class Placement(val column: Int, val row: Int, val width: Int, val heigh
 
 @Composable
 fun HomeScreen() {
-    var query by rememberSaveable { mutableStateOf("") }
-    var tab by rememberSaveable { mutableStateOf(SearchTab.LIBRARY) }
     val libraryTick by App.libraryTick
     val remote by App.remoteAlbumsCache
     LaunchedEffect(Unit) {
@@ -124,112 +120,34 @@ fun HomeScreen() {
             value = LibraryData.stats(list)
         }
     }
-    val pending by App.pendingSearch
-    LaunchedEffect(pending) {
-        val request = pending
-        if (request != null) {
-            query = request.first
-            tab = if (request.second) SearchTab.YTM else SearchTab.LIBRARY
-            App.pendingSearch.value = null
-        }
-    }
-    val trimmed = query.trim()
     Column(
         Modifier
             .fillMaxSize()
             .statusBarsPadding(),
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp)) {
-            SearchBox(query, { query = it }, tab, { tab = it })
-            if (trimmed.isEmpty()) {
-                Spacer(Modifier.height(14.dp))
-                HeroFooter(stats)
-            }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp)) {
+            HeroFooter(stats)
         }
-        if (trimmed.isEmpty()) {
-            val list = albums
-            if (list != null) {
-                val picks = remember(list) { recommend(list) }
-                if (picks.isEmpty()) {
-                    Text(
-                        "Библиотека пустая. Подключи сервер в настройках или положи музыку в папку Music.",
-                        color = TextFaint,
-                        fontFamily = MonoFont,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                } else {
-                    TileWall(picks, Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = 16.dp))
-                }
-            }
-        } else if (tab == SearchTab.LIBRARY) {
-            LibrarySearch(trimmed, albums ?: emptyList()) { tab = SearchTab.YTM }
-        } else {
-            YtmSearch(trimmed)
-        }
-    }
-}
-
-@Composable
-private fun SearchBox(query: String, onQuery: (String) -> Unit, tab: SearchTab, onTab: (SearchTab) -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(20.dp)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .shadow(24.dp, shape)
-            .clip(shape)
-            .background(Base.copy(alpha = 0.82f))
-            .border(1.5.dp, if (focused) Accent else TextPrimary.copy(alpha = 0.14f), shape)
-            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PIcon("search", 22.dp, if (focused) Accent else TextFaint)
-            Spacer(Modifier.width(14.dp))
-            Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
-                if (query.isEmpty()) {
-                    Text("артист, альбом или трек", color = ru.ponos.music.ui.theme.Overlay1, fontSize = 17.sp, fontFamily = MonoFont)
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQuery,
-                    singleLine = true,
-                    textStyle = TextStyle(color = TextPrimary, fontSize = 17.sp, fontFamily = MonoFont),
-                    cursorBrush = SolidColor(Accent),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { focused = it.isFocused },
+        val list = albums
+        if (list != null) {
+            val picks = remember(list) { recommend(list) }
+            if (picks.isEmpty()) {
+                Text(
+                    "Библиотека пустая. Подключи сервер в настройках или положи музыку в папку Music.",
+                    color = TextFaint,
+                    fontFamily = MonoFont,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(16.dp),
                 )
+            } else {
+                TileWall(picks, Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = 16.dp))
             }
-            if (query.isNotEmpty()) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable { onQuery("") },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PIcon("close", 20.dp, TextFaint)
-                }
-            }
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(end = 0.dp, top = 2.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(TextPrimary.copy(alpha = 0.07f))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            TabButton("Библиотека", tab == SearchTab.LIBRARY, Modifier.weight(1f)) { onTab(SearchTab.LIBRARY) }
-            TabButton("YouTube", tab == SearchTab.YTM, Modifier.weight(1f)) { onTab(SearchTab.YTM) }
         }
     }
 }
 
 @Composable
-private fun TabButton(text: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+fun TabButton(text: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(
         modifier
             .clip(RoundedCornerShape(10.dp))
@@ -556,7 +474,7 @@ private fun TileSideInfo(album: AlbumEntry, modifier: Modifier) {
 private class LibraryResults(val artists: List<ArtistEntry>, val albums: List<AlbumEntry>, val tracks: List<PlayItem>)
 
 @Composable
-private fun LibrarySearch(query: String, albums: List<AlbumEntry>, onYoutube: () -> Unit) {
+fun LibrarySearch(query: String, albums: List<AlbumEntry>, onYoutube: () -> Unit) {
     val results by produceState<LibraryResults?>(null, query) {
         delay(200)
         value = searchLibrary(query, albums)
@@ -656,7 +574,7 @@ private suspend fun searchLibrary(query: String, albums: List<AlbumEntry>): Libr
 }
 
 @Composable
-private fun YtmSearch(query: String) {
+fun YtmSearch(query: String) {
     val state by produceState<Result<YtmSearchResponse>?>(null, query) {
         value = null
         if (query.length < 2) {

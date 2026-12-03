@@ -381,8 +381,7 @@ private fun MissingCard(artist: String, release: ExternalRelease) {
             .width(130.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable {
-                App.pendingSearch.value = "$artist ${release.title}" to true
-                App.goToRoot(NavTarget.Home)
+                App.openSearch("$artist ${release.title}", youtube = true)
             },
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {

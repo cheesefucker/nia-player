@@ -172,6 +172,7 @@ class MainActivity : ComponentActivity() {
             "albums" -> App.goToRoot(NavTarget.Albums)
             "artists" -> App.goToRoot(NavTarget.Artists)
             "home" -> App.goToRoot(NavTarget.Home)
+            "search" -> App.openSearch()
             "downloads" -> App.goToRoot(NavTarget.Downloads)
             "server" -> intent.getStringExtra("url")?.let {
                 AppSettings.serverUrl = it
@@ -261,12 +262,14 @@ private fun RootContent() {
     val playerState by PlayerController.state.collectAsState()
     val nowPlayingOpen by App.nowPlayingOpen
     val queueOpen by App.queueOpen
+    val searchOpen by App.searchOpen
     val context = LocalContext.current
 
     BackHandler {
         when {
             queueOpen -> App.queueOpen.value = false
             nowPlayingOpen -> App.nowPlayingOpen.value = false
+            searchOpen -> App.searchOpen.value = false
             !App.pop() -> (context as? ComponentActivity)?.moveTaskToBack(true)
         }
     }
@@ -298,11 +301,12 @@ private fun RootContent() {
                 }
             },
         ) { padding ->
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
             ) {
+                ru.ponos.music.ui.search.PullToSearch(enabled = !searchOpen) {
                 when (current) {
                     is NavTarget.Home -> HomeScreen()
                     is NavTarget.Albums -> AlbumsScreen()
@@ -316,6 +320,14 @@ private fun RootContent() {
                     is NavTarget.Artist -> ArtistScreen(current)
                     is NavTarget.YtmAlbum -> ru.ponos.music.ui.screens.YtmAlbumScreen(current)
                     is NavTarget.YtmArtist -> ru.ponos.music.ui.screens.YtmArtistScreen(current)
+                }
+                }
+                AnimatedVisibility(
+                    visible = searchOpen,
+                    enter = slideInVertically(tween(280)) { -it / 4 } + fadeIn(tween(200)),
+                    exit = slideOutVertically(tween(200)) { -it / 4 } + fadeOut(tween(160)),
+                ) {
+                    ru.ponos.music.ui.search.SearchOverlay(onClose = { App.searchOpen.value = false })
                 }
             }
         }
