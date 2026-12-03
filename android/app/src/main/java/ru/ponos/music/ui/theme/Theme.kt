@@ -8,18 +8,48 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 object AppTheme {
+    private const val TRANSITION_MS = 700L
+
     private val _palette = androidx.compose.runtime.mutableStateOf(NeutralPalette)
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main + kotlinx.coroutines.SupervisorJob())
+    private var target: Palette = NeutralPalette
+    private var transition: kotlinx.coroutines.Job? = null
+
     val palette: androidx.compose.runtime.State<Palette> get() = _palette
+
     var current: Palette
         get() = _palette.value
         set(value) {
-            _palette.value = value
+            animateTo(value)
         }
+
+    private fun animateTo(next: Palette) {
+        if (next == target) {
+            return
+        }
+        target = next
+        transition?.cancel()
+        transition = scope.launch {
+            val from = _palette.value
+            val start = android.os.SystemClock.uptimeMillis()
+            while (true) {
+                val t = ((android.os.SystemClock.uptimeMillis() - start).toFloat() / TRANSITION_MS).coerceIn(0f, 1f)
+                val eased = 1f - (1f - t) * (1f - t)
+                _palette.value = lerpPalette(from, next, eased)
+                if (t >= 1f) {
+                    break
+                }
+                kotlinx.coroutines.delay(16L)
+            }
+        }
+    }
 
     fun comp(c: Int): Color = Color(c)
 
@@ -131,12 +161,14 @@ fun PonosTheme(content: @Composable () -> Unit) {
 }
 
 val PonosTypography = Typography(
-    displaySmall = TextStyle(fontSize = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black),
-    headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-    titleMedium = TextStyle(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 15.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp),
-    labelLarge = TextStyle(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-    labelSmall = TextStyle(fontSize = 12.sp, letterSpacing = 0.5.sp),
+    displaySmall = TextStyle(fontFamily = DisplayFont, fontSize = 32.sp, fontWeight = FontWeight.Black),
+    headlineMedium = TextStyle(fontFamily = DisplayFont, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold),
+    titleLarge = TextStyle(fontFamily = DisplayFont, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold),
+    titleMedium = TextStyle(fontFamily = MonoFont, fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+    bodyLarge = TextStyle(fontFamily = MonoFont, fontSize = 15.sp),
+    bodyMedium = TextStyle(fontFamily = MonoFont, fontSize = 16.sp),
+    bodySmall = TextStyle(fontFamily = MonoFont, fontSize = 13.sp),
+    labelLarge = TextStyle(fontFamily = MonoFont, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+    labelMedium = TextStyle(fontFamily = MonoFont, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+    labelSmall = TextStyle(fontFamily = MonoFont, fontSize = 12.sp, letterSpacing = 0.5.sp),
 )

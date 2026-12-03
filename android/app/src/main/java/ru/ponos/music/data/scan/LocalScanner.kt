@@ -125,7 +125,7 @@ object LocalScanner {
                 trackNo = trackNoRaw?.split("/")?.first()?.toIntOrNull(),
                 discNo = discNoRaw?.split("/")?.first()?.toIntOrNull(),
                 duration = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) / 1000.0,
-                bitrate = nullOrBlank(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE))?.toIntOrNull(),
+                bitrate = nullOrBlank(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE))?.toIntOrNull()?.div(1000),
                 sampleRate = nullOrBlank(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_SAMPLERATE))?.toIntOrNull(),
                 bitDepth = nullOrBlank(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITS_PER_SAMPLE))?.toIntOrNull(),
                 picture = picture,

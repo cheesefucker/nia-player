@@ -37,7 +37,6 @@ sealed class NavTarget {
     object Downloads : NavTarget()
     object Settings : NavTarget()
     object Sync : NavTarget()
-    object NowPlaying : NavTarget()
     data class Album(
         val id: Long,
         val title: String,
@@ -77,6 +76,8 @@ object App {
     lateinit var context: Context
     lateinit var db: LocalDb
     val stack = mutableStateOf<List<NavTarget>>(listOf(NavTarget.Home))
+    val nowPlayingOpen = mutableStateOf(false)
+    val queueOpen = mutableStateOf(false)
     val libraryTick = mutableStateOf(0)
     val scanState = mutableStateOf<ScanState?>(null)
     val scanAlbums = mutableStateOf<List<ScannedAlbum>>(emptyList())
@@ -166,7 +167,14 @@ object App {
     val current: NavTarget
         get() = stack.value.last()
 
+    private var initialized = false
+
     fun init(context: Context) {
+        if (initialized) {
+            return
+        }
+        initialized = true
+        this.context = context.applicationContext
         AppSettings.init(context)
         Api.baseUrl = AppSettings.serverUrl
         db = LocalDb(context.applicationContext)
@@ -174,6 +182,8 @@ object App {
     }
 
     fun navigate(target: NavTarget) {
+        nowPlayingOpen.value = false
+        queueOpen.value = false
         stack.value = stack.value + target
     }
 
@@ -193,10 +203,7 @@ object App {
     fun trackThemeUrl(item: PlayItem?): String? {
         if (item == null) return null
         return when (item.source) {
-            Source.LOCAL -> {
-                val path = if (item.url.startsWith("file://")) item.url.substring("file://".length) else item.url
-                if (path.isNotBlank() && File(path).exists()) item.url else null
-            }
+            Source.LOCAL -> item.cover
             Source.YOUTUBE -> item.cover
             Source.REMOTE -> item.cover
         }
@@ -321,59 +328,30 @@ object App {
     fun remoteArtistNav(artistId: Long, name: String, cover: String? = null): NavTarget.Artist =
         NavTarget.Artist(id = artistId, name = name, cover = cover)
 
-    fun toPlayItem(track: LocalDb.LocalTrack): PlayItem =
-        PlayItem(
-            key = track.id,
-            title = track.title,
-            artist = track.artist,
-            album = track.album,
-            duration = track.duration,
-            cover = track.coverPath,
-            source = Source.LOCAL,
-            url = track.uri(),
-            trackNo = track.trackNo,
-        )
+    fun toPlayItem(track: LocalDb.LocalTrack): PlayItem = PlayItem.fromLocal(track)
 
-    fun toLocalPlayItems(tracks: List<LocalDb.LocalTrack>): List<PlayItem> = tracks.map { toPlayItem(it) }
+    fun toLocalPlayItems(tracks: List<LocalDb.LocalTrack>): List<PlayItem> = tracks.map { PlayItem.fromLocal(it) }
 
-    fun toPlayItem(track: Track, localPath: String? = null): PlayItem {
-        val url = when {
-            localPath != null && java.io.File(localPath).exists() -> "file://$localPath"
-            track.video_id != null -> Api.youtubeStreamUrl(track.video_id)
-            else -> Api.streamUrl(track.id, AppSettings.streamQuality)
+    fun localPaths(): Map<Long, String?> {
+        val paths = mutableMapOf<Long, String?>()
+        try {
+            for (record in db.pcTracks()) {
+                paths[record.id] = record.localPath
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("App", "pc tracks unavailable", e)
         }
-        val source = when {
-            track.video_id != null -> Source.YOUTUBE
-            localPath != null && java.io.File(localPath).exists() -> Source.LOCAL
-            else -> Source.REMOTE
-        }
-        return PlayItem(
-            key = track.id,
-            title = track.title,
-            artist = track.artist,
-            album = track.album,
-            duration = track.duration,
-            cover = track.thumbnail ?: (if (track.has_cover == 1 && track.album_id > 0) remoteAlbumCover(track.album_id) else null),
-            source = source,
-            url = url,
-            trackNo = track.track_no,
-        )
+        return paths
     }
 
     fun toPlayItems(tracks: List<Track>): List<PlayItem> {
-        val localPaths = mutableMapOf<Long, String?>()
-        try {
-            for (record in db.pcTracks()) {
-                localPaths[record.id] = record.localPath
-            }
-        } catch (e: Exception) {
-        }
-        return tracks.map { toPlayItem(it, localPaths[it.id]) }
+        val paths = localPaths()
+        return tracks.map { PlayItem.fromRemote(it, paths[it.id]) }
     }
 
     fun playTrack(track: Track, queue: List<Track>) {
         val items = toPlayItems(queue)
-        val index = queue.indexOfFirst { it.id == track.id }
+        val index = queue.indexOfFirst { it.id == track.id && it.video_id == track.video_id }
         PlayerController.playQueue(items, if (index >= 0) index else 0)
     }
 

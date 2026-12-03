@@ -1,279 +1,518 @@
 package ru.ponos.music.player
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import ru.ponos.music.audio.AudioTap
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import ru.ponos.music.audio.AnalyzingRenderersFactory
+import ru.ponos.music.data.AppSettings
+import ru.ponos.music.data.api.Api
+import ru.ponos.music.data.api.Track
 import java.io.File
-import kotlin.random.Random
-
-enum class Source { LOCAL, REMOTE, YOUTUBE }
-
-enum class RepeatMode { OFF, ONE, ALL }
-
-data class PlayItem(
-    val key: Long,
-    val title: String,
-    val artist: String = "",
-    val album: String? = null,
-    val duration: Double? = null,
-    val cover: String? = null,
-    val source: Source,
-    val url: String,
-    val trackNo: Int? = null,
-)
 
 data class PlaybackState(
     val items: List<PlayItem> = emptyList(),
-    val currentIndex: Int = -1,
+    val index: Int = -1,
     val isPlaying: Boolean = false,
-    val positionMs: Long = 0L,
-    val durationMs: Long = 0L,
+    val buffering: Boolean = false,
     val shuffle: Boolean = false,
     val repeat: RepeatMode = RepeatMode.OFF,
     val error: String? = null,
-    val paused: Boolean = false,
-    val playerState: String = "idle",
-)
+    val radioLoading: Boolean = false,
+    val radioError: String? = null,
+) {
+    val current: PlayItem?
+        get() = items.getOrNull(index)
+}
 
 object PlayerController {
 
     private const val TAG = "PlayerController"
+    private const val ERROR_SKIP_DELAY_MS = 1500L
+    private const val SAVE_INTERVAL_MS = 5000L
+    private const val RESTART_THRESHOLD_MS = 3000L
 
-    private lateinit var player: ExoPlayer
-    private val _state = MutableStateFlow(PlaybackState())
-    val state: StateFlow<PlaybackState> = _state
+    lateinit var player: ExoPlayer
+        private set
+
+    private val mutableState = MutableStateFlow(PlaybackState())
+    val state: StateFlow<PlaybackState> = mutableState
+
+    private val main = Handler(Looper.getMainLooper())
+    private val io = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    private lateinit var appContext: Context
+    private lateinit var store: PlayerStore
+    private var unshuffled: List<PlayItem>? = null
+    private val listeners = mutableListOf<(PlayItem) -> Unit>()
+
+    private val saveTick = object : Runnable {
+        override fun run() {
+            save()
+            if (::player.isInitialized && player.isPlaying) {
+                main.postDelayed(this, SAVE_INTERVAL_MS)
+            }
+        }
+    }
+
+    private val errorSkip = Runnable {
+        if (player.playerError != null && player.hasNextMediaItem()) {
+            player.seekToNextMediaItem()
+            player.prepare()
+            player.play()
+        }
+    }
 
     val current: PlayItem?
-        get() {
-            val s = _state.value
-            return if (s.currentIndex in s.items.indices) s.items[s.currentIndex] else null
-        }
+        get() = mutableState.value.current
 
+    val isReady: Boolean
+        get() = ::player.isInitialized
+
+    @OptIn(UnstableApi::class)
     fun init(context: Context) {
-        if (::player.isInitialized) return
-        AudioTap.startMeterTicker()
-        val tap = AudioTap.TappingProcessor()
-        val renderersFactory = AudioTap.TappingRenderersFactory(context.applicationContext, tap)
-        player = ExoPlayer.Builder(context.applicationContext, renderersFactory)
+        if (::player.isInitialized) {
+            return
+        }
+        appContext = context.applicationContext
+        store = PlayerStore(appContext)
+        player = ExoPlayer.Builder(appContext, AnalyzingRenderersFactory(appContext))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .build(),
-                true
+                true,
             )
             .setHandleAudioBecomingNoisy(true)
-            .setUsePlatformDiagnostics(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
-        player.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                emit { it.copy(isPlaying = isPlaying) }
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                val name = when (playbackState) {
-                    Player.STATE_IDLE -> "idle"
-                    Player.STATE_BUFFERING -> "buffering"
-                    Player.STATE_READY -> "ready"
-                    Player.STATE_ENDED -> "ended"
-                    else -> "unknown"
-                }
-                emit { it.copy(playerState = name) }
-                Log.d(TAG, "Состояние плеера: $name, playWhenReady=${player.playWhenReady}, isError=${player.playerError != null}")
-                if (playbackState == Player.STATE_ENDED) {
-                    onEnded()
-                }
-                if (playbackState == Player.STATE_IDLE) {
-                    emit { it.copy(isPlaying = false) }
-                }
-            }
-
-            override fun onPositionDiscontinuity(
-                oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo,
-                reason: Int,
-            ) {
-                refreshProgress()
-            }
-
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, playWhenReadyChangedReason: Int) {
-                if (!playWhenReady && _state.value.isPlaying) {
-                    emit { it.copy(isPlaying = false, paused = true) }
-                } else if (playWhenReady) {
-                    emit { it.copy(paused = false) }
-                }
-            }
-
-            override fun onPlayerError(error: PlaybackException) {
-                val s = _state.value
-                val name = s.items.getOrNull(s.currentIndex)?.title.orEmpty()
-                Log.e(TAG, "Ошибка воспроизведения: ${error.errorCodeName} (${error.errorCode}), трек: $name", error)
-                emit { it.copy(error = "${error.errorCodeName ?: "ошибка воспроизведения"}: $name", isPlaying = false) }
-            }
-        })
+        player.addListener(PlayerListener())
+        restore()
     }
 
-    fun clear() {
-        if (!::player.isInitialized) return
-        player.clearMediaItems()
-        _state.value = PlaybackState()
+    fun ensureService(context: Context) {
+        try {
+            context.startService(Intent(context, PlaybackService::class.java))
+        } catch (e: Exception) {
+            Log.w(TAG, "Не удалось запустить сервис воспроизведения", e)
+        }
     }
 
-    fun playQueue(items: List<PlayItem>, startIndex: Int) {
-        if (items.isEmpty() || !::player.isInitialized) return
-        val start = startIndex.coerceIn(0, items.size - 1)
-        val mediaItems = items.map { toMediaItem(it) }
-        Log.d(TAG, "Воспроизведение: ${items[start].title} [${items[start].source}] ${items[start].url}, очередь ${items.size}")
-        player.setMediaItems(mediaItems, start, 0L)
-        player.prepare()
-        _state.value = PlaybackState(
-            items = items,
-            currentIndex = start,
-            isPlaying = true,
-            positionMs = 0L,
-            durationMs = items[start].duration?.toLong()?.times(1000) ?: 0L,
-            shuffle = _state.value.shuffle,
-            repeat = _state.value.repeat,
-        )
-        player.playWhenReady = true
-        player.play()
+    fun onPlay(listener: (PlayItem) -> Unit) {
+        listeners.add(listener)
     }
 
-    fun playNext(items: List<PlayItem>, afterIndex: Int) {
-        val s = _state.value
-        if (s.currentIndex < 0) {
-            playQueue(items, 0)
+    fun positionMs(): Long {
+        return if (isReady) player.currentPosition.coerceAtLeast(0L) else 0L
+    }
+
+    fun durationMs(): Long {
+        if (!isReady) {
+            return 0L
+        }
+        val duration = player.duration
+        if (duration != C.TIME_UNSET && duration > 0) {
+            return duration
+        }
+        val fallback = current?.duration ?: 0.0
+        return (fallback * 1000).toLong()
+    }
+
+    fun playQueue(items: List<PlayItem>, startIndex: Int, startPositionMs: Long = 0L) {
+        if (items.isEmpty() || !isReady) {
             return
         }
-        val insertAt = (s.currentIndex + 1).coerceAtMost(s.items.size)
-        val merged = s.items.toMutableList()
-        merged.addAll(insertAt, items)
-        val mediaItems = merged.map { toMediaItem(it) }
-        player.setMediaItems(mediaItems, s.currentIndex, player.currentPosition)
-        _state.value = PlaybackState(items = merged, currentIndex = s.currentIndex, isPlaying = true, positionMs = player.currentPosition, durationMs = s.durationMs, shuffle = s.shuffle, repeat = s.repeat)
+        val start = startIndex.coerceIn(0, items.size - 1)
+        unshuffled = null
+        player.shuffleModeEnabled = false
+        player.setMediaItems(items.map { toMediaItem(it) }, start, startPositionMs)
+        player.prepare()
+        player.play()
+        ensureService(appContext)
+        sync()
+    }
+
+    fun playTracks(tracks: List<Track>, startIndex: Int, localPaths: Map<Long, String?> = emptyMap()) {
+        playQueue(tracks.map { PlayItem.fromRemote(it, localPaths[it.id]) }, startIndex)
     }
 
     fun playRandom(items: List<PlayItem>) {
-        if (items.isEmpty()) return
-        playQueue(items, Random.nextInt(items.size))
+        if (items.isEmpty()) {
+            return
+        }
+        playQueue(items.shuffled(), 0)
+    }
+
+    fun playAt(index: Int) {
+        if (!isReady || index !in 0 until player.mediaItemCount) {
+            return
+        }
+        player.seekTo(index, 0L)
+        if (player.playbackState == Player.STATE_IDLE) {
+            player.prepare()
+        }
+        player.play()
+    }
+
+    fun playNext(items: List<PlayItem>) {
+        if (items.isEmpty() || !isReady) {
+            return
+        }
+        if (player.mediaItemCount == 0) {
+            playQueue(items, 0)
+            return
+        }
+        val at = player.currentMediaItemIndex + 1
+        player.addMediaItems(at, items.map { toMediaItem(it) })
+        val original = unshuffled
+        val currentItem = current
+        if (original != null && currentItem != null) {
+            val position = original.indexOf(currentItem)
+            val list = original.toMutableList()
+            list.addAll(if (position >= 0) position + 1 else list.size, items)
+            unshuffled = list
+        }
+        sync()
+    }
+
+    fun addToQueue(items: List<PlayItem>) {
+        if (items.isEmpty() || !isReady) {
+            return
+        }
+        if (player.mediaItemCount == 0) {
+            playQueue(items, 0)
+            return
+        }
+        player.addMediaItems(items.map { toMediaItem(it) })
+        val original = unshuffled
+        if (original != null) {
+            unshuffled = original + items
+        }
+        sync()
+    }
+
+    fun removeAt(index: Int) {
+        if (!isReady || index !in 0 until player.mediaItemCount || index == player.currentMediaItemIndex) {
+            return
+        }
+        val removed = itemAt(index)
+        player.removeMediaItem(index)
+        val original = unshuffled
+        if (original != null && removed != null) {
+            unshuffled = original - removed
+        }
+        sync()
+    }
+
+    fun moveItem(from: Int, to: Int) {
+        if (!isReady || from == to || from !in 0 until player.mediaItemCount || to !in 0 until player.mediaItemCount) {
+            return
+        }
+        player.moveMediaItem(from, to)
+        sync()
+    }
+
+    fun clear() {
+        if (!isReady) {
+            return
+        }
+        player.stop()
+        player.clearMediaItems()
+        unshuffled = null
+        sync()
+        save()
+    }
+
+    fun toggle() {
+        if (!isReady || player.mediaItemCount == 0) {
+            return
+        }
+        if (player.isPlaying) {
+            player.pause()
+            return
+        }
+        if (player.playbackState == Player.STATE_IDLE) {
+            player.prepare()
+        }
+        if (player.playbackState == Player.STATE_ENDED) {
+            player.seekTo(player.currentMediaItemIndex, 0L)
+        }
+        player.play()
+        ensureService(appContext)
     }
 
     fun next() {
-        if (!::player.isInitialized) return
-        player.seekToNextMediaItem()
-        refreshProgress()
+        if (!isReady) {
+            return
+        }
+        if (player.hasNextMediaItem()) {
+            player.seekToNextMediaItem()
+        } else if (player.mediaItemCount > 0 && player.repeatMode == Player.REPEAT_MODE_ALL) {
+            player.seekTo(0, 0L)
+        }
     }
 
     fun previous() {
-        if (!::player.isInitialized) return
-        if (player.currentPosition > 3000) {
-            player.seekTo(0L)
-        } else {
-            player.seekToPreviousMediaItem()
+        if (!isReady) {
+            return
         }
-        refreshProgress()
-    }
-
-    fun togglePlayPause() {
-        if (!::player.isInitialized) return
-        if (player.isPlaying) player.pause() else player.play()
-    }
-
-    fun seekToItem(index: Int) {
-        if (!::player.isInitialized) return
-        val s = _state.value
-        if (index !in s.items.indices) return
-        player.seekTo(index, 0L)
-        emit { it.copy(currentIndex = index) }
-        refreshProgress()
+        if (player.currentPosition > RESTART_THRESHOLD_MS || !player.hasPreviousMediaItem()) {
+            player.seekTo(0L)
+            return
+        }
+        player.seekToPreviousMediaItem()
     }
 
     fun seekTo(ms: Long) {
-        if (!::player.isInitialized) return
-        player.seekTo(ms)
-        emit { it.copy(positionMs = ms) }
-    }
-
-    fun setShuffle(enabled: Boolean) {
-        if (!_state.value.items.isNotEmpty()) return
-        if (enabled) {
-            val order = _state.value.items.indices.shuffled()
-            val keep = _state.value.currentIndex
-            val ordered = order.map { _state.value.items[it] }
-            val newIndex = ordered.indexOfFirst { it.key == _state.value.items[keep].key }.coerceAtLeast(0)
-            player.setMediaItems(ordered.map { toMediaItem(it) }, newIndex, player.currentPosition)
-            _state.value = PlaybackState(items = ordered, currentIndex = newIndex, isPlaying = true, positionMs = player.currentPosition, durationMs = _state.value.durationMs, shuffle = true, repeat = _state.value.repeat)
-        } else {
-            val items = _state.value.items
-            val currentIndex = _state.value.currentIndex
-            player.setMediaItems(items.map { toMediaItem(it) }, currentIndex, player.currentPosition)
-            _state.value = PlaybackState(items = items, currentIndex = currentIndex, isPlaying = true, positionMs = player.currentPosition, durationMs = _state.value.durationMs, shuffle = false, repeat = _state.value.repeat)
-        }
-    }
-
-    fun setRepeat(mode: RepeatMode) {
-        emit { it.copy(repeat = mode) }
-    }
-
-    fun removeCurrent() {
-        val s = _state.value
-        if (s.items.size <= 1) {
-            clear()
+        if (!isReady) {
             return
         }
-        val remaining = s.items.filterIndexed { index, _ -> index != s.currentIndex }
-        playQueue(remaining, 0)
+        player.seekTo(ms.coerceAtLeast(0L))
+        save()
     }
 
-    fun refreshProgress() {
-        if (!::player.isInitialized) return
-        val s = _state.value
+    fun toggleShuffle() {
+        if (!isReady) {
+            return
+        }
+        val items = items()
+        val index = player.currentMediaItemIndex
+        val currentItem = items.getOrNull(index)
+        if (currentItem == null) {
+            emit { it.copy(shuffle = !it.shuffle) }
+            return
+        }
+        val original = unshuffled
+        if (original != null) {
+            val position = original.indexOf(currentItem).coerceAtLeast(0)
+            replaceAround(original.subList(0, position), original.subList((position + 1).coerceAtMost(original.size), original.size))
+            unshuffled = null
+        } else {
+            unshuffled = items
+            val rest = items.filterIndexed { i, _ -> i != index }.shuffled()
+            replaceAround(emptyList(), rest)
+        }
+        sync()
+        save()
+    }
+
+    fun cycleRepeat() {
+        if (!isReady) {
+            return
+        }
+        player.repeatMode = when (player.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    fun setQuality(quality: String) {
+        if (AppSettings.streamQuality == quality) {
+            return
+        }
+        AppSettings.streamQuality = quality
+        if (!isReady) {
+            return
+        }
+        val currentIndex = player.currentMediaItemIndex
+        val position = player.currentPosition
+        for (i in 0 until player.mediaItemCount) {
+            val item = itemAt(i)
+            if (item != null && item.source == Source.REMOTE && i != currentIndex) {
+                player.replaceMediaItem(i, toMediaItem(item))
+            }
+        }
+        val currentItem = itemAt(currentIndex)
+        if (currentItem != null && currentItem.source == Source.REMOTE) {
+            val wasPlaying = player.playWhenReady
+            player.replaceMediaItem(currentIndex, toMediaItem(currentItem))
+            player.seekTo(currentIndex, position)
+            player.prepare()
+            player.playWhenReady = wasPlaying
+        }
+    }
+
+    fun startRadio(seed: PlayItem) {
+        if (mutableState.value.radioLoading) {
+            return
+        }
+        emit { it.copy(radioLoading = true, radioError = null) }
+        io.launch {
+            try {
+                val response = Api.radio(
+                    trackId = if (seed.source == Source.YOUTUBE) null else seed.remoteId,
+                    videoId = seed.videoId,
+                    title = if (seed.remoteId == null && seed.videoId == null) seed.title else null,
+                    artist = if (seed.remoteId == null && seed.videoId == null) seed.artist else null,
+                )
+                val tracks = response.tracks.map { PlayItem.fromRemote(it) }
+                withContext(Dispatchers.Main) {
+                    applyRadio(seed, tracks)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Радио не собралось", e)
+                withContext(Dispatchers.Main) {
+                    emit { it.copy(radioLoading = false, radioError = e.message ?: "ошибка") }
+                    main.postDelayed({ emit { s -> s.copy(radioError = null) } }, 4000L)
+                }
+            }
+        }
+    }
+
+    fun saveToLibrary(item: PlayItem, onResult: (String?) -> Unit) {
+        val video = item.videoId
+        if (video == null) {
+            onResult("не YouTube-трек")
+            return
+        }
+        io.launch {
+            val error = try {
+                Api.youtubeDownload(video, item.title, item.artist, item.album.orEmpty(), item.thumbnail)
+                null
+            } catch (e: Exception) {
+                e.message ?: "ошибка"
+            }
+            withContext(Dispatchers.Main) {
+                onResult(error)
+            }
+        }
+    }
+
+    fun save() {
+        if (!isReady) {
+            return
+        }
+        val items = items()
+        val snapshot = PlayerSnapshot(
+            items = items,
+            index = player.currentMediaItemIndex,
+            positionMs = player.currentPosition.coerceAtLeast(0L),
+            repeat = when (player.repeatMode) {
+                Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+                Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+                else -> RepeatMode.OFF
+            },
+            unshuffled = unshuffled,
+        )
+        io.launch {
+            store.write(snapshot)
+        }
+    }
+
+    private fun restore() {
+        val snapshot = store.read()
+        if (snapshot == null || snapshot.items.isEmpty()) {
+            sync()
+            return
+        }
+        unshuffled = snapshot.unshuffled
+        val index = snapshot.index.coerceIn(0, snapshot.items.size - 1)
+        player.setMediaItems(snapshot.items.map { toMediaItem(it) }, index, snapshot.positionMs)
+        player.repeatMode = when (snapshot.repeat) {
+            RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+            RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+            RepeatMode.OFF -> Player.REPEAT_MODE_OFF
+        }
+        player.playWhenReady = false
+        player.prepare()
+        sync()
+    }
+
+    private fun applyRadio(seed: PlayItem, tracks: List<PlayItem>) {
+        if (tracks.isEmpty()) {
+            emit { it.copy(radioLoading = false, radioError = "YouTube Music ничего не предложил") }
+            main.postDelayed({ emit { s -> s.copy(radioError = null) } }, 4000L)
+            return
+        }
+        val currentItem = current
+        val playingSeed = currentItem != null && currentItem.key == seed.key && player.isPlaying
+        if (playingSeed) {
+            val rest = tracks.filter { it.key != seed.key && (seed.videoId == null || it.videoId != seed.videoId) }
+            unshuffled = null
+            replaceAround(emptyList(), rest)
+            sync()
+            save()
+        } else {
+            playQueue(tracks, 0)
+        }
+        emit { it.copy(radioLoading = false) }
+    }
+
+    private fun replaceAround(before: List<PlayItem>, after: List<PlayItem>) {
+        val index = player.currentMediaItemIndex
+        val count = player.mediaItemCount
+        if (index + 1 < count) {
+            player.removeMediaItems(index + 1, count)
+        }
+        if (index > 0) {
+            player.removeMediaItems(0, index)
+        }
+        if (before.isNotEmpty()) {
+            player.addMediaItems(0, before.map { toMediaItem(it) })
+        }
+        if (after.isNotEmpty()) {
+            player.addMediaItems(before.size + 1, after.map { toMediaItem(it) })
+        }
+    }
+
+    private fun itemAt(index: Int): PlayItem? {
+        if (index !in 0 until player.mediaItemCount) {
+            return null
+        }
+        return player.getMediaItemAt(index).localConfiguration?.tag as? PlayItem
+    }
+
+    private fun items(): List<PlayItem> {
+        val result = ArrayList<PlayItem>(player.mediaItemCount)
+        for (i in 0 until player.mediaItemCount) {
+            val item = itemAt(i)
+            if (item != null) {
+                result.add(item)
+            }
+        }
+        return result
+    }
+
+    private fun sync() {
+        if (!isReady) {
+            return
+        }
+        val items = items()
         emit {
-            PlaybackState(
-                items = s.items,
-                currentIndex = s.currentIndex,
-                isPlaying = s.isPlaying,
-                positionMs = player.currentPosition,
-                durationMs = player.duration.takeIf { it > 0 } ?: s.durationMs,
-                shuffle = s.shuffle,
-                repeat = s.repeat,
-                error = s.error,
-                paused = s.paused,
-                playerState = s.playerState,
+            it.copy(
+                items = items,
+                index = if (items.isEmpty()) -1 else player.currentMediaItemIndex,
+                isPlaying = player.isPlaying,
+                buffering = player.playbackState == Player.STATE_BUFFERING,
+                shuffle = unshuffled != null,
+                repeat = when (player.repeatMode) {
+                    Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+                    Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+                    else -> RepeatMode.OFF
+                },
             )
         }
-    }
-
-    private fun onEnded() {
-        val s = _state.value
-        if (s.repeat == RepeatMode.ONE) {
-            player.seekTo(0L)
-            player.play()
-            return
-        }
-        val atLast = player.currentMediaItemIndex >= player.mediaItemCount - 1
-        if (atLast && s.repeat == RepeatMode.ALL) {
-            player.seekTo(0, 0L)
-            player.play()
-            return
-        }
-        if (atLast) {
-            emit { it.copy(isPlaying = false, positionMs = 0L) }
-            return
-        }
-        player.seekToNextMediaItem()
-        player.play()
-        refreshProgress()
     }
 
     private fun toMediaItem(item: PlayItem): MediaItem {
@@ -281,19 +520,80 @@ object PlayerController {
             .setTitle(item.title)
             .setArtist(item.artist)
             .setAlbumTitle(item.album)
+            .setTrackNumber(item.trackNo)
+            .setArtworkUri(artworkUri(item.cover))
             .build()
-        val uri = if (item.source == Source.LOCAL) {
-            Uri.fromFile(File(item.url.substringAfter("file://")))
-        } else {
-            Uri.parse(item.url)
-        }
         return MediaItem.Builder()
-            .setUri(uri)
+            .setMediaId(item.key)
+            .setUri(item.streamUri())
             .setMediaMetadata(metadata)
+            .setTag(item)
             .build()
     }
 
+    private fun artworkUri(cover: String?): Uri? {
+        if (cover.isNullOrBlank()) {
+            return null
+        }
+        if (cover.startsWith("http://") || cover.startsWith("https://")) {
+            return Uri.parse(cover)
+        }
+        val file = File(cover.removePrefix("file://"))
+        return if (file.exists()) Uri.fromFile(file) else null
+    }
+
     private fun emit(transform: (PlaybackState) -> PlaybackState) {
-        _state.value = transform(_state.value)
+        mutableState.value = transform(mutableState.value)
+    }
+
+    private class PlayerListener : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            sync()
+            save()
+            if (isPlaying) {
+                main.removeCallbacks(saveTick)
+                main.postDelayed(saveTick, SAVE_INTERVAL_MS)
+                val item = current
+                if (item != null) {
+                    listeners.forEach { it(item) }
+                }
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) {
+                emit { it.copy(error = null) }
+            }
+            sync()
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            main.removeCallbacks(errorSkip)
+            emit { it.copy(error = null) }
+            sync()
+            save()
+            val item = mediaItem?.localConfiguration?.tag as? PlayItem
+            if (item != null && player.isPlaying) {
+                listeners.forEach { it(item) }
+            }
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            sync()
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            sync()
+            save()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            val name = current?.title.orEmpty()
+            Log.e(TAG, "Ошибка воспроизведения: ${error.errorCodeName}, трек: $name", error)
+            emit { it.copy(error = "${error.errorCodeName}: $name") }
+            sync()
+            main.removeCallbacks(errorSkip)
+            main.postDelayed(errorSkip, ERROR_SKIP_DELAY_MS)
+        }
     }
 }

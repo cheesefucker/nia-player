@@ -202,7 +202,7 @@ private fun blur(source: FloatArray, width: Int, height: Int, radius: Int): Floa
         for (x in 0 until width) {
             var acc = 0f
             for (k in -radius..radius) {
-                val sx = x + k.coerceIn(0, width - 1)
+                val sx = (x + k).coerceIn(0, width - 1)
                 acc += source[y * width + sx] * kernel[k + radius]
             }
             horizontal[y * width + x] = acc
@@ -212,7 +212,7 @@ private fun blur(source: FloatArray, width: Int, height: Int, radius: Int): Floa
         for (x in 0 until width) {
             var acc = 0f
             for (k in -radius..radius) {
-                val sy = y + k.coerceIn(0, height - 1)
+                val sy = (y + k).coerceIn(0, height - 1)
                 acc += horizontal[sy * width + x] * kernel[k + radius]
             }
             result[y * width + x] = acc
@@ -717,13 +717,8 @@ fun vectorize(width: Int, height: Int, pixels: IntArray): CoverLines {
         val label = nearest(chain.color, centers)
         val stroke = displayColor(centers[label], 0.62f, 0.8f)
         val key = "$label|$tier"
-        val group = groups[key]
-        if (group == null) {
-            groups[key] = StrokeGroup(Path(), stroke, tier, bands[label], label)
-        } else {
-            group.d.addPath(toPath(simplify(smoothPoints(chain.points))))
-            groups[key] = group
-        }
+        val group = groups.getOrPut(key) { StrokeGroup(Path(), stroke, tier, bands[label], label) }
+        group.d.addPath(toPath(simplify(smoothPoints(chain.points))))
     }
     val palette = centers
         .map { center -> displayColor(center, 0.55f, 0.72f) to (center.r + center.g + center.b) }

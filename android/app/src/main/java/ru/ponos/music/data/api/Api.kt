@@ -1,10 +1,11 @@
 package ru.ponos.music.data.api
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
-import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -46,7 +47,7 @@ object Api {
         val request = Request.Builder().url(url(path)).get().build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw ApiException(response.code, "HTTP ${response.code} $path")
+                throw failure(response, path)
             }
             return json.decodeFromString(response.body!!.string())
         }
@@ -57,7 +58,7 @@ object Api {
         val request = Request.Builder().url(url(path)).post(body).build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw ApiException(response.code, "HTTP ${response.code} $path")
+                throw failure(response, path)
             }
             return json.decodeFromString(response.body!!.string())
         }
@@ -70,7 +71,7 @@ object Api {
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw ApiException(response.code, "HTTP ${response.code} $path")
+                throw failure(response, path)
             }
             return json.decodeFromString(response.body!!.string())
         }
@@ -92,21 +93,28 @@ object Api {
     fun artistTracks(id: Long): List<Track> = getJson("/api/artists/$id/tracks")
 
     fun search(q: String): SearchResponse =
-        getJson("/api/search?q=" + q.replace(" ", "+"))
+        getJson("/api/search?q=" + encode(q))
 
-    fun radio(trackId: Long): RadioResponse {
-        val form = FormBody.Builder().add("track_id", trackId.toString()).build()
-        val request = Request.Builder().url(url("/api/radio")).post(form).build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw ApiException(response.code, "HTTP ${response.code} /api/radio")
+    fun radio(trackId: Long?, videoId: String?, title: String?, artist: String?): RadioResponse {
+        val body = buildJsonObject {
+            if (trackId != null && trackId > 0) {
+                put("track_id", trackId)
             }
-            return json.decodeFromString(response.body!!.string())
+            if (videoId != null) {
+                put("video_id", videoId)
+            }
+            if (title != null) {
+                put("title", title)
+            }
+            if (artist != null) {
+                put("artist", artist)
+            }
         }
+        return postJsonBody("/api/radio", body.toString())
     }
 
     fun ytmSearch(q: String): YtmSearchResponse =
-        getJson("/api/ytm/search?q=" + q.replace(" ", "+"))
+        getJson("/api/ytm/search?q=" + encode(q))
 
     fun ytmArtist(browseId: String): YtmArtistPage = getJson("/api/ytm/artist/$browseId")
 
@@ -139,68 +147,49 @@ object Api {
     }
 
     fun youtubeDownload(videoId: String, title: String, artist: String, album: String, thumbnail: String?): DownloadItem {
-        val body = buildString {
-            append("{\"video_id\":\"")
-            append(json.encodeToString(kotlinx.serialization.json.JsonPrimitive(videoId)))
-            append("\",\"title\":\"")
-            append(json.encodeToString(kotlinx.serialization.json.JsonPrimitive(title)))
-            append("\",\"artist\":\"")
-            append(json.encodeToString(kotlinx.serialization.json.JsonPrimitive(artist)))
-            append("\",\"album\":\"")
-            append(json.encodeToString(kotlinx.serialization.json.JsonPrimitive(album)))
-            append("\"")
+        val body = buildJsonObject {
+            put("video_id", videoId)
+            put("title", title)
+            put("artist", artist)
+            put("album", album)
             if (thumbnail != null) {
-                append(",\"thumbnail\":\"")
-                append(json.encodeToString(kotlinx.serialization.json.JsonPrimitive(thumbnail)))
-                append("\"")
+                put("thumbnail", thumbnail)
             }
-            append("}")
         }
-        return postJsonBody("/api/youtube/download", body)
+        return postJsonBody("/api/youtube/download", body.toString())
     }
 
     fun ytmAlbumDownload(browseId: String): DownloadItem = postJsonBody("/api/ytm/album/$browseId/download", "")
 
     fun soulseekConnect(username: String, password: String): SoulseekStatus {
-        val body = buildString {
-            append("{\"username\":\"")
-            append(json.encodeToString(kotlinx.serialization.json.JsonPrimitive(username)))
-            append("\",\"password\":\"")
-            append(json.encodeToString(kotlinx.serialization.json.JsonPrimitive(password)))
-            append("\"}")
+        val body = buildJsonObject {
+            put("username", username)
+            put("password", password)
         }
-        return postJsonBody("/api/soulseek/connect", body)
+        return postJsonBody("/api/soulseek/connect", body.toString())
     }
 
     fun soulseekDisconnect(): SoulseekStatus = postJsonBody("/api/soulseek/disconnect", "")
 
     fun soulseekSearch(query: String): Map<String, Any?> {
-        val body = buildString {
-            append("{\"query\":\"")
-            append(json.encodeToString(kotlinx.serialization.json.JsonPrimitive(query)))
-            append("\"}")
+        val body = buildJsonObject {
+            put("query", query)
         }
-        val element = json.parseToJsonElement(postJsonRaw("/api/soulseek/search", body))
+        val element = json.parseToJsonElement(postJsonRaw("/api/soulseek/search", body.toString()))
         return (element as? kotlinx.serialization.json.JsonObject)?.toMap() ?: emptyMap()
     }
 
     fun soulseekResults(searchId: String): SoulseekSearchResponse = getJson("/api/soulseek/search/$searchId")
 
     fun soulseekDownload(username: String, directory: String, title: String?): DownloadItem {
-        val body = buildString {
-            append("{\"username\":\"")
-            append(json.encodeToString(kotlinx.serialization.json.JsonPrimitive(username)))
-            append("\",\"directory\":\"")
-            append(json.encodeToString(kotlinx.serialization.json.JsonPrimitive(directory)))
-            append("\"")
+        val body = buildJsonObject {
+            put("username", username)
+            put("directory", directory)
             if (title != null) {
-                append(",\"title\":\"")
-                append(json.encodeToString(kotlinx.serialization.json.JsonPrimitive(title)))
-                append("\"")
+                put("title", title)
             }
-            append("}")
         }
-        return postJsonBody("/api/soulseek/download", body)
+        return postJsonBody("/api/soulseek/download", body.toString())
     }
 
     fun musicbrainzStatus(): MbStatus = getJson("/api/musicbrainz/status")
@@ -217,7 +206,7 @@ object Api {
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw ApiException(response.code, "HTTP ${response.code} $path")
+                throw failure(response, path)
             }
             return response.body!!.string()
         }
@@ -247,7 +236,7 @@ object Api {
         url("/api/youtube/$videoId/stream").toString()
 
     fun ytmImageUrl(rawUrl: String): String =
-        url("/api/ytm/image?url=" + rawUrl.replace(" ", "+")).toString()
+        url("/api/ytm/image?url=" + encode(rawUrl)).toString()
 
     fun syncTrackFileUrl(trackId: Long): String = url("/api/sync/track/$trackId/file").toString()
 
@@ -328,6 +317,24 @@ object Api {
             false
         }
     }
+
+    private fun failure(response: Response, path: String): ApiException {
+        val raw = try {
+            response.body?.string().orEmpty()
+        } catch (e: Exception) {
+            ""
+        }
+        val detail = try {
+            val element = json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject
+            val value = element?.get("detail")
+            if (value is kotlinx.serialization.json.JsonPrimitive) value.content else value?.toString()
+        } catch (e: Exception) {
+            null
+        }
+        return ApiException(response.code, detail ?: "HTTP ${response.code} $path")
+    }
+
+    private fun encode(text: String): String = java.net.URLEncoder.encode(text, "UTF-8")
 
     fun toMap(element: kotlinx.serialization.json.JsonElement?): Map<String, Any?> =
         (element as? kotlinx.serialization.json.JsonObject)?.toMap() ?: emptyMap()

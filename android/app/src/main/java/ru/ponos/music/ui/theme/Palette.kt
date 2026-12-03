@@ -58,7 +58,7 @@ fun buildPalette(hue: Float, baseSat: Float, accentHue: Float, accentSat: Float)
     return Palette(
         hue = hue,
         sat = tint,
-        base = hsl(hue, 0f, 0.10f),
+        base = offsetColor(hue, tint, 0f, 1f),
         crust = offsetColor(hue, tint, -0.045f, 1f),
         mantle = offsetColor(hue, tint, -0.025f, 1f),
         surface0 = offsetColor(hue, tint, 0.07f, 1f),
@@ -85,6 +85,11 @@ private class Bucket {
     var x = 0f
     var y = 0f
     var s = 0f
+}
+
+fun hslFromRgb(r: Float, g: Float, b: Float): Pair<Float, Float> {
+    val values = rgbToHsl(r, g, b)
+    return values[0] to values[1]
 }
 
 private fun rgbToHsl(r: Float, g: Float, b: Float): FloatArray {
@@ -121,7 +126,7 @@ fun seedFromPixels(pixels: IntArray): Palette {
         if (alpha < 128) {
             continue
         }
-        val hsl = rgbToHsl(((p shr 16) and 0xFF) / 255f, ((p shr 8) and 0xFF) / 255f, (p and 0xFF) / 255f)
+        val hsl = rgbToHsl(((p shr 16) and 0xFF).toFloat(), ((p shr 8) and 0xFF).toFloat(), (p and 0xFF).toFloat())
         val h = hsl[0]
         val s = hsl[1]
         val l = hsl[2]
@@ -166,4 +171,33 @@ fun parseImagePalette(bitmap: Bitmap): Palette {
         src.recycle()
     }
     return seedFromPixels(pixels)
+}
+
+private fun lerpColor(from: Int, to: Int, t: Float): Int {
+    val a = Color.alpha(from) + ((Color.alpha(to) - Color.alpha(from)) * t).roundToInt()
+    val r = Color.red(from) + ((Color.red(to) - Color.red(from)) * t).roundToInt()
+    val g = Color.green(from) + ((Color.green(to) - Color.green(from)) * t).roundToInt()
+    val b = Color.blue(from) + ((Color.blue(to) - Color.blue(from)) * t).roundToInt()
+    return Color.argb(a, r, g, b)
+}
+
+fun lerpPalette(from: Palette, to: Palette, t: Float): Palette {
+    return Palette(
+        hue = to.hue,
+        sat = from.sat + (to.sat - from.sat) * t,
+        base = lerpColor(from.base, to.base, t),
+        crust = lerpColor(from.crust, to.crust, t),
+        mantle = lerpColor(from.mantle, to.mantle, t),
+        surface0 = lerpColor(from.surface0, to.surface0, t),
+        surface1 = lerpColor(from.surface1, to.surface1, t),
+        surface2 = lerpColor(from.surface2, to.surface2, t),
+        overlay0 = lerpColor(from.overlay0, to.overlay0, t),
+        overlay1 = lerpColor(from.overlay1, to.overlay1, t),
+        overlay2 = lerpColor(from.overlay2, to.overlay2, t),
+        subtext0 = lerpColor(from.subtext0, to.subtext0, t),
+        subtext1 = lerpColor(from.subtext1, to.subtext1, t),
+        text = lerpColor(from.text, to.text, t),
+        accent = lerpColor(from.accent, to.accent, t),
+        onAccent = lerpColor(from.onAccent, to.onAccent, t),
+    )
 }

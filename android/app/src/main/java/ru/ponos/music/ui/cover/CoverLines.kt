@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.cover
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,20 +10,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import ru.ponos.music.data.api.Api
+import java.io.File
 
 object CoverLinesStore {
 
     private val lock = Any()
     private val cache = HashMap<String, CoverLines?>()
     private val pending = HashMap<String, CompletableDeferred<CoverLines?>>()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private const val DECODE_TARGET = 640
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(2))
 
     fun get(url: String): CoverLines? {
         synchronized(lock) {
@@ -44,9 +49,7 @@ object CoverLinesStore {
             pending[url] = job
         }
         scope.launch {
-            val lines = withContext(Dispatchers.IO) {
-                fetchAndVectorize(Api.client, url)
-            }
+            val lines = fetchAndVectorize(Api.client, url)
             synchronized(lock) {
                 cache[url] = lines
                 pending.remove(url)
@@ -62,25 +65,43 @@ object CoverLinesStore {
     }
 
     private fun fetchAndVectorize(client: OkHttpClient, url: String): CoverLines? {
-        val request = Request.Builder().url(url).get().build()
         return try {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
+            val bytes = if (url.startsWith("http://") || url.startsWith("https://")) {
+                val request = Request.Builder().url(url).get().build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        return null
+                    }
+                    response.body?.bytes() ?: return null
+                }
+            } else {
+                val file = File(url.removePrefix("file://"))
+                if (!file.exists()) {
                     return null
                 }
-                val body = response.body ?: return null
-                val bytes = body.bytes()
-                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                if (bitmap == null) {
-                    return null
-                }
-                val lines = vectorizeImage(bitmap)
-                bitmap.recycle()
-                lines
+                file.readBytes()
             }
+            val bitmap = decodeScaled(bytes) ?: return null
+            val lines = vectorizeImage(bitmap)
+            bitmap.recycle()
+            lines
         } catch (e: Exception) {
+            android.util.Log.w("CoverLines", "vectorize failed: $url", e)
             null
         }
+    }
+
+    private fun decodeScaled(bytes: ByteArray): Bitmap? {
+        val bounds = BitmapFactory.Options()
+        bounds.inJustDecodeBounds = true
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= DECODE_TARGET && bounds.outHeight / (sample * 2) >= DECODE_TARGET) {
+            sample *= 2
+        }
+        val options = BitmapFactory.Options()
+        options.inSampleSize = sample
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     }
 }
 

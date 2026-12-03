@@ -12,6 +12,7 @@ object AppSettings {
     private const val KEY_AUTO_SYNC = "auto_sync"
     private const val KEY_LAST_PULL = "last_pull"
     private const val KEY_LAST_PUSH = "last_push"
+    private const val KEY_STYLIZED_COVERS = "ponos.stylizedCovers"
 
     private lateinit var prefs: SharedPreferences
 
@@ -40,4 +41,8 @@ object AppSettings {
     var lastPush: Long
         get() = prefs.getLong(KEY_LAST_PUSH, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_PUSH, value).apply()
+
+    var stylizedCovers: Boolean
+        get() = prefs.getBoolean(KEY_STYLIZED_COVERS, true)
+        set(value) = prefs.edit().putBoolean(KEY_STYLIZED_COVERS, value).apply()
 }

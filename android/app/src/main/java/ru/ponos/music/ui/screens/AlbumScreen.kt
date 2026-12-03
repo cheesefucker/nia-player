@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -174,8 +175,8 @@ fun RemoteTrackRow(
     source: Boolean? = null,
     modifier: Modifier = Modifier,
 ) {
-    val currentKey = PlayerController.current?.key
-    val isCurrent = isCurrentQueue && currentKey == track.id
+    val state by PlayerController.state.collectAsState()
+    val isCurrent = isCurrentQueue && state.current?.matchesRemote(track.id) == true
     TrackRow(
         title = track.title,
         subtitle = track.artist.ifBlank { track.album.orEmpty() },

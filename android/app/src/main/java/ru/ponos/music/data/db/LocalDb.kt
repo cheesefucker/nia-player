@@ -812,7 +812,8 @@ class LocalDb(context: Context) :
     private fun trackQuery(where: String?, args: Array<out String>?, order: String): List<LocalTrack> {
         val sql = StringBuilder(
             "SELECT t.id, t.title, t.artist, t.album, t.year, t.track_no, t.disc_no, t.duration, " +
-                "t.format, t.path, t.size, t.mtime, t.added_at, t.cover_path, t.is_local, t.remote_id, " +
+                "t.format, t.path, t.size, t.mtime, t.added_at, " +
+                "COALESCE(t.cover_path, (SELECT b.cover_path FROM albums b WHERE b.id = t.album_id)), t.is_local, t.remote_id, " +
                 "t.pushed, t.album_id, t.bitrate, t.sample_rate, t.bit_depth FROM tracks t",
         )
         if (where != null) {
@@ -842,7 +843,7 @@ class LocalDb(context: Context) :
                         remoteId = if (c.isNull(15)) null else c.getLong(15),
                         pushed = c.getInt(16) == 1,
                         albumId = if (c.isNull(17)) null else c.getLong(17),
-                        bitrate = if (c.isNull(18)) null else c.getInt(18),
+                        bitrate = if (c.isNull(18)) null else normalizeBitrate(c.getInt(18)),
                         sampleRate = if (c.isNull(19)) null else c.getInt(19),
                         bitDepth = if (c.isNull(20)) null else c.getInt(20),
                     )
@@ -850,6 +851,10 @@ class LocalDb(context: Context) :
             }
             result
         }
+    }
+
+    private fun normalizeBitrate(bitrate: Int): Int {
+        return if (bitrate > 10000) bitrate / 1000 else bitrate
     }
 
     fun rawQuery(sql: String, args: Array<out String>? = null): Cursor =
