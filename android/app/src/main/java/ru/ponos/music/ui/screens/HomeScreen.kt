@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.screens
 
+import ru.ponos.music.ui.library.swipeMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -125,7 +126,7 @@ fun HomeScreen() {
             .fillMaxSize()
             .statusBarsPadding(),
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp)) {
+        Column(Modifier.swipeMotion().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp)) {
             HeroFooter(stats)
         }
         val list = albums
@@ -317,7 +318,7 @@ private fun Tile(pick: Pick, placement: Placement, modifier: Modifier) {
     val wide = placement.width > 1 && placement.height == 1
     val tall = placement.height > 1 && placement.width == 1
     Box(
-        modifier
+        modifier.swipeMotion()
             .graphicsLayer {
                 scaleX = scale.value
                 scaleY = scale.value

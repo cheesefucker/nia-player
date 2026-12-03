@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.screens
 
+import ru.ponos.music.ui.library.swipeMotion
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -225,7 +226,7 @@ fun Notice(text: String, error: Boolean) {
         color = if (error) Danger else TextFaint,
         fontSize = 14.sp,
         fontFamily = MonoFont,
-        modifier = Modifier
+        modifier = Modifier.swipeMotion()
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(12.dp))
@@ -263,7 +264,7 @@ fun InputField(value: String, placeholder: String, onValue: (String) -> Unit) {
 private fun DownloadRow(item: DownloadItem, onRemove: () -> Unit) {
     val percent = Math.round(item.progress * 100)
     Row(
-        Modifier
+        Modifier.swipeMotion()
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(12.dp))

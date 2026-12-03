@@ -89,7 +89,7 @@ suspend fun mergedArtists(local: List<LocalDb.LocalArtist>, remote: List<Artist>
 @Composable
 fun ArtistCard(artist: ArtistEntry, modifier: Modifier = Modifier, onClick: () -> Unit = { App.navigate(artist.nav()) }) {
     Column(
-        modifier
+        modifier.swipeMotion()
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
     ) {

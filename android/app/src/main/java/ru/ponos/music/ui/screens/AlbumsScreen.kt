@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.screens
 
+import ru.ponos.music.ui.library.swipeMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -104,7 +105,7 @@ fun PageTitle(title: String, count: Int?) {
         fontWeight = FontWeight.ExtraBold,
         fontFamily = DisplayFont,
         letterSpacing = (-0.6).sp,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 14.dp),
+        modifier = Modifier.swipeMotion().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 14.dp),
     )
 }
 

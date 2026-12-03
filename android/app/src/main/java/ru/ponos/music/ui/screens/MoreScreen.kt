@@ -1,5 +1,6 @@
 package ru.ponos.music.ui.screens
 
+import ru.ponos.music.ui.library.swipeMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -43,7 +44,7 @@ fun MoreScreen() {
 @Composable
 private fun MoreRow(icon: String, title: String, subtitle: String, onClick: () -> Unit) {
     Row(
-        Modifier
+        Modifier.swipeMotion()
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(16.dp))

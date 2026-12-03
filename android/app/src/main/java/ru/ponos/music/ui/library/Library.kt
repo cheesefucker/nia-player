@@ -98,7 +98,7 @@ fun DisplayTitle(text: String, size: Int = 30, modifier: Modifier = Modifier, te
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     Row(
-        modifier
+        modifier.swipeMotion()
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -320,7 +320,7 @@ fun TrackRow(
     val active = current != null && sameTrack(current, item)
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier
+        Modifier.swipeMotion()
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(10.dp))

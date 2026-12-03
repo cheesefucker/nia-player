@@ -138,7 +138,7 @@ fun AlbumCard(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier
+        modifier.swipeMotion()
             .clip(RoundedCornerShape(12.dp))
             .combinedClickable(onClick = { App.navigate(album.nav()) }, onLongClick = { playAlbum(album) }),
     ) {

@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -383,7 +384,10 @@ private fun RootContent() {
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (raw > 0f) 1f else 0f, 0.5f)
                             },
                     ) {
-                        ScreenFor(navEntries[page].target)
+                        val pageOffset = remember(page) { { (pager.currentPage - page) + pager.currentPageOffsetFraction } }
+                        androidx.compose.runtime.CompositionLocalProvider(ru.ponos.music.ui.library.LocalPageOffset provides pageOffset) {
+                            ScreenFor(navEntries[page].target)
+                        }
                     }
                 }
                 if (!onRoot) {
@@ -459,8 +463,8 @@ private fun ScreenFor(target: NavTarget) {
     }
 }
 
-private const val PAGE_SCALE_DEPTH = 0.06f
-private const val PAGE_FADE_DEPTH = 0.45f
+private const val PAGE_SCALE_DEPTH = 0.04f
+private const val PAGE_FADE_DEPTH = 0.3f
 
 private class NavEntry(val target: NavTarget, val label: String, val icon: String)
 
