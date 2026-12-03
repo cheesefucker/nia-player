@@ -73,8 +73,7 @@ object App {
     const val THEME_PRIORITY_PAGE = 1
     const val THEME_PRIORITY_NOW_PLAYING = 2
 
-    private const val DETAIL_ALBUM = 0
-    private const val DETAIL_ARTIST = 1
+    private const val MAX_DETAILS = 6
     private const val remoteCacheTtlMs = 10 * 60 * 1000L
 
     lateinit var context: Context
@@ -85,6 +84,7 @@ object App {
     val searchOpen = mutableStateOf(false)
     val searchQuery = mutableStateOf("")
     val searchSource = mutableStateOf(SearchSource.LIBRARY)
+    private val searchMarks = HashMap<Int, Boolean>()
 
     fun openSearch(query: String? = null, source: SearchSource? = null) {
         if (query != null) {
@@ -205,48 +205,61 @@ object App {
     }
 
     fun navigate(target: NavTarget) {
+        val fromSearch = searchOpen.value
         nowPlayingOpen.value = false
         queueOpen.value = false
         searchOpen.value = false
-        val kind = detailKind(target)
         val items = stack.value
-        if (kind == null) {
-            stack.value = items + target
+        val key = screenKey(target)
+        val existing = items.indexOfFirst { screenKey(it) == key }
+        if (existing >= 0) {
+            stack.value = items.subList(0, existing) + target
+            if (fromSearch) {
+                searchMarks[existing] = true
+            }
             return
         }
-        val chainStart = detailChainStart(items)
-        val chain = items.subList(chainStart, items.size).filter { detailKind(it) != kind }
-        stack.value = items.subList(0, chainStart) + chain + target
-    }
-
-    fun isDetail(target: NavTarget): Boolean = detailKind(target) != null
-
-    fun dismissDetails() {
-        val items = stack.value
-        val chainStart = detailChainStart(items).coerceAtLeast(1)
-        if (chainStart < items.size) {
-            stack.value = items.subList(0, chainStart)
+        var next = items + target
+        val chainStart = next.indexOfLast { !isDetail(it) } + 1
+        val overflow = next.size - chainStart - MAX_DETAILS
+        if (isDetail(target) && overflow > 0) {
+            val kept = next.indices.filter { it < chainStart || it >= chainStart + overflow }
+            val marks = kept.map { searchMarks[it] == true }
+            next = next.filterIndexed { index, _ -> index !in chainStart until chainStart + overflow }
+            searchMarks.clear()
+            marks.forEachIndexed { index, mark -> searchMarks[index] = mark }
         }
+        searchMarks[next.size - 1] = fromSearch
+        stack.value = next
     }
 
-    private fun detailChainStart(items: List<NavTarget>): Int = items.indexOfLast { detailKind(it) == null } + 1
+    fun isDetail(target: NavTarget): Boolean =
+        target is NavTarget.Album || target is NavTarget.YtmAlbum || target is NavTarget.Artist || target is NavTarget.YtmArtist
 
-    private fun detailKind(target: NavTarget): Int? =
+    private fun screenKey(target: NavTarget): String =
         when (target) {
-            is NavTarget.Album, is NavTarget.YtmAlbum -> DETAIL_ALBUM
-            is NavTarget.Artist, is NavTarget.YtmArtist -> DETAIL_ARTIST
-            else -> null
+            is NavTarget.Album -> "album:${target.local}:${target.id}"
+            is NavTarget.Artist -> "artist:${target.local}:${target.id}"
+            is NavTarget.YtmAlbum -> "ytalbum:${target.browseId}"
+            is NavTarget.YtmArtist -> "ytartist:${target.browseId}"
+            else -> target.toString()
         }
 
     fun pop(): Boolean {
         val items = stack.value
         if (items.size <= 1) return false
+        val top = items.size - 1
+        val reopenSearch = searchMarks.remove(top) == true
         stack.value = items.dropLast(1)
+        if (reopenSearch) {
+            searchOpen.value = true
+        }
         return true
     }
 
     fun goToRoot(root: NavTarget) {
         searchOpen.value = false
+        searchMarks.clear()
         stack.value = listOf(root)
     }
 

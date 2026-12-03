@@ -81,13 +81,17 @@ object LocalSoulseek {
     private const val STALL_TIMEOUT_MS = 2 * 60_000L
     private const val PING_INTERVAL_MS = 5 * 60_000L
     private const val MAX_RESPONSES = 400
+    private const val MAX_CONNECTIONS = 192
+    private const val THREAD_STACK = 256L * 1024
+    private const val PEER_IDLE_MS = 20_000
 
     private val LOSSLESS = setOf("flac", "wav", "wv", "ape", "alac", "aiff")
 
     private val statusState = MutableStateFlow(SlskStatus())
     val status: StateFlow<SlskStatus> = statusState
 
-    private val dispatcher = Executors.newCachedThreadPool().asCoroutineDispatcher()
+    private val dispatcher = Executors.newCachedThreadPool { task -> Thread(null, task, "slsk", THREAD_STACK).apply { isDaemon = true } }.asCoroutineDispatcher()
+    private val connections = java.util.concurrent.Semaphore(MAX_CONNECTIONS)
     private val scope = CoroutineScope(dispatcher + SupervisorJob())
     private val loginMutex = Mutex()
     private val random = SecureRandom()
@@ -365,7 +369,17 @@ object LocalSoulseek {
         scope.launch {
             while (!bound.isClosed) {
                 val client = runCatching { bound.accept() }.getOrNull() ?: break
-                scope.launch { incoming(client) }
+                if (connections.tryAcquire()) {
+                    scope.launch {
+                        try {
+                            incoming(client)
+                        } finally {
+                            connections.release()
+                        }
+                    }
+                } else {
+                    runCatching { client.close() }
+                }
             }
         }
         return bound.localPort
@@ -436,7 +450,15 @@ object LocalSoulseek {
                 val ip = reader.ip()
                 val port = reader.u32()
                 val token = reader.u32()
-                scope.launch { pierce(name, type, ip, port, token) }
+                if (connections.tryAcquire()) {
+                    scope.launch {
+                        try {
+                            pierce(name, type, ip, port, token)
+                        } finally {
+                            connections.release()
+                        }
+                    }
+                }
             }
             41 -> {
                 closeAll("ник вошёл с другого устройства")
@@ -478,7 +500,7 @@ object LocalSoulseek {
 
     private fun serve(conn: Conn, name: String, type: String) {
         when (type) {
-            "P" -> peerLoop(conn, name, 60_000)
+            "P" -> peerLoop(conn, name, PEER_IDLE_MS)
             "F" -> fileLoop(conn)
             else -> conn.close()
         }
@@ -504,7 +526,7 @@ object LocalSoulseek {
         }
         val conn = direct ?: indirectConnect(name)
         peers[name] = conn
-        scope.launch { peerLoop(conn, name, 0) }
+        scope.launch { peerLoop(conn, name, PEER_IDLE_MS * 3) }
         return conn
     }
 

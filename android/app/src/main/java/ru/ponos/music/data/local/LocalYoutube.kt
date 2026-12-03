@@ -141,6 +141,7 @@ object LocalYoutube {
             .getOrDefault(emptyList())
             .filterIsInstance<StreamInfoItem>()
             .filter { it.uploaderName.orEmpty().contains(name, ignoreCase = true) }
+            .distinctBy { it.name.lowercase() }
             .take(10)
             .map { track(it, null, null) }
         YtmArtistPage(

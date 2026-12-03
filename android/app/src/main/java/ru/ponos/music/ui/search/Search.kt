@@ -322,7 +322,7 @@ fun SearchOverlay(onClose: () -> Unit) {
                 } else if (pageSource == SearchSource.YOUTUBE) {
                     YtmSearch(trimmed)
                 } else if (pageSource == SearchSource.SOULSEEK) {
-                    SoulseekSearch(trimmed)
+                    SoulseekSearch(trimmed, active = pager.settledPage == page)
                 } else {
                     LibrarySearch(trimmed, albums) { App.searchSource.value = SearchSource.YOUTUBE }
                 }

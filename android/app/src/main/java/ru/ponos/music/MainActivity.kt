@@ -395,7 +395,7 @@ private fun RootContent() {
     val context = LocalContext.current
     val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
     val dismissVelocity = with(androidx.compose.ui.platform.LocalDensity.current) { DISMISS_VELOCITY_DP.dp.toPx() }
-    val detailSwipe = remember(swipeScope, dismissVelocity) { DetailSwipe(swipeScope, dismissVelocity) { App.dismissDetails() } }
+    val detailSwipe = remember(swipeScope, dismissVelocity) { DetailSwipe(swipeScope, dismissVelocity) { App.pop() } }
     LaunchedEffect(current) {
         detailSwipe.reset()
     }
@@ -463,7 +463,7 @@ private fun RootContent() {
                 Modifier
                     .fillMaxSize()
                     .clipToBounds()
-                    .graphicsLayer { alpha = if (onRoot || detailSwipe.offset.floatValue > 0f) 1f else 0f },
+                    .graphicsLayer { alpha = if (onRoot || (stack.size == 2 && detailSwipe.offset.floatValue > 0f)) 1f else 0f },
             ) {
                 val widthPx = constraints.maxWidth.toFloat()
                 Box(
@@ -486,7 +486,7 @@ private fun RootContent() {
                     beyondViewportPageCount = 1,
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = if (onRoot || detailSwipe.offset.floatValue > 0f) 1f else 0f },
+                        .graphicsLayer { alpha = if (onRoot || (stack.size == 2 && detailSwipe.offset.floatValue > 0f)) 1f else 0f },
                 ) { page ->
                     Box(
                         Modifier
@@ -509,6 +509,15 @@ private fun RootContent() {
                 }
                 if (!onRoot) {
                     val swipeable = App.isDetail(current)
+                    val previous = stack.getOrNull(stack.size - 2)
+                    val revealing = detailSwipe.offset.floatValue > 0f
+                    if (previous != null && stack.size > 2 && revealing) {
+                        Box(Modifier.fillMaxSize().background(Base)) {
+                            androidx.compose.runtime.key(previous) {
+                                ScreenFor(previous)
+                            }
+                        }
+                    }
                     Box(
                         Modifier
                             .fillMaxSize()

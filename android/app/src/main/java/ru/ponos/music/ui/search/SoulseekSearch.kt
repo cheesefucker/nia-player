@@ -68,9 +68,14 @@ private val YEAR_PREFIX = Regex("^\\s*[(\\[]?\\d{4}[)\\]]?\\s*[-.]?\\s*")
 
 private val losslessFormats = setOf("flac", "wav", "ape", "wv", "alac", "aiff")
 
+private object LastSearch {
+    var query: String? = null
+    var result: SoulseekSearchResponse? = null
+}
+
 @Composable
-fun SoulseekSearch(query: String) {
-    var search by remember { mutableStateOf<SoulseekSearchResponse?>(null) }
+fun SoulseekSearch(query: String, active: Boolean) {
+    var search by remember { mutableStateOf(if (LastSearch.query == query) LastSearch.result else null) }
     var running by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var queued by remember { mutableStateOf(setOf<String>()) }
@@ -82,12 +87,17 @@ fun SoulseekSearch(query: String) {
             LibraryData.albums().map { LibraryBuilder.albumBaseKey(it.title) to LibraryBuilder.compact(it.artist) }
         }
     }
-    LaunchedEffect(query) {
+    LaunchedEffect(query, active) {
+        val cached = LastSearch.result
+        if (LastSearch.query == query && cached != null && cached.complete) {
+            search = cached
+            return@LaunchedEffect
+        }
         search = null
         error = null
         expanded = null
         running = false
-        if (query.length < MIN_QUERY) {
+        if (query.length < MIN_QUERY || !active) {
             return@LaunchedEffect
         }
         delay(SEARCH_DELAY_MS)
@@ -98,6 +108,8 @@ fun SoulseekSearch(query: String) {
                 delay(POLL_MS)
                 val result = LocalSoulseek.results(token)
                 search = result
+                LastSearch.query = query
+                LastSearch.result = result
                 if (result.complete) {
                     break
                 }
