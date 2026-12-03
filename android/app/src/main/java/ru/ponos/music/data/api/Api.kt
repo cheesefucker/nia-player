@@ -164,6 +164,28 @@ object Api {
         return postJsonBody("/api/youtube/download", body.toString())
     }
 
+    fun addMagnet(magnet: String): DownloadItem {
+        val body = buildJsonObject {
+            put("magnet", magnet)
+        }
+        return postJsonBody("/api/downloads/magnet", body.toString())
+    }
+
+    fun addTorrentFile(name: String, bytes: ByteArray): DownloadItem {
+        val form = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("file", name, bytes.toRequestBody("application/x-bittorrent".toMediaType()))
+            .build()
+        val path = "/api/downloads/torrent"
+        val request = Request.Builder().url(url(path)).post(form).build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw failure(response, path)
+            }
+            return json.decodeFromString(response.body!!.string())
+        }
+    }
+
     fun ytmAlbumDownload(browseId: String): DownloadItem = postJsonBody("/api/ytm/album/$browseId/download", "")
 
     fun soulseekConnect(username: String, password: String): SoulseekStatus {
@@ -195,6 +217,12 @@ object Api {
             }
         }
         return postJsonBody("/api/soulseek/download", body.toString())
+    }
+
+    fun libraryStatus(): ScanStatus = getJson("/api/library/status")
+
+    fun startLibraryScan(full: Boolean) {
+        postJsonRaw("/api/library/scan?full=$full", "")
     }
 
     fun musicbrainzStatus(): MbStatus = getJson("/api/musicbrainz/status")
@@ -249,7 +277,10 @@ object Api {
 
     fun albumCoverUrl(albumId: Long): String = url("/api/albums/$albumId/cover").toString()
 
-    fun coverRequest(path: String): Request = Request.Builder().url(url(path)).get().build()
+    fun coverRequest(path: String): Request {
+        val target = if (path.startsWith("http://") || path.startsWith("https://")) path else url(path).toString()
+        return Request.Builder().url(target).get().build()
+    }
 
     fun downloadFile(urlString: String, target: File, onProgress: ((Double) -> Unit)? = null) {
         val request = Request.Builder().url(urlString).get().build()

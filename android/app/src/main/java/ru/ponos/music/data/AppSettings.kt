@@ -42,7 +42,20 @@ object AppSettings {
         get() = prefs.getLong(KEY_LAST_PUSH, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_PUSH, value).apply()
 
+    private val stylizedState = androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+
     var stylizedCovers: Boolean
-        get() = prefs.getBoolean(KEY_STYLIZED_COVERS, true)
-        set(value) = prefs.edit().putBoolean(KEY_STYLIZED_COVERS, value).apply()
+        get() {
+            val cached = stylizedState.value
+            if (cached != null) {
+                return cached
+            }
+            val stored = prefs.getBoolean(KEY_STYLIZED_COVERS, true)
+            stylizedState.value = stored
+            return stored
+        }
+        set(value) {
+            stylizedState.value = value
+            prefs.edit().putBoolean(KEY_STYLIZED_COVERS, value).apply()
+        }
 }

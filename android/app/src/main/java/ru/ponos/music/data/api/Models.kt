@@ -197,6 +197,7 @@ data class ScanStatus(
     val added: Int = 0,
     val updated: Int = 0,
     val removed: Int = 0,
+    val errors: List<String> = emptyList(),
 )
 
 @Serializable
@@ -266,13 +267,13 @@ data class SoulseekCandidate(
     val parent: String = "",
     val track_count: Int = 0,
     val size: Long = 0L,
-    val duration: Int = 0,
-    val format: String? = null,
+    val duration: Double = 0.0,
+    val format: String = "",
     val bitrate: Int? = null,
     val bit_depth: Int? = null,
     val sample_rate: Int? = null,
     val free_slot: Boolean = false,
-    val upload_speed: Long = 0L,
+    val upload_speed: Double = 0.0,
     val queue_length: Int = 0,
     val tracks: List<String> = emptyList(),
     val score: Double = 0.0,

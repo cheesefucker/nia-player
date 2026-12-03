@@ -170,50 +170,11 @@ fun SettingsScreen() {
             }
         }
 
-        item {
-            SectionTitle("Качество потока")
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = quality == "original",
-                    onClick = {
-                        quality = "original"
-                        AppSettings.streamQuality = "original"
-                    },
-                    label = { Text("Оригинал") },
-                    modifier = Modifier.weight(1f),
-                )
-                FilterChip(
-                    selected = quality == "high",
-                    onClick = {
-                        quality = "high"
-                        AppSettings.streamQuality = "high"
-                    },
-                    label = { Text("Высокое") },
-                    modifier = Modifier.weight(1f),
-                )
-                FilterChip(
-                    selected = quality == "low",
-                    onClick = {
-                        quality = "low"
-                        AppSettings.streamQuality = "low"
-                    },
-                    label = { Text("Экономия") },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Text(
-                text = "Оригинал — файл как на диске, Высокое — Opus 160 кбит/с, Экономия — Opus 64 кбит/с.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-
+        item { AppearanceCard() }
+        item { QualityCard() }
+        item { ServerLibraryCard() }
+        item { MusicBrainzCard() }
+        item { SoulseekCard() }
         item {
             SectionTitle("Синхронизация")
             Row(

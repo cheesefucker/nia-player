@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         launchLocalScan()
+        handleShareIntent(intent)
         handleDebugIntent(intent)
         setContent {
             PonosTheme {
@@ -108,7 +109,44 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        handleShareIntent(intent)
         handleDebugIntent(intent)
+    }
+
+    private fun handleShareIntent(intent: Intent?) {
+        if (intent == null) {
+            return
+        }
+        val magnet = when (intent.action) {
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let { MAGNET.find(it)?.value }
+            Intent.ACTION_VIEW -> intent.dataString?.takeIf { it.startsWith("magnet:") }
+            else -> null
+        }
+        val stream = when (intent.action) {
+            Intent.ACTION_SEND -> if (magnet == null) androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java) else null
+            Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "content" || it.scheme == "file" }
+            else -> null
+        }
+        if (magnet == null && stream == null) {
+            return
+        }
+        App.goToRoot(NavTarget.Downloads)
+        if (magnet != null) {
+            ru.ponos.music.ui.screens.DownloadsInbox.addMagnet(magnet)
+            return
+        }
+        if (stream != null) {
+            val bytes = try {
+                contentResolver.openInputStream(stream)?.use { it.readBytes() }
+            } catch (e: Exception) {
+                null
+            }
+            if (bytes == null) {
+                ru.ponos.music.ui.screens.DownloadsInbox.message.value = "В том, чем поделились, нет magnet-ссылки или .torrent" to true
+                return
+            }
+            ru.ponos.music.ui.screens.DownloadsInbox.addTorrent(stream.lastPathSegment ?: "shared.torrent", bytes)
+        }
     }
 
     private fun handleDebugIntent(intent: Intent?) {
@@ -134,6 +172,16 @@ class MainActivity : ComponentActivity() {
             "albums" -> App.goToRoot(NavTarget.Albums)
             "artists" -> App.goToRoot(NavTarget.Artists)
             "home" -> App.goToRoot(NavTarget.Home)
+            "downloads" -> App.goToRoot(NavTarget.Downloads)
+            "server" -> intent.getStringExtra("url")?.let {
+                AppSettings.serverUrl = it
+                ru.ponos.music.data.api.Api.baseUrl = it
+                App.remoteAlbumsCache.value = null
+                App.remoteArtistsCache.value = null
+                App.refreshRemoteAlbums()
+                App.refreshRemoteArtists()
+            }
+            "settings" -> App.navigate(NavTarget.Settings)
             "back" -> App.pop()
             "album" -> App.db.localAlbums().firstOrNull()?.let {
                 App.navigate(NavTarget.Album(id = it.id, title = it.title, artist = it.artist, cover = it.coverPath, local = true))
@@ -201,6 +249,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val DEBUG_ACTION = "ru.ponos.music.DEBUG"
+        private val MAGNET = Regex("magnet:\\?[^\\s\"'<>]+")
         private var localScanDone = false
     }
 }
