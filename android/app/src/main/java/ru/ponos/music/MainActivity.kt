@@ -34,10 +34,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -280,6 +285,24 @@ private fun RootContent() {
         current is NavTarget.Downloads ||
         current is NavTarget.More
     val hasTrack = playerState.items.isNotEmpty()
+    val stackRoot = stack.first()
+    val pager = rememberPagerState(
+        initialPage = navEntries.indexOfFirst { it.target::class == stackRoot::class }.coerceAtLeast(0),
+        pageCount = { navEntries.size },
+    )
+    val rootTarget = navEntries.indexOfFirst { it.target::class == stackRoot::class }
+    LaunchedEffect(rootTarget) {
+        if (rootTarget >= 0 && pager.currentPage != rootTarget) {
+            pager.animateScrollToPage(rootTarget)
+        }
+    }
+    LaunchedEffect(pager.settledPage) {
+        val entry = navEntries[pager.settledPage]
+        val stackNow = App.stack.value
+        if (stackNow.size == 1 && stackNow.first()::class != entry.target::class) {
+            App.stack.value = listOf(entry.target)
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(Base)) {
         Scaffold(
@@ -294,7 +317,7 @@ private fun RootContent() {
                         )
                     }
                     if (isRoot) {
-                        BottomNav(current = current, onNavigate = { root -> App.goToRoot(root) })
+                        BottomNav(current = navEntries[pager.targetPage].target, onNavigate = { root -> App.goToRoot(root) })
                     } else {
                         Spacer(Modifier.navigationBarsPadding())
                     }
@@ -307,19 +330,32 @@ private fun RootContent() {
                     .padding(padding),
             ) {
                 ru.ponos.music.ui.search.PullToSearch(enabled = !searchOpen) {
-                when (current) {
-                    is NavTarget.Home -> HomeScreen()
-                    is NavTarget.Albums -> AlbumsScreen()
-                    is NavTarget.Artists -> ArtistsScreen()
-                    is NavTarget.Search -> HomeScreen()
-                    is NavTarget.More -> Box(Modifier.statusBarsPadding()) { MoreScreen() }
-                    is NavTarget.Downloads -> Box(Modifier.statusBarsPadding()) { DownloadsScreen() }
-                    is NavTarget.Settings -> Box(Modifier.statusBarsPadding()) { SettingsScreen() }
-                    is NavTarget.Sync -> Box(Modifier.statusBarsPadding()) { SyncScreen() }
-                    is NavTarget.Album -> AlbumScreen(current)
-                    is NavTarget.Artist -> ArtistScreen(current)
-                    is NavTarget.YtmAlbum -> ru.ponos.music.ui.screens.YtmAlbumScreen(current)
-                    is NavTarget.YtmArtist -> ru.ponos.music.ui.screens.YtmArtistScreen(current)
+                val onRoot = stack.size == 1 && navEntries.any { it.target::class == current::class }
+                HorizontalPager(
+                    state = pager,
+                    key = { navEntries[it].label },
+                    userScrollEnabled = onRoot,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = if (onRoot) 1f else 0f },
+                ) { page ->
+                    ScreenFor(navEntries[page].target)
+                }
+                if (!onRoot) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Base)
+                            .pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        awaitPointerEvent()
+                                    }
+                                }
+                            },
+                    ) {
+                        ScreenFor(current)
+                    }
                 }
                 }
                 AnimatedVisibility(
@@ -357,6 +393,24 @@ private fun RootContent() {
                 .navigationBarsPadding()
                 .padding(bottom = 150.dp),
         )
+    }
+}
+
+@Composable
+private fun ScreenFor(target: NavTarget) {
+    when (target) {
+        is NavTarget.Home -> HomeScreen()
+        is NavTarget.Albums -> AlbumsScreen()
+        is NavTarget.Artists -> ArtistsScreen()
+        is NavTarget.Search -> HomeScreen()
+        is NavTarget.More -> Box(Modifier.statusBarsPadding()) { MoreScreen() }
+        is NavTarget.Downloads -> Box(Modifier.statusBarsPadding()) { DownloadsScreen() }
+        is NavTarget.Settings -> Box(Modifier.statusBarsPadding()) { SettingsScreen() }
+        is NavTarget.Sync -> Box(Modifier.statusBarsPadding()) { SyncScreen() }
+        is NavTarget.Album -> AlbumScreen(target)
+        is NavTarget.Artist -> ArtistScreen(target)
+        is NavTarget.YtmAlbum -> ru.ponos.music.ui.screens.YtmAlbumScreen(target)
+        is NavTarget.YtmArtist -> ru.ponos.music.ui.screens.YtmArtistScreen(target)
     }
 }
 
