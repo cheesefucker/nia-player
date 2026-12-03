@@ -5,7 +5,7 @@ from dataclasses import asdict
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
-from .. import artist_info, covers, musicbrainz, scanner
+from .. import artist_info, artist_photos, covers, musicbrainz, scanner
 from ..library_build import album_base_key
 from ..db import get_db, normalize
 
@@ -69,13 +69,39 @@ def stats(db: sqlite3.Connection = Depends(get_db)) -> dict:
     return dict(row)
 
 
+def _with_photos(artists: list[dict]) -> list[dict]:
+    artist_photos.ensure([artist["name"] for artist in artists])
+    for artist in artists:
+        artist["has_photo"] = artist_photos.has_photo(artist["name"])
+    return artists
+
+
 @router.get("/artists")
 def list_artists(db: sqlite3.Connection = Depends(get_db)) -> list[dict]:
-    return _rows(db.execute(
+    return _with_photos(_rows(db.execute(
         f"""SELECT ar.id, ar.name, COUNT(DISTINCT a.group_key) AS album_count, {ARTIST_COVER} AS cover_v
            FROM artists ar JOIN album_artists aa ON aa.artist_id = ar.id JOIN albums a ON a.id = aa.album_id
            GROUP BY ar.id ORDER BY ar.name COLLATE NOCASE"""
-    ))
+    )))
+
+
+@router.get("/artist-photo")
+def artist_photo_by_name(name: str) -> Response:
+    path = artist_photos.photo_path(name)
+    if path is None and artist_photos.fetch_if_unknown(name):
+        path = artist_photos.photo_path(name)
+    if path is None:
+        raise HTTPException(404, "no photo")
+    data = path.read_bytes()
+    return Response(data, media_type=covers.sniff_media_type(data), headers={"Cache-Control": "public, max-age=86400"})
+
+
+@router.get("/artists/{artist_id}/photo")
+def artist_photo(artist_id: int, db: sqlite3.Connection = Depends(get_db)) -> Response:
+    artist = db.execute("SELECT name FROM artists WHERE id = ?", (artist_id,)).fetchone()
+    if artist is None:
+        raise HTTPException(404, "artist not found")
+    return artist_photo_by_name(artist["name"])
 
 
 @router.get("/artists/{artist_id}")
@@ -103,7 +129,12 @@ def get_artist(artist_id: int, db: sqlite3.Connection = Depends(get_db)) -> dict
             groups,
         ))
 
-    return {**dict(artist), "albums": primary_albums(own_groups), "appears_on": primary_albums(feature_groups)}
+    return {
+        **dict(artist),
+        "has_photo": artist_photos.has_photo(artist["name"]),
+        "albums": primary_albums(own_groups),
+        "appears_on": primary_albums(feature_groups),
+    }
 
 
 @router.get("/artists/{artist_id}/external")
@@ -223,13 +254,13 @@ def search(q: str = Query(min_length=1), limit: int = Query(20, le=100), db: sql
     album_sql, album_args = where("a.search")
     track_sql, track_args = where("t.search")
     return {
-        "artists": _rows(db.execute(
+        "artists": _with_photos(_rows(db.execute(
             f"""SELECT ar.id, ar.name, {ARTIST_COVER} AS cover_v FROM artists ar
                 WHERE {artist_sql} AND (EXISTS (SELECT 1 FROM album_artists aa WHERE aa.artist_id = ar.id)
                     OR EXISTS (SELECT 1 FROM track_artists ta WHERE ta.artist_id = ar.id))
                 ORDER BY EXISTS (SELECT 1 FROM album_artists aa WHERE aa.artist_id = ar.id) DESC, ar.name LIMIT ?""",
             (*artist_args, limit),
-        )),
+        ))),
         "albums": _rows(db.execute(
             f"SELECT {ALBUM_COLUMNS} FROM albums a WHERE a.is_primary = 1 AND {album_sql} ORDER BY a.title LIMIT ?",
             (*album_args, limit),

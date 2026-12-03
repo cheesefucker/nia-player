@@ -29,6 +29,15 @@ import ru.ponos.music.data.db.LibraryBuilder
 import ru.ponos.music.data.db.LocalDb
 import ru.ponos.music.data.AppSettings
 import ru.ponos.music.ui.components.CoverImage
+import ru.ponos.music.data.local.ArtistPhotos
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import ru.ponos.music.ui.components.MiniCover
 import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.TextFaint
@@ -99,9 +108,15 @@ fun ArtistCard(artist: ArtistEntry, modifier: Modifier = Modifier, onClick: () -
                 .aspectRatio(1f)
                 .shadow(12.dp, RoundedCornerShape(12.dp)),
         ) {
-            CoverImage(uri = artist.cover, modifier = Modifier.fillMaxSize(), radius = 12)
-            if (AppSettings.stylizedCovers && artist.cover != null) {
-                MiniCover(artist.cover, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
+            val photo = if (artist.localId != null || artist.remoteId != null) ArtistPhotos.photo(artist.name) else null
+            val image = photo ?: artist.cover
+            if (image == null) {
+                ArtistPlaceholder(artist.name, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
+            } else {
+                CoverImage(uri = image, modifier = Modifier.fillMaxSize(), radius = 12)
+                if (AppSettings.stylizedCovers) {
+                    MiniCover(image, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
+                }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -125,4 +140,62 @@ fun ArtistCard(artist: ArtistEntry, modifier: Modifier = Modifier, onClick: () -
             )
         }
     }
+}
+
+@Composable
+fun ArtistPlaceholder(name: String, modifier: Modifier = Modifier) {
+    val hue = remember(name) { nameHue(name) }
+    val letters = remember(name) { initials(name) }
+    val top = Color.hsl(hue, 0.42f, 0.30f)
+    val bottom = Color.hsl((hue + 40f) % 360f, 0.28f, 0.11f)
+    val glow = Color.hsl(hue, 0.45f, 0.36f, 0.85f)
+    val figure = Color.hsl(hue, 0.40f, 0.78f, 0.16f)
+    val text = Color.hsl(hue, 0.50f, 0.86f, 0.75f)
+    BoxWithConstraints(
+        modifier.background(Brush.linearGradient(listOf(top, bottom), start = Offset.Zero, end = Offset.Infinite)),
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(Brush.radialGradient(listOf(glow, Color.Transparent), center = Offset(size.width * 0.2f, size.height * 0.1f), radius = size.width * 0.9f))
+            val width = size.width * 0.78f
+            val left = (size.width - width) / 2f
+            val unit = width / 100f
+            val bottomY = size.height
+            drawCircle(figure, radius = 17f * unit, center = Offset(left + 50f * unit, bottomY - 60f * unit))
+            val body = Path().apply {
+                moveTo(left + 14f * unit, bottomY)
+                cubicTo(left + 14f * unit, bottomY - 21f * unit, left + 30f * unit, bottomY - 35f * unit, left + 50f * unit, bottomY - 35f * unit)
+                cubicTo(left + 70f * unit, bottomY - 35f * unit, left + 86f * unit, bottomY - 21f * unit, left + 86f * unit, bottomY)
+                close()
+            }
+            drawPath(body, figure)
+        }
+        Text(
+            text = letters,
+            color = text,
+            fontSize = (maxWidth.value * 0.09f).coerceIn(11f, 18f).sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = MonoFont,
+            letterSpacing = 0.6.sp,
+            modifier = Modifier.padding(start = maxWidth * 0.07f, top = maxWidth * 0.06f),
+        )
+    }
+}
+
+private fun nameHue(name: String): Float {
+    var hash = 0L
+    for (ch in name) {
+        hash = (hash * 31 + ch.code) and 0xffffffffL
+    }
+    return (hash % 360).toFloat()
+}
+
+private fun initials(name: String): String {
+    val words = name.replace(Regex("[^\\p{L}\\p{N}\\s]"), " ").split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.isEmpty()) {
+        return "♪"
+    }
+    if (words.size == 1) {
+        return words[0].take(2).uppercase()
+    }
+    return (words[0].take(1) + words[1].take(1)).uppercase()
 }

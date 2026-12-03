@@ -325,6 +325,33 @@ h2 {
   background: linear-gradient(135deg, var(--pal-surface1), var(--pal-surface0));
 }
 
+.artist-placeholder {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 20% 10%, hsl(var(--hue) 45% 34% / 0.9), transparent 60%),
+    linear-gradient(160deg, hsl(var(--hue) 30% 22%), hsl(calc(var(--hue) + 40) 28% 12%));
+}
+
+.artist-placeholder__figure {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 78%;
+  transform: translateX(-50%);
+  fill: hsl(var(--hue) 40% 78% / 0.16);
+}
+
+.artist-placeholder__initials {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: hsl(var(--hue) 50% 86% / 0.75);
+}
+
 .album-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));

@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, coverUrl } from '../api'
 import { popDelay } from '../popDelay'
 import { ArtistMosaic } from '../components/ArtistMosaic'
-import { Cover } from '../components/Cover'
-import { MiniCover } from '../components/MiniCover'
+import { ArtistArt } from '../components/ArtistArt'
 import { markTouched } from '../touched'
 import { useFetch } from '../useFetch'
 
@@ -39,8 +38,7 @@ export function ArtistsPage() {
         {visible.map((artist) => (
           <Link key={artist.id} to={`/artists/${artist.id}`} className="album-card" style={popDelay()} onMouseEnter={markTouched}>
             <div className="album-card__art">
-              <Cover albumId={artist.cover_album_id} version={artist.cover_v} hasCover={!!artist.cover_album_id} title={artist.name} />
-              <MiniCover src={artist.cover_album_id ? coverUrl(artist.cover_album_id, artist.cover_v) : null} native />
+              <ArtistArt id={artist.id} name={artist.name} hasPhoto={artist.has_photo} coverAlbumId={artist.cover_album_id} coverVersion={artist.cover_v} stylized />
             </div>
             <div className="album-card__title">{artist.name}</div>
             <div className="album-card__sub">{artist.album_count} альб.</div>

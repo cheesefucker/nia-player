@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import type { SearchResult } from '../api'
 import { AlbumGrid } from './AlbumCard'
-import { Cover } from './Cover'
+import { ArtistArt } from './ArtistArt'
 import { RemoteSearch } from './RemoteSearch'
 import { TrackList } from './TrackList'
 import { YtmSearchResults } from './YtmSearchResults'
@@ -55,7 +55,7 @@ export function SearchResults({ query, tab, onTab }: { query: string; tab: Searc
             {result.artists.map((artist) => (
               <Link key={artist.id} to={`/artists/${artist.id}`} className="album-card shelf__item">
                 <div className="album-card__art">
-                  <Cover albumId={artist.cover_album_id} version={artist.cover_v} hasCover={!!artist.cover_album_id} title={artist.name} />
+                  <ArtistArt id={artist.id} name={artist.name} hasPhoto={artist.has_photo} coverAlbumId={artist.cover_album_id} coverVersion={artist.cover_v} />
                 </div>
                 <div className="album-card__title">{artist.name}</div>
               </Link>

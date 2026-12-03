@@ -63,6 +63,7 @@ export interface Artist {
   album_count?: number
   cover_album_id: number | null
   cover_v?: string | null
+  has_photo?: boolean
 }
 
 export interface ArtistDetails {
@@ -317,6 +318,10 @@ export const api = {
   ytmAlbum: (id: string) => get<YtmAlbum>(`/api/ytm/album/${id}`),
   ytmAlbumDownload: (id: string) => post<Download>(`/api/ytm/album/${id}/download`),
   sourcesStatus: () => get<SourcesStatus>('/api/sources/status'),
+}
+
+export function artistPhotoUrl(artistId: number): string {
+  return `/api/artists/${artistId}/photo`
 }
 
 export function coverUrl(albumId: number | null | undefined, version?: string | null): string | null {
