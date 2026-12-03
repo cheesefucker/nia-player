@@ -128,6 +128,15 @@ object LocalYoutube {
                 }
             }
         }
+        if (albums.isEmpty()) {
+            val found = runCatching { searchItems(name, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS) }
+                .getOrDefault(emptyList())
+                .filterIsInstance<PlaylistInfoItem>()
+                .filter { it.uploaderName.orEmpty().contains(name, ignoreCase = true) }
+                .map { albumCard(it) }
+            albums.addAll(found)
+        }
+        val releases = albums.distinctBy { it.browse_id }
         val songs = runCatching { searchItems(name, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) }
             .getOrDefault(emptyList())
             .filterIsInstance<StreamInfoItem>()
@@ -140,8 +149,8 @@ object LocalYoutube {
             description = info.description?.takeIf { it.isNotBlank() },
             thumbnail = best(info.banners) ?: best(info.avatars),
             monthly_listeners = info.subscriberCount.takeIf { it > 0 }?.let { formatCount(it) },
-            albums = albums.distinctBy { it.browse_id },
-            singles = emptyList(),
+            albums = releases.filter { it.type != "Single" && it.type != "EP" },
+            singles = releases.filter { it.type == "Single" || it.type == "EP" },
             songs = songs,
             related = emptyList(),
         )

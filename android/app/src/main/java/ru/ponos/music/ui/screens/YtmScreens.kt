@@ -2,10 +2,19 @@ package ru.ponos.music.ui.screens
 
 import ru.ponos.music.ui.library.screenPadding
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import ru.ponos.music.data.api.YtmAlbumCard
+import ru.ponos.music.ui.library.ArtistMosaic
+import ru.ponos.music.ui.library.PlayActions
+import ru.ponos.music.ui.theme.DisplayFont
+import ru.ponos.music.ui.theme.Elevated
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,14 +26,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,19 +40,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.DownloadItem
 import ru.ponos.music.data.api.YtmAlbumPage
 import ru.ponos.music.data.api.YtmArtistPage
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.player.PlayerController
-import ru.ponos.music.ui.components.CoverImage
 import ru.ponos.music.ui.components.ErrorView
 import ru.ponos.music.ui.components.LoadingView
 import ru.ponos.music.ui.components.PIcon
@@ -63,6 +64,10 @@ import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.Surface1
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
+
+private const val POPULAR_COLLAPSED = 5
+private const val ALBUMS_COLLAPSED = 4
+private const val BIO_COLLAPSED = 420
 
 val ytmTypeLabels = mapOf("Album" to "Альбом", "Single" to "Сингл", "EP" to "EP")
 
@@ -107,7 +112,7 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
                 cover = data.thumbnail,
                 meta = {
                     Text(
-                        text = data.artist,
+                        text = data.artist.ifBlank { data.tracks.firstOrNull()?.artist.orEmpty() },
                         color = TextPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -120,7 +125,7 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
                         },
                     )
                     Text(
-                        text = listOfNotNull(data.year, "${data.tracks.size} треков", data.duration?.let { longDuration(it) }).joinToString(" · "),
+                        text = listOfNotNull(data.year, "${data.tracks.size} ${plural(data.tracks.size, "трек", "трека", "треков")}", data.duration?.let { longDuration(it) }).joinToString(" · "),
                         color = TextFaint,
                         fontSize = 14.sp,
                         fontFamily = MonoFont,
@@ -173,17 +178,12 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
                     }
                 },
                 actions = {
-                    PonosButton("Играть", "play", accent = true, enabled = items.isNotEmpty()) {
-                        PlayerController.playQueue(items, 0)
-                    }
+                    PlayActions(items)
                     if (!allLocal) {
                         PonosButton(label, if (current?.status == "done") "check" else "download", enabled = !downloading && current?.status != "done") {
                             error = null
                             ru.ponos.music.data.local.PhoneDownloads.addYoutubeAlbum(browseId, data.title, data.artist, data.thumbnail, data.tracks)
                         }
-                    }
-                    PonosButton("В очередь", "plus", enabled = items.isNotEmpty()) {
-                        PlayerController.addToQueue(items)
                     }
                 },
             )
@@ -225,74 +225,146 @@ fun YtmArtistScreen(target: NavTarget.YtmArtist) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun YtmArtistContent(data: YtmArtistPage) {
     val songs = remember(data) { data.songs.map { PlayItem.fromRemote(it) } }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item(key = "hero") {
-            Box(Modifier.fillMaxWidth().height(340.dp)) {
-                CoverImage(uri = data.thumbnail, modifier = Modifier.fillMaxSize(), radius = 0, placeholder = false)
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                0f to ru.ponos.music.ui.theme.Base.copy(alpha = 0.3f),
-                                0.95f to ru.ponos.music.ui.theme.Base,
-                            ),
-                        ),
-                )
-                Column(Modifier.statusBarsPadding()) {
-                    BackBar()
-                }
-                Column(
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(16.dp),
-                ) {
+    val releases = data.albums + data.singles
+    val covers = remember(data) { releases.mapNotNull { it.thumbnail } }
+    val years = releases.mapNotNull { it.year?.toIntOrNull() }
+    var popularExpanded by rememberSaveable(data.browse_id) { mutableStateOf(false) }
+    var albumsExpanded by rememberSaveable(data.browse_id) { mutableStateOf(false) }
+    var singlesExpanded by rememberSaveable(data.browse_id) { mutableStateOf(false) }
+    val popularShown = if (popularExpanded) songs else songs.take(POPULAR_COLLAPSED)
+    Box(Modifier.fillMaxSize()) {
+        ArtistMosaic(covers)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
+            item(key = "bar") { BackBar() }
+            item(key = "hero") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Eyebrow("Артист · YouTube Music")
                     Spacer(Modifier.height(6.dp))
-                    DisplayTitle(data.name, size = 36, textAlign = TextAlign.Start)
+                    DisplayTitle(data.name, size = 40, textAlign = TextAlign.Start)
                     val listeners = data.monthly_listeners
                     if (listeners != null) {
-                        Text("$listeners слушателей в месяц", color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 8.dp))
+                        Text("$listeners слушателей в месяц", color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 12.dp))
                     }
-                    if (songs.isNotEmpty()) {
-                        Row(Modifier.padding(top = 16.dp)) {
-                            PonosButton("Популярное", "play", accent = true) {
-                                PlayerController.playQueue(songs, 0)
-                            }
-                            Spacer(Modifier.padding(5.dp))
-                            PonosButton("Радио артиста", "radio") {
-                                PlayerController.startRadio(songs.first())
-                            }
+                    Spacer(Modifier.height(18.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                        if (data.albums.isNotEmpty()) {
+                            Stat(data.albums.size.toString(), plural(data.albums.size, "альбом", "альбома", "альбомов"))
+                        }
+                        if (data.singles.isNotEmpty()) {
+                            Stat(data.singles.size.toString(), plural(data.singles.size, "сингл", "сингла", "синглов"))
+                        }
+                        if (years.isNotEmpty()) {
+                            val first = years.min()
+                            val last = years.max()
+                            Stat(if (first == last) "$first" else "$first–$last", "годы")
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PonosButton("Популярное", "play", accent = true, enabled = songs.isNotEmpty()) {
+                            PlayerController.playQueue(songs, 0)
+                        }
+                        PonosButton("Вперемешку", "shuffle", enabled = songs.isNotEmpty()) {
+                            PlayerController.playQueue(songs.shuffled(), 0)
+                        }
+                        PonosButton("Радио", "radio", enabled = songs.isNotEmpty()) {
+                            PlayerController.startRadio(songs.first())
                         }
                     }
                 }
             }
-        }
-        if (songs.isNotEmpty()) {
-            item(key = "songs-title") { SectionTitle("Популярные треки") }
-            trackItems(songs, showCover = true, showAlbum = true, numbers = false, keyPrefix = "ytm-songs")
-        }
-        if (data.albums.isNotEmpty()) {
-            item(key = "albums-title") { SectionTitle("Альбомы") }
-            ytmAlbumRows(data.albums, "ytm-albums")
-        }
-        if (data.singles.isNotEmpty()) {
-            item(key = "singles-title") { SectionTitle("Синглы и EP") }
-            ytmAlbumRows(data.singles, "ytm-singles")
-        }
-        if (data.related.isNotEmpty()) {
-            item(key = "related-title") { SectionTitle("Похожие артисты") }
-            item(key = "related") { YtmArtistRow(data.related) }
-        }
-        val description = data.description
-        if (description != null) {
-            item(key = "about-title") { SectionTitle("Об артисте") }
-            item(key = "about") {
-                Text(description, color = TextFaint, fontSize = 14.sp, lineHeight = 21.sp, fontFamily = MonoFont, modifier = Modifier.padding(horizontal = 16.dp))
+            val description = data.description
+            if (description != null) {
+                item(key = "about") { YtmAbout(description) }
             }
+            if (songs.isNotEmpty()) {
+                item(key = "songs-title") {
+                    SectionTitle("Популярные треки") {
+                        Text(songs.size.toString(), color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
+                    }
+                }
+                trackItems(popularShown, showCover = true, showAlbum = true, numbers = false, keyPrefix = "ytm-songs") { index ->
+                    PlayerController.playQueue(songs, index)
+                }
+                if (songs.size > POPULAR_COLLAPSED) {
+                    item(key = "songs-toggle") {
+                        ExpandToggle(popularExpanded, songs.size) { popularExpanded = !popularExpanded }
+                    }
+                }
+            }
+            ytmDiscography("Альбомы", data.albums, albumsExpanded) { albumsExpanded = !albumsExpanded }
+            ytmDiscography("Синглы и EP", data.singles, singlesExpanded) { singlesExpanded = !singlesExpanded }
+            if (data.related.isNotEmpty()) {
+                item(key = "related-title") { SectionTitle("Похожие артисты") }
+                item(key = "related") { YtmArtistRow(data.related) }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.ytmDiscography(title: String, albums: List<YtmAlbumCard>, expanded: Boolean, onToggle: () -> Unit) {
+    if (albums.isEmpty()) {
+        return
+    }
+    item(key = "disc-$title") {
+        SectionTitle(title) {
+            Text(albums.size.toString(), color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
+        }
+    }
+    val sorted = albums.sortedByDescending { it.year?.toIntOrNull() ?: 0 }
+    val shown = if (expanded) sorted else sorted.take(ALBUMS_COLLAPSED)
+    for (album in shown) {
+        item(key = "disc-$title-${album.browse_id}") {
+            DiscLine(
+                cover = album.thumbnail,
+                title = album.title,
+                subtitle = listOfNotNull(album.year, album.type?.let { ytmTypeLabels[it] ?: it }).joinToString(" · "),
+                onClick = { App.navigate(NavTarget.YtmAlbum(album.browse_id, album.title, album.thumbnail)) },
+            )
+        }
+    }
+    if (sorted.size > ALBUMS_COLLAPSED) {
+        item(key = "disc-$title-toggle") {
+            ExpandToggle(expanded, sorted.size, onToggle)
+        }
+    }
+}
+
+@Composable
+private fun YtmAbout(text: String) {
+    var expanded by remember { mutableStateOf(false) }
+    val long = text.length > BIO_COLLAPSED
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Elevated)
+            .padding(16.dp),
+    ) {
+        Text("Об артисте", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = DisplayFont)
+        Text(
+            text = if (long && !expanded) text.take(BIO_COLLAPSED).trimEnd() + "…" else text,
+            color = TextFaint,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            fontFamily = MonoFont,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        if (long) {
+            Text(
+                text = if (expanded) "Свернуть" else "Читать дальше",
+                color = Accent,
+                fontSize = 13.sp,
+                fontFamily = MonoFont,
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .clickable { expanded = !expanded },
+            )
         }
     }
 }

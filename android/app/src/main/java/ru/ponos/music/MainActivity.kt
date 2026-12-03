@@ -234,6 +234,28 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            "ytartist" -> {
+                val query = intent.getStringExtra("q").orEmpty()
+                lifecycleScope.launch {
+                    try {
+                        val artist = ru.ponos.music.data.Sources.ytmSearch(query).artists.first()
+                        App.navigate(NavTarget.YtmArtist(artist.browse_id, artist.name, artist.thumbnail))
+                    } catch (e: Exception) {
+                        android.util.Log.w("DebugCmd", "ytartist failed", e)
+                    }
+                }
+            }
+            "ytalbumview" -> {
+                val query = intent.getStringExtra("q").orEmpty()
+                lifecycleScope.launch {
+                    try {
+                        val album = ru.ponos.music.data.Sources.ytmSearch(query).albums.first()
+                        App.navigate(NavTarget.YtmAlbum(album.browse_id, album.title, album.thumbnail))
+                    } catch (e: Exception) {
+                        android.util.Log.w("DebugCmd", "ytalbumview failed", e)
+                    }
+                }
+            }
             "ytalbum" -> {
                 val query = intent.getStringExtra("q").orEmpty()
                 lifecycleScope.launch {

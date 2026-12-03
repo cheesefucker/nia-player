@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,9 +22,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,15 +62,12 @@ import ru.ponos.music.ui.library.DisplayTitle
 import ru.ponos.music.ui.library.Eyebrow
 import ru.ponos.music.ui.library.PonosButton
 import ru.ponos.music.ui.library.SectionTitle
-import ru.ponos.music.ui.library.playAlbum
 import ru.ponos.music.ui.library.trackItems
 import ru.ponos.music.ui.player.CoverTheme
 import ru.ponos.music.ui.theme.Accent
 import ru.ponos.music.ui.theme.DisplayFont
 import ru.ponos.music.ui.theme.Elevated
 import ru.ponos.music.ui.theme.MonoFont
-import ru.ponos.music.ui.theme.OnAccent
-import ru.ponos.music.ui.theme.Overlay1
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
 
@@ -233,7 +226,7 @@ private fun Facts(info: ArtistExternal) {
 }
 
 @Composable
-private fun Stat(value: String, label: String) {
+fun Stat(value: String, label: String) {
     Column {
         Text(value, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = DisplayFont)
         Text(label.uppercase(), color = TextFaint, fontSize = 11.sp, fontFamily = MonoFont, letterSpacing = 1.2.sp)
@@ -323,27 +316,37 @@ private fun LazyListScope.discography(title: String, albums: List<AlbumEntry>, s
 
 @Composable
 private fun AlbumLine(album: AlbumEntry, showArtist: Boolean) {
+    DiscLine(
+        cover = album.cover,
+        title = album.title,
+        subtitle = listOfNotNull(
+            if (showArtist) album.artist.ifBlank { null } else null,
+            album.year?.takeIf { it > 0 }?.toString(),
+            if (album.trackCount > 0) "${album.trackCount} ${plural(album.trackCount, "трек", "трека", "треков")}" else null,
+            if (album.duration > 0) longDuration(album.duration) else null,
+        ).joinToString(" · "),
+        onClick = { App.navigate(album.nav()) },
+    )
+}
+
+@Composable
+fun DiscLine(cover: String?, title: String, subtitle: String, onClick: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable { App.navigate(album.nav()) }
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverImage(uri = album.cover, modifier = Modifier.size(56.dp), radius = 8)
+        CoverImage(uri = cover, modifier = Modifier.size(56.dp), radius = 8)
         Column(
             Modifier
                 .weight(1f)
                 .padding(start = 14.dp),
         ) {
-            Text(album.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                text = listOfNotNull(
-                    if (showArtist) album.artist.ifBlank { null } else null,
-                    album.year?.takeIf { it > 0 }?.toString(),
-                    if (album.trackCount > 0) "${album.trackCount} ${plural(album.trackCount, "трек", "трека", "треков")}" else null,
-                    if (album.duration > 0) longDuration(album.duration) else null,
-                ).joinToString(" · "),
+                text = subtitle,
                 color = TextFaint,
                 fontSize = 13.sp,
                 fontFamily = MonoFont,
@@ -352,11 +355,14 @@ private fun AlbumLine(album: AlbumEntry, showArtist: Boolean) {
                 modifier = Modifier.padding(top = 3.dp),
             )
         }
+        if (trailing != null) {
+            trailing()
+        }
     }
 }
 
 @Composable
-private fun ExpandToggle(expanded: Boolean, total: Int, onToggle: () -> Unit) {
+fun ExpandToggle(expanded: Boolean, total: Int, onToggle: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -402,30 +408,12 @@ private val secondaryLabels = mapOf("Live" to "лайв", "Remix" to "ремик
 @Composable
 private fun MissingLine(artist: String, release: ExternalRelease) {
     val kind = (listOfNotNull(release.type?.let { typeLabels[it] ?: it }) + release.secondary.map { secondaryLabels[it] ?: it.lowercase() }).joinToString(", ")
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { App.openSearch("$artist ${release.title}", ru.ponos.music.SearchSource.YOUTUBE) }
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    DiscLine(
+        cover = Api.mbCoverUrl(release.id),
+        title = release.title,
+        subtitle = listOfNotNull(release.year?.toString(), kind.ifBlank { null }).joinToString(" · "),
+        onClick = { App.openSearch("$artist ${release.title}", ru.ponos.music.SearchSource.YOUTUBE) },
     ) {
-        CoverImage(uri = Api.mbCoverUrl(release.id), modifier = Modifier.size(56.dp), radius = 8)
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 14.dp),
-        ) {
-            Text(release.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                text = listOfNotNull(release.year?.toString(), kind.ifBlank { null }).joinToString(" · "),
-                color = TextFaint,
-                fontSize = 13.sp,
-                fontFamily = MonoFont,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 3.dp),
-            )
-        }
         PIcon("search", 18.dp, TextFaint)
     }
 }
