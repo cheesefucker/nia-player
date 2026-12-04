@@ -23,6 +23,7 @@ unit_file="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/ponos-server.service"
 
 if [ "$uninstall" = 1 ]; then
     "$bin/ponos" --quit 2>/dev/null || true
+    "$bin/ponos" --autostart off >/dev/null 2>&1 || true
     rm -f "$bin/ponos" "$bin/ponos-server" "$applications/ponos.desktop" "$autostart_file" "$unit_file"
     rm -rf "$library"
     for size in 64 128 256 512; do
@@ -81,8 +82,7 @@ command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q "$icons" >/dev/null 2>&1 || true
 
 if [ "$autostart" = 1 ]; then
-    mkdir -p "$(dirname "$autostart_file")"
-    sed "s|^Exec=ponos|Exec=$bin/ponos --hidden|" "$assets/ponos.desktop" | sed '/^Actions=/d;/^\[Desktop Action/,$d' > "$autostart_file"
+    "$bin/ponos" --autostart on
 fi
 
 for tool in ffmpeg yt-dlp; do

@@ -18,6 +18,7 @@ API и схема `ponos.db` совпадают с прежним Python-бэк�
 
 ```bash
 packaging/linux/install.sh --autostart   # сборка и установка в ~/.local, автозапуск в трей при входе
+ponos --autostart on|off                  # то же, что галочка «Запускать вместе с системой»
 ```
 
 Открыть веб-интерфейс: http://localhost:8765 (с телефона — через IP компа в Tailscale, порт 8765).
@@ -35,7 +36,7 @@ packaging/linux/install.sh --autostart   # сборка и установка в
 - Плеер: очередь (сохраняется между запусками), перемешивание, повтор, качество (оригинал / Opus), радио по треку, скачивание YouTube-треков.
 - Горячие клавиши: пробел — пауза, Ctrl+F или `/` — поиск, Alt+← / Alt+→ или боковые кнопки мыши — назад / вперёд, Ctrl+← / Ctrl+→ — трек назад / вперёд.
 - Управление из командной строки (для хоткеев оконного менеджера): `ponos --toggle`, `--next`, `--previous`, `--show`, `--quit`, `--open albums|artists|downloads|settings|now|album:ID|artist:ID|search:текст|youtube:текст`, `--play album:ID|artist:ID`.
-- Linux: MPRIS (`playerctl`, медиаклавиши, виджеты панели), трей через StatusNotifierItem, `--hidden` для автозапуска в трей.
+- Linux: MPRIS (`playerctl`, медиаклавиши, виджеты панели), трей через StatusNotifierItem. Автозапуск — пользовательский systemd-юнит `ponos.service`, привязанный к `graphical-session.target` (работает и в Hyprland, который не читает `~/.config/autostart`); без systemd — обычный XDG-автозапуск.
 - Настройки и база: Linux — `~/.config/ponos/desktop.json`, `~/.local/share/ponos/`; Windows — `%APPDATA%\ponos\`.
 
 ### Установка

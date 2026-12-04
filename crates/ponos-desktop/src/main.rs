@@ -26,6 +26,17 @@ fn main() {
     )
     .init();
     let arguments: Vec<String> = std::env::args().collect();
+    if let Some(index) = arguments.iter().position(|argument| argument == "--autostart") {
+        let enabled = arguments.get(index + 1).map(String::as_str) != Some("off");
+        match shell::set_autostart(enabled) {
+            Ok(()) => println!("autostart {}", if enabled { "enabled" } else { "disabled" }),
+            Err(error) => {
+                eprintln!("autostart: {error}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     let hidden = arguments.iter().any(|argument| argument == "--hidden");
     let restarted = arguments.iter().any(|argument| argument == "--restarted");
     let command = control_command(&arguments);

@@ -211,13 +211,56 @@ fn autostart_file() -> PathBuf {
 }
 
 #[cfg(target_os = "linux")]
+fn systemd_unit() -> PathBuf {
+    dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("systemd").join("user").join("ponos.service")
+}
+
+#[cfg(target_os = "linux")]
+fn systemctl(arguments: &[&str]) -> bool {
+    std::process::Command::new("systemctl")
+        .arg("--user")
+        .args(arguments)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "linux")]
+fn remove_if_present(path: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+#[cfg(target_os = "linux")]
 fn platform_autostart(enabled: bool, executable: &std::path::Path) -> std::io::Result<()> {
     let file = autostart_file();
+    let unit = systemd_unit();
     if !enabled {
-        return match std::fs::remove_file(&file) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
-            _ => Ok(()),
-        };
+        if unit.exists() {
+            systemctl(&["disable", "ponos.service"]);
+            remove_if_present(&unit)?;
+            systemctl(&["daemon-reload"]);
+        }
+        return remove_if_present(&file);
+    }
+    if systemctl(&["is-active", "graphical-session.target"]) {
+        if let Some(parent) = unit.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let service = format!(
+            "[Unit]\nDescription=ponos music\nPartOf=graphical-session.target\nAfter=graphical-session.target\n\n[Service]\nExecStart=\"{}\" --hidden\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=graphical-session.target\n",
+            executable.display()
+        );
+        std::fs::write(&unit, service)?;
+        systemctl(&["daemon-reload"]);
+        if !systemctl(&["enable", "ponos.service"]) {
+            return Err(std::io::Error::other("systemctl --user enable ponos.service failed"));
+        }
+        return remove_if_present(&file);
     }
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent)?;
@@ -231,7 +274,7 @@ fn platform_autostart(enabled: bool, executable: &std::path::Path) -> std::io::R
 
 #[cfg(target_os = "linux")]
 fn platform_autostart_enabled() -> bool {
-    autostart_file().exists()
+    autostart_file().exists() || (systemd_unit().exists() && systemctl(&["is-enabled", "ponos.service"]))
 }
 
 #[cfg(windows)]
