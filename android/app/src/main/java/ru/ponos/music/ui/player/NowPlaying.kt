@@ -243,6 +243,12 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TrackActions(item, subtle = true)
                 RoundIconButton("queue", onOpenQueue, tint = TextPrimary.copy(alpha = TOP_BUTTON_ALPHA))
+                var menu by remember { androidx.compose.runtime.mutableStateOf(false) }
+                RoundIconButton("more", { menu = true }, tint = TextPrimary.copy(alpha = TOP_BUTTON_ALPHA))
+                if (menu) {
+                    val queueIndex = PlayerController.state.collectAsState().value.index
+                    ru.ponos.music.ui.library.TrackMenu(item, onDismiss = { menu = false }, queueIndex = queueIndex)
+                }
             }
         }
     }
