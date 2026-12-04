@@ -20,6 +20,7 @@ use shell::{Signal, Signals};
 use ui::{Route, Shared};
 
 fn main() {
+    extend_path();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info,lofty=error,zbus=warn,tracing=warn,winit=error")).init();
     let arguments: Vec<String> = std::env::args().collect();
     let hidden = arguments.iter().any(|argument| argument == "--hidden");
@@ -111,6 +112,21 @@ fn main() {
     }
     player.shutdown();
     std::process::exit(0);
+}
+
+fn extend_path() {
+    let Some(directory) = std::env::current_exe().ok().and_then(|executable| executable.parent().map(|parent| parent.to_path_buf())) else {
+        return;
+    };
+    let mut paths = vec![directory.join("bin"), directory];
+    if let Some(current) = std::env::var_os("PATH") {
+        paths.extend(std::env::split_paths(&current));
+    }
+    if let Ok(joined) = std::env::join_paths(paths) {
+        unsafe {
+            std::env::set_var("PATH", joined);
+        }
+    }
 }
 
 fn control_command(arguments: &[String]) -> Option<String> {

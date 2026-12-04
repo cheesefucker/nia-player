@@ -1,0 +1,40 @@
+pkgname=ponos-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="ponos — личная музыкальная библиотека: сервер и десктоп-плеер"
+arch=('x86_64')
+url="https://github.com/cheesefucker/ponos-music"
+license=('custom')
+depends=('alsa-lib' 'ffmpeg' 'yt-dlp' 'gcc-libs' 'glibc')
+optdepends=('deno: JavaScript runtime for yt-dlp YouTube extraction'
+            'xdg-desktop-portal: file and folder pickers'
+            'libayatana-appindicator: tray on some desktops')
+makedepends=('cargo' 'git')
+provides=('ponos')
+conflicts=('ponos')
+source=("ponos::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd ponos
+    printf "0.1.0.r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+    cd ponos
+    cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+    cd ponos
+    cargo build --frozen --release -p ponos-desktop -p ponos-server
+}
+
+package() {
+    cd ponos
+    install -Dm755 target/release/ponos "$pkgdir/usr/bin/ponos"
+    install -Dm755 target/release/ponos-server "$pkgdir/usr/bin/ponos-server"
+    install -Dm644 packaging/linux/ponos.desktop "$pkgdir/usr/share/applications/ponos.desktop"
+    install -Dm644 crates/ponos-desktop/assets/icon-512.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/ponos.png"
+    sed 's|%h/.local/bin/ponos-server|/usr/bin/ponos-server|' packaging/linux/ponos-server.service | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/ponos-server.service"
+}

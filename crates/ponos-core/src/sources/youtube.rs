@@ -168,7 +168,7 @@ pub fn radio(video_id: &str, local_query: LocalQuery) -> anyhow::Result<Vec<Valu
 }
 
 fn yt_dlp() -> Command {
-    let mut command = Command::new(&settings().yt_dlp);
+    let mut command = crate::process::command(&settings().yt_dlp);
     command.args(["--no-warnings", "--no-playlist", "--extractor-args", PLAYER_CLIENTS]);
     if settings().ffmpeg != "ffmpeg" {
         command.args(["--ffmpeg-location", &settings().ffmpeg]);

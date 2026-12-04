@@ -236,7 +236,7 @@ fn platform_autostart(enabled: bool, executable: &std::path::Path) -> std::io::R
     } else {
         command.args(["delete", key, "/v", "ponos", "/f"]);
     }
-    crate::player::hide_console(&mut command);
+    ponos_core::process::hide_window(&mut command);
     let status = command.status()?;
     if status.success() || !enabled {
         return Ok(());
@@ -248,7 +248,7 @@ fn platform_autostart(enabled: bool, executable: &std::path::Path) -> std::io::R
 fn platform_autostart_enabled() -> bool {
     let mut command = std::process::Command::new("reg");
     command.args(["query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "ponos"]);
-    crate::player::hide_console(&mut command);
+    ponos_core::process::hide_window(&mut command);
     command.output().map(|output| output.status.success()).unwrap_or(false)
 }
 

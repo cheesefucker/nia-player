@@ -12,6 +12,7 @@ pub mod http;
 pub mod library_build;
 pub mod library_import;
 pub mod musicbrainz;
+pub mod process;
 pub mod scanner;
 pub mod sources;
 pub mod tags;

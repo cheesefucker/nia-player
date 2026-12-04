@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=ponos
+GenericName=Music Player
+Comment=Личная музыкальная библиотека
+Exec=ponos
+Icon=ponos
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;player;library;
+StartupWMClass=ponos
+Actions=PlayPause;Next;Previous;
+
+[Desktop Action PlayPause]
+Name=Играть / пауза
+Exec=ponos --toggle
+
+[Desktop Action Next]
+Name=Следующий трек
+Exec=ponos --next
+
+[Desktop Action Previous]
+Name=Предыдущий трек
+Exec=ponos --previous

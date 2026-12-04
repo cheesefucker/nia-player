@@ -1,0 +1,13 @@
+[Unit]
+Description=ponos music server
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/ponos-server
+Environment=PONOS_DATA_DIR=%h/.local/share/ponos
+Environment=PONOS_SERVE_FRONTEND=0
+EnvironmentFile=-%h/.config/ponos/server.env
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

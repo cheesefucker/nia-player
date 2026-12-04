@@ -92,7 +92,7 @@ pub fn segment_file(track: &TrackFile) -> Result<PathBuf, ApiError> {
     }
     std::fs::create_dir_all(settings().segments_dir())?;
     let partial = target.with_extension("part.flac");
-    let output = std::process::Command::new(&settings().ffmpeg)
+    let output = ponos_core::process::command(&settings().ffmpeg)
         .args(["-nostdin", "-y", "-loglevel", "error"])
         .args(time_args(track.start, track.end))
         .arg("-i")
@@ -111,7 +111,10 @@ pub fn segment_file(track: &TrackFile) -> Result<PathBuf, ApiError> {
 }
 
 pub fn transcode(source: &FsPath, start: Option<f64>, end: Option<f64>, bitrate: &str) -> Result<Response, ApiError> {
-    let mut child = tokio::process::Command::new(&settings().ffmpeg)
+    let mut command = tokio::process::Command::new(&settings().ffmpeg);
+    #[cfg(windows)]
+    command.creation_flags(ponos_core::process::CREATE_NO_WINDOW);
+    let mut child = command
         .args(["-nostdin", "-loglevel", "error"])
         .args(time_args(start, end))
         .arg("-i")

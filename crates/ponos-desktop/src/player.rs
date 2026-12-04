@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 use std::io::Read;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -329,7 +329,7 @@ impl Player {
     fn decode(&self, generation: u64, url: String, start: f64) {
         let rate = *self.inner.rate.lock();
         let channels = *self.inner.channels.lock() as usize;
-        let mut command = Command::new(&self.inner.ffmpeg);
+        let mut command = ponos_core::process::command(&self.inner.ffmpeg);
         command.args(["-nostdin", "-hide_banner", "-loglevel", "error"]);
         if url.starts_with("http") {
             command.args(["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]);
@@ -339,7 +339,6 @@ impl Player {
         }
         command.args(["-i", &url, "-vn", "-f", "f32le", "-ac", &channels.to_string(), "-ar", &rate.to_string(), "-"]);
         command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        hide_console(&mut command);
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
@@ -532,6 +531,7 @@ impl Player {
         self.repaint();
     }
 
+    #[cfg(target_os = "linux")]
     pub fn pause(&self) {
         let mut state = self.inner.state.lock();
         if state.playing {
@@ -542,6 +542,7 @@ impl Player {
         }
     }
 
+    #[cfg(target_os = "linux")]
     pub fn play(&self) {
         let playing = self.inner.state.lock().playing;
         if !playing {
@@ -740,12 +741,3 @@ impl Player {
         self.halt(&mut state);
     }
 }
-
-#[cfg(windows)]
-pub fn hide_console(command: &mut Command) {
-    use std::os::windows::process::CommandExt;
-    command.creation_flags(0x0800_0000);
-}
-
-#[cfg(not(windows))]
-pub fn hide_console(_command: &mut Command) {}

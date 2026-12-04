@@ -8,8 +8,8 @@ use crate::api::Api;
 use crate::theme::Palette;
 
 const WORKERS: usize = 6;
-const MAX_SIDE: u32 = 640;
-const KEEP: usize = 600;
+const MAX_SIDE: u32 = 480;
+const KEEP: usize = 250;
 
 struct Decoded {
     url: String,
