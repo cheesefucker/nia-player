@@ -3,32 +3,72 @@ package ru.ponos.music.ui.nowplaying
 import kotlin.random.Random
 
 /**
- * Text glitch for track changes, in two phases: first the whole text turns into random symbols
- * while its length moves to the new text's length, then the symbols settle on the new text one
- * letter per step, from the left. Line breaks stay in place so the band keeps its rows.
+ * Text glitch for track changes, in two phases. Scramble: every step one random letter of the old
+ * text turns into a random symbol, and one random symbol is inserted at a random place (or one
+ * random character is cut) until the text is all symbols and has the new text's length. Reveal:
+ * every step the symbols change to other random symbols and one random position settles on the
+ * new text's letter.
  */
 private const val SYMBOLS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#$%&*+=?!<>/ЖФЯЮШДЛБ"
-const val GLITCH_SCRAMBLE_STEPS = 6
-const val GLITCH_SCRAMBLE_MS = 50L
+private const val SCRAMBLE_MS = 500L
 private const val REVEAL_MS = 700L
 private const val MIN_STEP_MS = 25L
 private const val MAX_STEP_MS = 60L
 
-fun glitchRevealMs(target: String): Long = (REVEAL_MS / target.length.coerceAtLeast(1)).coerceIn(MIN_STEP_MS, MAX_STEP_MS)
+class GlitchFrames(val frames: List<String>, val scramble: Int) {
+    val scrambleMs: Long get() = stepMs(SCRAMBLE_MS, scramble)
+    val revealMs: Long get() = stepMs(REVEAL_MS, frames.size - scramble)
+}
 
-/** The text at `step`: steps up to GLITCH_SCRAMBLE_STEPS scramble and resize, the later ones settle letters. */
-fun glitchFrame(from: String, to: String, step: Int, random: Random = Random.Default): String {
-    val scrambling = step <= GLITCH_SCRAMBLE_STEPS
-    val length = if (scrambling) Math.round(from.length + (to.length - from.length) * step.toFloat() / GLITCH_SCRAMBLE_STEPS) else to.length
-    val settled = if (scrambling) 0 else (step - GLITCH_SCRAMBLE_STEPS).coerceAtMost(to.length)
-    val out = StringBuilder(length)
-    for (index in 0 until length) {
-        val keep = if (index < to.length) to[index] else from.getOrNull(index)
-        when {
-            index < settled -> out.append(to[index])
-            keep == '\n' -> out.append('\n')
-            else -> out.append(SYMBOLS[random.nextInt(SYMBOLS.length)])
+private fun stepMs(total: Long, steps: Int): Long = (total / steps.coerceAtLeast(1)).coerceIn(MIN_STEP_MS, MAX_STEP_MS)
+
+private fun Random.symbol(): Char = SYMBOLS[nextInt(SYMBOLS.length)]
+
+private class Cell(val char: Char, val original: Boolean)
+
+fun glitchFrames(from: String, to: String, random: Random = Random.Default): GlitchFrames {
+    val frames = ArrayList<String>()
+    val cells = from.map { Cell(it, true) }.toMutableList()
+    while (true) {
+        val originals = cells.indices.filter { cells[it].original }
+        if (originals.isEmpty() && cells.size == to.length) {
+            break
         }
+        if (originals.isNotEmpty()) {
+            cells[originals[random.nextInt(originals.size)]] = Cell(random.symbol(), false)
+        }
+        if (cells.size < to.length) {
+            cells.add(random.nextInt(cells.size + 1), Cell(random.symbol(), false))
+        } else if (cells.size > to.length) {
+            cells.removeAt(random.nextInt(cells.size))
+        }
+        frames.add(cells.joinToString("") { it.char.toString() })
     }
-    return out.toString()
+    val scramble = frames.size
+    val pending = to.indices.toMutableList()
+    val settled = BooleanArray(to.length)
+    while (pending.isNotEmpty()) {
+        settled[pending.removeAt(random.nextInt(pending.size))] = true
+        frames.add(String(CharArray(to.length) { if (settled[it]) to[it] else random.symbol() }))
+    }
+    return GlitchFrames(frames, scramble)
+}
+
+/** Cuts `text` into as many rows as `lines`, in proportion to their lengths (joined with one separator). */
+fun splitLike(text: String, lines: List<String>): List<String> {
+    if (lines.size <= 1) {
+        return listOf(text)
+    }
+    val total = lines.sumOf { it.length } + lines.size - 1
+    val rows = ArrayList<String>(lines.size)
+    var consumed = 0
+    var start = 0
+    lines.forEachIndexed { index, line ->
+        consumed += line.length
+        val end = if (index == lines.lastIndex) text.length else Math.round(consumed.toFloat() * text.length / total).coerceIn(start, text.length)
+        rows.add(text.substring(start, end))
+        consumed += 1
+        start = Math.round(consumed.toFloat() * text.length / total).coerceIn(end, text.length)
+    }
+    return rows
 }

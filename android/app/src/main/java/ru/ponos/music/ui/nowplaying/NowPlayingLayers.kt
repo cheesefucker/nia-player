@@ -439,12 +439,10 @@ fun BandLine(
                 shownLines = next.lines
                 return@LaunchedEffect
             }
-            val from = previous.joinToString("\n")
-            val to = next.lines.joinToString("\n")
-            val revealMs = glitchRevealMs(to)
-            for (step in 1 until GLITCH_SCRAMBLE_STEPS + to.length) {
-                shownLines = glitchFrame(from, to, step).split('\n')
-                delay(if (step < GLITCH_SCRAMBLE_STEPS) GLITCH_SCRAMBLE_MS else revealMs)
+            val glitch = glitchFrames(previous.joinToString(" "), next.lines.joinToString(" "))
+            glitch.frames.forEachIndexed { index, frame ->
+                shownLines = splitLike(frame, next.lines)
+                delay(if (index < glitch.scramble) glitch.scrambleMs else glitch.revealMs)
             }
             shownLines = next.lines
         }
