@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -323,11 +324,19 @@ fun TrackRow(
     val current = state.current
     val active = current != null && sameTrack(current, item)
     var menu by remember { mutableStateOf(false) }
-    Row(
+    val swipe = rememberQueueSwipe(item)
+    Box(
         Modifier.swipeMotion()
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp)),
+    ) {
+    QueueSwipeHint(swipe, Modifier.matchParentSize())
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer { translationX = swipe.offset.value }
+            .queueSwipe(swipe)
             .background(if (active) AccentSoft else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = { menu = true })
             .heightIn(min = 52.dp)
@@ -399,6 +408,7 @@ fun TrackRow(
             textAlign = TextAlign.End,
             modifier = Modifier.width(52.dp),
         )
+    }
     }
     if (menu) {
         TrackMenu(item, onDismiss = { menu = false })

@@ -1,0 +1,146 @@
+package ru.ponos.music.ui.library
+
+import android.widget.Toast
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.player.PlayItem
+import ru.ponos.music.player.PlayerController
+import ru.ponos.music.ui.components.PIcon
+import ru.ponos.music.ui.theme.Accent
+import ru.ponos.music.ui.theme.Base
+import ru.ponos.music.ui.theme.MonoFont
+import kotlin.math.abs
+
+private val SWIPE_THRESHOLD = 88.dp
+private const val SWIPE_LIMIT_FACTOR = 1.5f
+private const val SWIPE_RESISTANCE = 0.35f
+
+/** Horizontal swipe on a track row: right adds it to the queue, left plays it next. */
+class QueueSwipe(
+    val item: PlayItem,
+    val threshold: Float,
+    private val scope: CoroutineScope,
+    private val haptic: HapticFeedback,
+    private val context: android.content.Context,
+) {
+    val offset = Animatable(0f)
+    private var armed = false
+
+    val toQueue: Boolean
+        get() = offset.value > 0f
+
+    val isArmed: Boolean
+        get() = abs(offset.value) >= threshold
+
+    fun drag(amount: Float) {
+        val current = offset.value
+        val beyond = abs(current) >= threshold && (current > 0f) == (amount > 0f)
+        val limit = threshold * SWIPE_LIMIT_FACTOR
+        val next = (current + if (beyond) amount * SWIPE_RESISTANCE else amount).coerceIn(-limit, limit)
+        scope.launch { offset.snapTo(next) }
+        val nowArmed = abs(next) >= threshold
+        if (nowArmed != armed) {
+            armed = nowArmed
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    fun release() {
+        val value = offset.value
+        if (abs(value) >= threshold) {
+            if (value > 0f) {
+                PlayerController.addToQueue(listOf(item))
+                Toast.makeText(context, tr("В очередь"), Toast.LENGTH_SHORT).show()
+            } else {
+                PlayerController.playNext(listOf(item))
+                Toast.makeText(context, tr("Играть следующим"), Toast.LENGTH_SHORT).show()
+            }
+        }
+        armed = false
+        scope.launch { offset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
+    }
+}
+
+@Composable
+fun rememberQueueSwipe(item: PlayItem): QueueSwipe {
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val threshold = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
+    return remember(item.key, threshold) { QueueSwipe(item, threshold, scope, haptic, context) }
+}
+
+fun Modifier.queueSwipe(swipe: QueueSwipe): Modifier =
+    pointerInput(swipe) {
+        detectHorizontalDragGestures(
+            onDragEnd = { swipe.release() },
+            onDragCancel = { swipe.release() },
+            onHorizontalDrag = { change, amount ->
+                change.consume()
+                swipe.drag(amount)
+            },
+        )
+    }
+
+@Composable
+fun QueueSwipeHint(swipe: QueueSwipe, modifier: Modifier = Modifier) {
+    val value = swipe.offset.value
+    if (value == 0f) {
+        return
+    }
+    val width = with(LocalDensity.current) { abs(value).toDp() }
+    val armed = swipe.isArmed
+    val toQueue = swipe.toQueue
+    Box(modifier) {
+        Row(
+            Modifier
+                .align(if (toQueue) Alignment.CenterStart else Alignment.CenterEnd)
+                .width(width)
+                .fillMaxHeight()
+                .background(if (armed) Accent else Accent.copy(alpha = 0.25f))
+                .padding(horizontal = 14.dp),
+            horizontalArrangement = if (toQueue) Arrangement.Start else Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val tint = if (armed) Base else Accent
+            if (toQueue) {
+                PIcon("plus", 20.dp, tint)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("В очередь"), color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Clip)
+            } else {
+                Text(tr("Следующим"), color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Clip)
+                Spacer(Modifier.width(8.dp))
+                PIcon("next", 20.dp, tint)
+            }
+        }
+    }
+}
