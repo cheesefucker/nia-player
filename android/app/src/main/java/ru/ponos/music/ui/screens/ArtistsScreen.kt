@@ -22,6 +22,8 @@ import ru.ponos.music.App
 import ru.ponos.music.ui.components.LoadingView
 import ru.ponos.music.ui.library.ArtistCard
 import ru.ponos.music.ui.library.ArtistEntry
+import ru.ponos.music.ui.library.FastScroll
+import ru.ponos.music.ui.library.ScrollToTopButton
 import ru.ponos.music.ui.library.mergedArtists
 import ru.ponos.music.i18n.tr
 
@@ -37,11 +39,14 @@ fun ArtistsScreen() {
         value = mergedArtists(local, remote?.items ?: emptyList()).sortedBy { it.name.lowercase() }
     }
     val visible = artists ?: emptyList()
-    val mosaic = remember(artists) { (artists ?: emptyList()).mapNotNull { it.cover }.take(16) }
+    val letters = remember(artists) { ru.ponos.music.ui.library.letterIndex(visible.map { it.name }, 2, 1) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val padding = screenPadding()
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = screenPadding(),
+            state = listState,
+            contentPadding = padding,
         ) {
             item(key = "title") { PageTitle(tr("Артисты"), if (artists != null) visible.size else null) }
             if (artists == null) {
@@ -66,5 +71,7 @@ fun ArtistsScreen() {
                 }
             }
         }
+        FastScroll(listState, letters, padding.calculateTopPadding() + 84.dp, padding.calculateBottomPadding() + 12.dp)
+        ScrollToTopButton(listState, padding.calculateBottomPadding() + 16.dp)
     }
 }

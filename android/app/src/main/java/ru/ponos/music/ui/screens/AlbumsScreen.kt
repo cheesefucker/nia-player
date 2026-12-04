@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.sp
 import ru.ponos.music.App
 import ru.ponos.music.ui.components.LoadingView
 import ru.ponos.music.ui.library.AlbumEntry
+import ru.ponos.music.ui.library.FastScroll
+import ru.ponos.music.ui.library.ScrollToTopButton
 import ru.ponos.music.ui.library.LibraryData
 import ru.ponos.music.ui.theme.DisplayFont
 import ru.ponos.music.ui.theme.Overlay1
@@ -40,11 +42,14 @@ fun AlbumsScreen() {
     val sorted = remember(albums) {
         (albums ?: emptyList()).sortedWith(compareBy({ it.title.lowercase() }, { it.artist.lowercase() }))
     }
-    val mosaic = remember(albums) { (albums ?: emptyList()).take(16).mapNotNull { it.cover } }
+    val letters = remember(sorted) { ru.ponos.music.ui.library.letterIndex(sorted.map { it.title }, 2, 1) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val padding = screenPadding()
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = screenPadding(),
+            state = listState,
+            contentPadding = padding,
         ) {
             item(key = "title") {
                 PageTitle(tr("Альбомы"), if (albums != null) sorted.size else null)
@@ -55,6 +60,8 @@ fun AlbumsScreen() {
                 albumRows(sorted, "albums", stylized = true)
             }
         }
+        FastScroll(listState, letters, padding.calculateTopPadding() + 84.dp, padding.calculateBottomPadding() + 12.dp)
+        ScrollToTopButton(listState, padding.calculateBottomPadding() + 16.dp)
     }
 }
 
