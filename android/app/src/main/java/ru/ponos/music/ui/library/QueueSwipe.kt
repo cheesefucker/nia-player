@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -42,6 +44,7 @@ import kotlin.math.abs
 private val SWIPE_THRESHOLD = 100.dp
 private const val SWIPE_LIMIT_FACTOR = 1.5f
 private const val SWIPE_RESISTANCE = 0.35f
+private const val LABEL_FADE_START = 0.45f
 
 /** Horizontal swipe on a track row: right plays it next, left adds it to the queue. */
 class QueueSwipe(
@@ -125,13 +128,16 @@ fun QueueSwipeHint(swipe: QueueSwipe, modifier: Modifier = Modifier) {
                 .align(if (toQueue) Alignment.CenterEnd else Alignment.CenterStart)
                 .width(width)
                 .fillMaxHeight()
+                .clipToBounds()
                 .background(if (armed) Accent else Accent.copy(alpha = 0.25f)),
         ) {
+            val reveal = ((abs(value) / swipe.threshold - LABEL_FADE_START) / (1f - LABEL_FADE_START)).coerceIn(0f, 1f)
             val tint = if (armed) Base else Accent
             Row(
                 Modifier
                     .align(if (toQueue) Alignment.CenterEnd else Alignment.CenterStart)
                     .wrapContentWidth(if (toQueue) Alignment.End else Alignment.Start, unbounded = true)
+                    .graphicsLayer { alpha = reveal }
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
