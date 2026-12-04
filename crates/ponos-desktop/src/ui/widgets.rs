@@ -350,7 +350,7 @@ pub fn card(ui: &mut Ui, view: &mut View, title: &str, add: impl FnOnce(&mut Ui,
         .fill(view.palette.elevated())
         .stroke(Stroke::new(1.0, view.palette.border()))
         .corner_radius(CornerRadius::same(16))
-        .inner_margin(egui::Margin { left: 24, right: 24, top: 4, bottom: 24 })
+        .inner_margin(egui::Margin { left: 24, right: 24, top: 14, bottom: 24 })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             if !title.is_empty() {
@@ -371,18 +371,18 @@ pub fn notice(ui: &mut Ui, view: &View, text: &str, error: bool) {
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum TagKind {
+    Plain,
     Normal,
     Accent,
     Dim,
-    Danger,
 }
 
 pub fn tag(ui: &mut Ui, view: &View, text: &str, kind: TagKind) {
     let (color, border, upper) = match kind {
+        TagKind::Plain => (view.palette.muted(), view.palette.border(), true),
         TagKind::Normal => (view.palette.text, view.palette.border(), true),
         TagKind::Accent => (view.palette.accent, view.palette.accent_line(), true),
         TagKind::Dim => (view.palette.muted(), view.palette.border(), false),
-        TagKind::Danger => (DANGER, alpha(DANGER, 0.45), true),
     };
     let shown = if upper { text.to_uppercase() } else { text.to_string() };
     let font = if kind == TagKind::Dim { theme::mono(12.0, 500) } else { theme::mono(12.0, 700) };
