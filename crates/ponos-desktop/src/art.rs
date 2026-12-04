@@ -749,7 +749,6 @@ pub fn mini_svg(lines: &CoverLines, target: &[Rgb], width: f32, height: f32) -> 
     let (h, s, _) = to_hsl(background);
     let fills: Vec<String> = mapping.iter().map(|m| hex(display_color(target[*m], [0.3, 0.55]).unwrap_or(FALLBACK))).collect();
     let strokes: Vec<String> = mapping.iter().map(|m| hex(display_color(target[*m], [0.62, 0.82]).unwrap_or(FALLBACK))).collect();
-    let scale = (width / lines.width as f32).max(height / lines.height as f32);
     let mut svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {} {}" preserveAspectRatio="xMidYMid slice"><rect x="-10000" y="-10000" width="30000" height="30000" fill="{}"/><g opacity="0.78">"#,
         lines.width,
@@ -767,7 +766,7 @@ pub fn mini_svg(lines: &CoverLines, target: &[Rgb], width: f32, height: f32) -> 
             r#"<path d="{}" stroke="{}" stroke-width="{}" stroke-opacity="{opacity}"/>"#,
             stroke.d,
             strokes[stroke.cluster],
-            stroke_width / scale
+            stroke_width
         );
     }
     svg.push_str("</g></svg>");
