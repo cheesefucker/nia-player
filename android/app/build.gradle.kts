@@ -13,16 +13,28 @@ android {
         applicationId = "ru.ponos.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = (findProperty("ponosVersionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("ponosVersion") as String?) ?: "0.1.0"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    signingConfigs {
+        val keystore = System.getenv("PONOS_KEYSTORE")
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("PONOS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("PONOS_KEY_ALIAS")
+                keyPassword = System.getenv("PONOS_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
