@@ -1,9 +1,13 @@
 use std::f32::consts::PI;
 
+use egui::epaint::text::{FontTweak, VariationCoords};
 use egui::{Color32, CornerRadius, FontFamily, FontId, Stroke, TextStyle, Visuals};
 
-pub const DISPLAY: &str = "display";
-pub const ICONS: &str = "phosphor-fill";
+pub const DANGER: Color32 = Color32::from_rgb(0xf3, 0x8b, 0xa8);
+const MONO_BYTES: &[u8] = include_bytes!("../assets/fonts/JetBrainsMono-Variable.ttf");
+const DISPLAY_BYTES: &[u8] = include_bytes!("../assets/fonts/Unbounded.ttf");
+const MONO_WEIGHTS: [u16; 5] = [400, 500, 600, 700, 800];
+const DISPLAY_WEIGHTS: [u16; 4] = [600, 700, 800, 900];
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Palette {
@@ -66,7 +70,7 @@ impl Palette {
     }
 
     pub fn neutral() -> Palette {
-        Palette::build(75.0, 0.0, 75.0, 0.85)
+        Palette::build(0.0, 0.0, 0.0, 0.0)
     }
 
     pub fn from_rgba(pixels: &[u8]) -> Palette {
@@ -133,9 +137,44 @@ impl Palette {
         mix_colors(self.surface0, self.base, 0.55)
     }
 
-    pub fn accent_soft(&self) -> Color32 {
-        self.accent.gamma_multiply(0.16)
+    pub fn hover(&self) -> Color32 {
+        self.surface0
     }
+
+    pub fn border(&self) -> Color32 {
+        self.surface0
+    }
+
+    pub fn muted(&self) -> Color32 {
+        self.subtext0
+    }
+
+    pub fn faint(&self) -> Color32 {
+        self.overlay1
+    }
+
+    pub fn accent_soft(&self) -> Color32 {
+        alpha(self.accent, 0.16)
+    }
+
+    pub fn accent_line(&self) -> Color32 {
+        alpha(self.accent, 0.45)
+    }
+
+    pub fn glass(&self) -> Color32 {
+        alpha(self.mantle, 0.9)
+    }
+
+}
+
+pub fn alpha(color: Color32, amount: f32) -> Color32 {
+    let amount = amount.clamp(0.0, 1.0);
+    Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), (color.a() as f32 * amount).round() as u8)
+}
+
+pub fn over(top: Color32, bottom: Color32) -> Color32 {
+    let [r, g, b, a] = top.to_srgba_unmultiplied();
+    mix_colors(Color32::from_rgb(r, g, b), bottom, a as f32 / 255.0)
 }
 
 pub fn mix_colors(first: Color32, second: Color32, amount: f32) -> Color32 {
@@ -170,60 +209,65 @@ fn rgb_to_hsl(red: u8, green: u8, blue: u8) -> (f32, f32, f32) {
 
 pub fn install_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
-    let regular = egui::FontData::from_static(include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"));
-    let bold = egui::FontData::from_static(include_bytes!("../assets/fonts/JetBrainsMono-Bold.ttf"));
-    let display = egui::FontData::from_static(include_bytes!("../assets/fonts/Unbounded.ttf"));
-    fonts.font_data.insert("mono".into(), regular.into());
-    fonts.font_data.insert("mono-bold".into(), bold.into());
-    fonts.font_data.insert(DISPLAY.into(), display.into());
-    fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "mono".into());
-    fonts.families.entry(FontFamily::Monospace).or_default().insert(0, "mono".into());
     let fallback: Vec<String> = fonts.families[&FontFamily::Proportional].clone();
-    let mut display_family = vec![DISPLAY.to_string()];
-    display_family.extend(fallback.iter().cloned());
-    fonts.families.insert(FontFamily::Name(DISPLAY.into()), display_family);
-    let mut bold_family = vec!["mono-bold".to_string()];
-    bold_family.extend(fallback.iter().cloned());
-    fonts.families.insert(FontFamily::Name("bold".into()), bold_family);
-    egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
-    egui_phosphor::add_font_bytes_as_family(&mut fonts, ICONS, egui_phosphor::Variant::Fill.font_bytes());
+    let mut register = |name: String, bytes: &'static [u8], weight: u16| {
+        let tweak = FontTweak { coords: VariationCoords::new([("wght", weight as f32)]), ..FontTweak::default() };
+        fonts.font_data.insert(name.clone(), egui::FontData::from_static(bytes).tweak(tweak).into());
+        let mut family = vec![name.clone()];
+        family.extend(fallback.iter().cloned());
+        fonts.families.insert(FontFamily::Name(name.into()), family);
+    };
+    for weight in MONO_WEIGHTS {
+        register(format!("mono{weight}"), MONO_BYTES, weight);
+    }
+    for weight in DISPLAY_WEIGHTS {
+        register(format!("display{weight}"), DISPLAY_BYTES, weight);
+    }
+    fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "mono400".into());
+    fonts.families.entry(FontFamily::Monospace).or_default().insert(0, "mono400".into());
     ctx.set_fonts(fonts);
 }
 
-pub fn display(size: f32) -> FontId {
-    FontId::new(size, FontFamily::Name(DISPLAY.into()))
+fn nearest(weights: &[u16], weight: u16) -> u16 {
+    weights.iter().copied().min_by_key(|candidate| candidate.abs_diff(weight)).unwrap_or(weights[0])
 }
 
-pub fn bold(size: f32) -> FontId {
-    FontId::new(size, FontFamily::Name("bold".into()))
+pub fn mono(size: f32, weight: u16) -> FontId {
+    FontId::new(size, FontFamily::Name(format!("mono{}", nearest(&MONO_WEIGHTS, weight)).into()))
+}
+
+pub fn display(size: f32, weight: u16) -> FontId {
+    FontId::new(size, FontFamily::Name(format!("display{}", nearest(&DISPLAY_WEIGHTS, weight)).into()))
 }
 
 pub fn apply(ctx: &egui::Context, palette: &Palette) {
     let mut visuals = Visuals::dark();
     visuals.override_text_color = Some(palette.text);
     visuals.panel_fill = palette.base;
-    visuals.window_fill = palette.mantle;
-    visuals.extreme_bg_color = palette.crust;
+    visuals.window_fill = palette.surface0;
+    visuals.extreme_bg_color = palette.elevated();
     visuals.faint_bg_color = palette.elevated();
     visuals.hyperlink_color = palette.accent;
-    visuals.selection.bg_fill = palette.accent.gamma_multiply(0.35);
+    visuals.selection.bg_fill = alpha(palette.accent, 0.35);
     visuals.selection.stroke = Stroke::new(1.0, palette.accent);
-    visuals.window_stroke = Stroke::new(1.0, palette.surface0);
+    visuals.text_cursor.stroke = Stroke::new(2.0, palette.accent);
+    visuals.window_stroke = Stroke::new(1.0, palette.border());
     visuals.window_corner_radius = CornerRadius::same(12);
     visuals.menu_corner_radius = CornerRadius::same(10);
+    visuals.popup_shadow = egui::Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha(110) };
     let radius = CornerRadius::same(8);
     visuals.widgets.noninteractive.bg_fill = palette.base;
     visuals.widgets.noninteractive.weak_bg_fill = palette.base;
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, palette.surface0);
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, palette.border());
     visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, palette.text);
     visuals.widgets.noninteractive.corner_radius = radius;
     visuals.widgets.inactive.bg_fill = palette.surface0;
-    visuals.widgets.inactive.weak_bg_fill = palette.elevated();
+    visuals.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
     visuals.widgets.inactive.bg_stroke = Stroke::NONE;
-    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, palette.subtext1);
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, palette.text);
     visuals.widgets.inactive.corner_radius = radius;
     visuals.widgets.hovered.bg_fill = palette.surface1;
-    visuals.widgets.hovered.weak_bg_fill = palette.surface0;
+    visuals.widgets.hovered.weak_bg_fill = palette.hover();
     visuals.widgets.hovered.bg_stroke = Stroke::NONE;
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, palette.text);
     visuals.widgets.hovered.corner_radius = radius;
@@ -238,15 +282,16 @@ pub fn apply(ctx: &egui::Context, palette: &Palette) {
 
 pub fn install_styles(ctx: &egui::Context) {
     ctx.all_styles_mut(|style| {
-        style.text_styles.insert(TextStyle::Body, FontId::proportional(13.5));
-        style.text_styles.insert(TextStyle::Button, FontId::proportional(13.5));
-        style.text_styles.insert(TextStyle::Small, FontId::proportional(11.5));
-        style.text_styles.insert(TextStyle::Heading, display(22.0));
-        style.text_styles.insert(TextStyle::Monospace, FontId::monospace(13.0));
-        style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        style.spacing.button_padding = egui::vec2(12.0, 6.0);
-        style.spacing.interact_size.y = 30.0;
-        style.spacing.scroll.floating = true;
+        style.text_styles.insert(TextStyle::Body, mono(16.0, 400));
+        style.text_styles.insert(TextStyle::Button, mono(15.0, 500));
+        style.text_styles.insert(TextStyle::Small, mono(14.0, 400));
+        style.text_styles.insert(TextStyle::Heading, display(19.0, 700));
+        style.text_styles.insert(TextStyle::Monospace, mono(15.0, 400));
+        style.spacing.item_spacing = egui::vec2(10.0, 10.0);
+        style.spacing.button_padding = egui::vec2(12.0, 8.0);
+        style.spacing.menu_margin = egui::Margin::same(6);
+        style.spacing.interact_size.y = 32.0;
+        style.spacing.scroll = egui::style::ScrollStyle::thin();
         style.interaction.selectable_labels = false;
     });
 }

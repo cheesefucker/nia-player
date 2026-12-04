@@ -20,6 +20,7 @@ pub struct DesktopConfig {
     pub start_hidden: bool,
     pub cover_theme: bool,
     pub show_queue: bool,
+    pub stylized_covers: bool,
 }
 
 impl Default for DesktopConfig {
@@ -40,6 +41,7 @@ impl Default for DesktopConfig {
             start_hidden: false,
             cover_theme: true,
             show_queue: false,
+            stylized_covers: true,
         }
     }
 }

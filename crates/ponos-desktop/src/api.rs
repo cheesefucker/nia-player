@@ -144,15 +144,6 @@ pub struct Artist {
     pub has_photo: Option<bool>,
 }
 
-impl Artist {
-    pub fn image(&self) -> Option<String> {
-        if self.has_photo == Some(true) {
-            return Some(format!("/api/artists/{}/photo", self.id));
-        }
-        self.cover_album_id.and_then(|album| cover_url(album, self.cover_v.as_deref()))
-    }
-}
-
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct ArtistDetails {

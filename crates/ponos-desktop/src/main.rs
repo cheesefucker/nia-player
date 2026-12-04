@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod api;
+mod art;
 mod config;
 mod images;
 #[cfg(target_os = "linux")]
@@ -10,6 +11,7 @@ mod shell;
 mod theme;
 mod tray;
 mod ui;
+mod vector;
 
 use std::time::{Duration, Instant};
 
