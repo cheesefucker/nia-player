@@ -5,11 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.horizontalDrag
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +35,7 @@ import ru.ponos.music.i18n.tr
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.player.PlayerController
 import ru.ponos.music.ui.components.PIcon
+import ru.ponos.music.ui.components.detectAxisDrag
 import ru.ponos.music.ui.theme.Accent
 import ru.ponos.music.ui.theme.Base
 import ru.ponos.music.ui.theme.MonoFont
@@ -49,7 +45,6 @@ private val SWIPE_THRESHOLD = 100.dp
 private const val SWIPE_LIMIT_FACTOR = 1.5f
 private const val SWIPE_RESISTANCE = 0.35f
 private const val LABEL_FADE_START = 0.45f
-private const val SWIPE_DIRECTION_RATIO = 2f
 
 /** Horizontal swipe on a track row: right plays it next, left adds it to the queue. */
 class QueueSwipe(
@@ -108,33 +103,7 @@ fun rememberQueueSwipe(item: PlayItem): QueueSwipe {
 
 fun Modifier.queueSwipe(swipe: QueueSwipe): Modifier =
     pointerInput(swipe) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            val slop = viewConfiguration.touchSlop
-            var total = Offset.Zero
-            var claimed = false
-            while (!claimed) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-                if (!change.pressed || change.isConsumed) {
-                    return@awaitEachGesture
-                }
-                total += change.positionChange()
-                if (total.getDistance() < slop) {
-                    continue
-                }
-                if (abs(total.x) < abs(total.y) * SWIPE_DIRECTION_RATIO) {
-                    return@awaitEachGesture
-                }
-                claimed = true
-                change.consume()
-            }
-            horizontalDrag(down.id) { change ->
-                swipe.drag(change.positionChange().x)
-                change.consume()
-            }
-            swipe.release()
-        }
+        detectAxisDrag(horizontal = true, onDrag = { swipe.drag(it) }, onEnd = { swipe.release() })
     }
 
 @Composable

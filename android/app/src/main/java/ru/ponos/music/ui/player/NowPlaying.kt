@@ -7,7 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import ru.ponos.music.ui.components.detectAxisDrag
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -159,8 +159,9 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                             .height(side)
                             .pointerInput(Unit) {
                                 val width = size.width.toFloat()
-                                detectHorizontalDragGestures(
-                                    onDragEnd = {
+                                detectAxisDrag(
+                                    horizontal = true,
+                                    onEnd = {
                                         scope.launch {
                                             val forward = swipe.value < 0f
                                             val far = kotlin.math.abs(swipe.value) > width * SWIPE_SKIP_SHARE
@@ -178,11 +179,10 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                                             swipe.animateTo(0f, tween(SWIPE_IN_MS))
                                         }
                                     },
-                                    onDragCancel = {
+                                    onCancel = {
                                         scope.launch { swipe.animateTo(0f, tween(SWIPE_IN_MS)) }
                                     },
-                                    onHorizontalDrag = { change, amount ->
-                                        change.consume()
+                                    onDrag = { amount ->
                                         scope.launch { swipe.snapTo(swipe.value + amount) }
                                     },
                                 )

@@ -31,7 +31,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.Scaffold
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -420,11 +422,7 @@ private fun RootContent() {
         }
     }
 
-    val isRoot = current is NavTarget.Home ||
-        current is NavTarget.Albums ||
-        current is NavTarget.Artists ||
-        current is NavTarget.Downloads ||
-        current is NavTarget.More
+    val isRoot = layers.isEmpty()
     val hasTrack = playerState.items.isNotEmpty()
     val stackRoot = stack.first()
     val pager = rememberPagerState(
@@ -445,25 +443,12 @@ private fun RootContent() {
         }
     }
 
+    val navInset = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navPad = BOTTOM_NAV_HEIGHT + navInset
+    val navShown by animateFloatAsState(if (isRoot) 1f else 0f, tween(if (isRoot) 240 else 160), label = "bottom-nav")
+    val navLift = with(androidx.compose.ui.platform.LocalDensity.current) { (navPad - navInset).toPx() }
     Box(Modifier.fillMaxSize().background(Base)) {
-        Scaffold(
-            containerColor = Base,
-            contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-            bottomBar = {
-                if (isRoot) {
-                    Box(Modifier.background(Glass)) {
-                        BottomNav(current = navEntries[pager.targetPage].target, onNavigate = { root -> App.goToRoot(root) })
-                    }
-                } else {
-                    Spacer(Modifier.navigationBarsPadding())
-                }
-            },
-        ) { padding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-            ) {
+        Box(Modifier.fillMaxSize()) {
             val onRoot = stack.size == 1 && navEntries.any { it.target::class == current::class }
             val libraryTick by App.libraryTick
             val remoteAlbums by App.remoteAlbumsCache
@@ -473,6 +458,7 @@ private fun RootContent() {
             BoxWithConstraints(
                 Modifier
                     .fillMaxSize()
+                    .padding(bottom = navPad)
                     .clipToBounds()
                     .graphicsLayer { alpha = if (layers.isEmpty() || (layers.size == 1 && detailSwipe.offset.floatValue > 0f)) 1f else 0f },
             ) {
@@ -489,7 +475,8 @@ private fun RootContent() {
                     ru.ponos.music.ui.library.ArtistMosaic(wallpaper, opacity = 0.18f, columns = 6, rows = 8)
                 }
             }
-                ru.ponos.music.ui.search.PullToSearch(enabled = !searchOpen) {
+            ru.ponos.music.ui.search.PullToSearch(enabled = !searchOpen) {
+                Box(Modifier.fillMaxSize()) {
                 HorizontalPager(
                     state = pager,
                     key = { navEntries[it].label },
@@ -497,6 +484,7 @@ private fun RootContent() {
                     beyondViewportPageCount = 1,
                     modifier = Modifier
                         .fillMaxSize()
+                        .padding(bottom = navPad)
                         .graphicsLayer { alpha = if (layers.isEmpty() || (layers.size == 1 && detailSwipe.offset.floatValue > 0f)) 1f else 0f },
                 ) { page ->
                     Box(
@@ -532,8 +520,13 @@ private fun RootContent() {
                                 .fillMaxSize()
                                 .graphicsLayer {
                                     val progress = enter.value
-                                    alpha = if (visible) progress else 0f
-                                    translationY = (1f - progress) * LAYER_SHIFT_DP * density
+                                    if (exiting) {
+                                        alpha = 1f
+                                        translationY = (1f - progress) * size.height
+                                    } else {
+                                        alpha = if (visible) progress else 0f
+                                        translationY = (1f - progress) * LAYER_SHIFT_DP * density
+                                    }
                                 }
                                 .then(if (swipeable) Modifier.detailSwipe(detailSwipe) else Modifier)
                                 .background(Base)
@@ -551,31 +544,50 @@ private fun RootContent() {
                                     },
                                 ),
                         ) {
-                            screens.SaveableStateProvider(App.screenKey(target)) {
-                                ScreenFor(target)
+                            Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+                                screens.SaveableStateProvider(App.screenKey(target)) {
+                                    ScreenFor(target)
+                                }
                             }
                         }
                     }
                 }
                 }
-                AnimatedVisibility(
-                    visible = hasTrack,
-                    enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)),
-                    exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(160)),
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                ) {
-                    MiniPlayer(
-                        onOpen = { App.nowPlayingOpen.value = true },
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .graphicsLayer {
+                        alpha = navShown
+                        translationY = (1f - navShown) * size.height
+                    }
+                    .background(Glass),
+            ) {
+                if (navShown > 0f) {
+                    BottomNav(current = navEntries[pager.targetPage].target, onNavigate = { root -> App.goToRoot(root) })
                 }
-                AnimatedVisibility(
-                    visible = searchOpen,
-                    enter = slideInVertically(tween(280)) { -it / 4 } + fadeIn(tween(200)),
-                    exit = slideOutVertically(tween(200)) { -it / 4 } + fadeOut(tween(160)),
-                ) {
-                    ru.ponos.music.ui.search.SearchOverlay(onClose = { App.searchOpen.value = false })
-                }
+            }
+            AnimatedVisibility(
+                visible = hasTrack,
+                enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)),
+                exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(160)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = navInset)
+                    .graphicsLayer { translationY = -navLift * navShown },
+            ) {
+                MiniPlayer(
+                    onOpen = { App.nowPlayingOpen.value = true },
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            AnimatedVisibility(
+                visible = searchOpen,
+                enter = slideInVertically(tween(280)) { -it / 4 } + fadeIn(tween(200)),
+                exit = slideOutVertically(tween(200)) { -it / 4 } + fadeOut(tween(160)),
+                modifier = Modifier.padding(bottom = if (isRoot) navPad else navInset),
+            ) {
+                ru.ponos.music.ui.search.SearchOverlay(onClose = { App.searchOpen.value = false })
             }
         }
 
@@ -639,8 +651,9 @@ private fun ScreenFor(target: NavTarget) {
 
 private const val PAGE_SCALE_DEPTH = 0.04f
 private const val LAYER_SHIFT_DP = 28f
+private val BOTTOM_NAV_HEIGHT = 61.dp
 private const val LAYER_ENTER_MS = 220
-private const val LAYER_EXIT_MS = 180
+private const val LAYER_EXIT_MS = 240
 
 /** Keeps every open screen of the stack composed and animates screens in and out. */
 private class LayerTransitions(private val scope: kotlinx.coroutines.CoroutineScope) {
