@@ -4,7 +4,7 @@ use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 
 use ponos_core::BadRequest;
-use ponos_core::sources::qbit::QbitError;
+use ponos_core::sources::engine::TorrentError;
 use ponos_core::sources::soulseek::SoulseekError;
 
 #[derive(Debug)]
@@ -42,8 +42,8 @@ impl From<anyhow::Error> for ApiError {
         if let Some(bad) = error.downcast_ref::<BadRequest>() {
             return ApiError::bad_request(bad.0.clone());
         }
-        if let Some(qbit) = error.downcast_ref::<QbitError>() {
-            return ApiError::new(503, qbit.0.clone());
+        if let Some(torrent) = error.downcast_ref::<TorrentError>() {
+            return ApiError::new(503, torrent.0.clone());
         }
         if let Some(soulseek) = error.downcast_ref::<SoulseekError>() {
             return ApiError::new(503, soulseek.0.clone());
@@ -64,8 +64,8 @@ impl From<std::io::Error> for ApiError {
     }
 }
 
-impl From<QbitError> for ApiError {
-    fn from(error: QbitError) -> ApiError {
+impl From<TorrentError> for ApiError {
+    fn from(error: TorrentError) -> ApiError {
         ApiError::new(503, error.0)
     }
 }

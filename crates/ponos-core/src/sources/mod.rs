@@ -1,4 +1,5 @@
-pub mod qbit;
+pub mod engine;
+pub mod slskd;
 pub mod soulseek;
 pub mod torrents;
 pub mod youtube;

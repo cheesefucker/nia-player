@@ -1199,7 +1199,7 @@ impl SettingsPage {
                     });
                 }
                 Some(status) => {
-                    ui.label(widgets::muted(view, format!("slskd недоступен: {}", status.error.clone().unwrap_or_default())));
+                    ui.label(widgets::muted(view, format!("Soulseek-клиент (slskd) не запущен: {}", status.error.clone().unwrap_or_default())));
                 }
                 None => {
                     ui.label(widgets::muted(view, "статус неизвестен"));
@@ -1208,9 +1208,9 @@ impl SettingsPage {
             if let Some(qbit) = self.sources.get().map(|sources| sources.qbittorrent) {
                 ui.add_space(6.0);
                 let text = if qbit.ok {
-                    format!("qBittorrent {}", qbit.version.unwrap_or_default())
+                    format!("Торренты: {}", qbit.version.unwrap_or_default())
                 } else {
-                    format!("qBittorrent недоступен: {}", qbit.error.unwrap_or_default())
+                    format!("Торренты недоступны: {}", qbit.error.unwrap_or_default())
                 };
                 ui.label(widgets::muted(view, text));
             }
@@ -1253,15 +1253,6 @@ impl SettingsPage {
                 setting_row(ui, view, label_width, "", |ui| {
                     ui.checkbox(&mut self.draft.scan_on_startup, "сканировать при запуске");
                     ui.checkbox(&mut self.draft.musicbrainz_enabled, "MusicBrainz");
-                });
-                setting_row(ui, view, label_width, "qBittorrent", |ui| {
-                    widgets::text_input(ui, view, &mut self.draft.qbit_url, "http://127.0.0.1:8766", 200.0);
-                    widgets::text_input(ui, view, &mut self.draft.qbit_username, "логин", 90.0);
-                    widgets::password_input(ui, view, &mut self.draft.qbit_password, "пароль", 90.0);
-                });
-                setting_row(ui, view, label_width, "slskd", |ui| {
-                    widgets::text_input(ui, view, &mut self.draft.slskd_url, "http://127.0.0.1:5030", 200.0);
-                    widgets::password_input(ui, view, &mut self.draft.slskd_api_key, "API key", 196.0);
                 });
             }
         });

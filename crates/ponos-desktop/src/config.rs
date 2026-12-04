@@ -15,11 +15,7 @@ pub struct DesktopConfig {
     pub downloads_dir: String,
     pub scan_on_startup: bool,
     pub musicbrainz_enabled: bool,
-    pub qbit_url: String,
-    pub qbit_username: String,
-    pub qbit_password: String,
-    pub slskd_url: String,
-    pub slskd_api_key: String,
+    pub slskd_port: u16,
     pub close_to_tray: bool,
     pub start_hidden: bool,
     pub cover_theme: bool,
@@ -39,11 +35,7 @@ impl Default for DesktopConfig {
             downloads_dir: downloads.to_string_lossy().into_owned(),
             scan_on_startup: true,
             musicbrainz_enabled: true,
-            qbit_url: "http://127.0.0.1:8766".into(),
-            qbit_username: "ponos".into(),
-            qbit_password: String::new(),
-            slskd_url: "http://127.0.0.1:5030".into(),
-            slskd_api_key: String::new(),
+            slskd_port: ponos_core::sources::slskd::DEFAULT_PORT,
             close_to_tray: true,
             start_hidden: false,
             cover_theme: true,
@@ -92,20 +84,25 @@ impl DesktopConfig {
                 config.music_dir.clone(),
                 config.downloads_dir.clone(),
                 config.musicbrainz_enabled,
-                (config.qbit_url.clone(), config.qbit_username.clone(), config.qbit_password.clone()),
-                (config.slskd_url.clone(), config.slskd_api_key.clone()),
+                config.slskd_port,
             )
         };
         server(self) != server(running)
     }
 }
 
+fn install_dirs() -> Vec<PathBuf> {
+    let Some(directory) = std::env::current_exe().ok().and_then(|executable| executable.parent().map(PathBuf::from)) else {
+        return Vec::new();
+    };
+    let library = directory.join("..").join("lib").join("ponos");
+    vec![directory.clone(), directory.join("bin"), library, directory.join("..").join("share").join("ponos")]
+}
+
 pub fn bundled(name: &str) -> String {
     let file = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
-    if let Ok(executable) = std::env::current_exe()
-        && let Some(directory) = executable.parent()
-    {
-        for candidate in [directory.join(&file), directory.join("bin").join(&file)] {
+    for directory in install_dirs() {
+        for candidate in [directory.join(&file), directory.join(name).join(&file)] {
             if candidate.is_file() {
                 return candidate.to_string_lossy().into_owned();
             }
@@ -113,4 +110,8 @@ pub fn bundled(name: &str) -> String {
     }
     let variable = format!("PONOS_{}", name.to_uppercase().replace('-', "_"));
     std::env::var(variable).unwrap_or(file)
+}
+
+pub fn bundled_dir(name: &str) -> Option<PathBuf> {
+    install_dirs().into_iter().map(|directory| directory.join(name)).find(|candidate| candidate.join("index.html").is_file())
 }

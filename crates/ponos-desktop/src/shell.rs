@@ -130,22 +130,29 @@ pub fn start_backend(config: &DesktopConfig) -> Backend {
     };
     let data = config::data_dir();
     let _ = std::fs::create_dir_all(&data);
+    let downloads = PathBuf::from(&config.downloads_dir);
+    let slskd = match ponos_core::sources::slskd::prepare(&data, &downloads, config.slskd_port) {
+        Ok(managed) => managed,
+        Err(error) => {
+            log::warn!("slskd config: {error:#}");
+            ponos_core::sources::slskd::Managed { url: format!("http://127.0.0.1:{}", config.slskd_port), api_key: String::new() }
+        }
+    };
+    let web = config::bundled_dir("web");
     ponos_core::config::init(ponos_core::config::Settings {
         music_dir: PathBuf::from(&config.music_dir),
         data_dir: data.clone(),
         downloads_dir: PathBuf::from(&config.downloads_dir),
-        frontend_dir: data.join("frontend"),
+        frontend_dir: web.clone().unwrap_or_else(|| data.join("web")),
         scan_on_startup: config.scan_on_startup,
         musicbrainz_enabled: config.musicbrainz_enabled,
-        serve_frontend: false,
-        qbit_url: config.qbit_url.clone(),
-        qbit_username: config.qbit_username.clone(),
-        qbit_password: config.qbit_password.clone(),
-        slskd_url: config.slskd_url.clone(),
-        slskd_api_key: config.slskd_api_key.clone(),
+        serve_frontend: web.is_some(),
+        slskd_url: slskd.url,
+        slskd_api_key: slskd.api_key,
         ffmpeg: config::bundled("ffmpeg"),
         yt_dlp: config::bundled("yt-dlp"),
     });
+    let slskd_port = config.slskd_port;
     let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Option<String>>();
     std::thread::Builder::new()
         .name("server".into())
@@ -154,6 +161,7 @@ pub fn start_backend(config: &DesktopConfig) -> Backend {
                 let _ = ready_tx.send(Some(format!("{error:#}")));
                 return;
             }
+            ponos_core::sources::slskd::spawn(config::bundled("slskd"), data, slskd_port);
             let runtime = match tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build() {
                 Ok(runtime) => runtime,
                 Err(error) => {
@@ -263,6 +271,7 @@ fn platform_autostart_enabled() -> bool {
 }
 
 pub fn restart() -> ! {
+    ponos_core::sources::slskd::stop();
     if let Ok(executable) = std::env::current_exe() {
         let _ = std::process::Command::new(executable).arg("--restarted").spawn();
     }

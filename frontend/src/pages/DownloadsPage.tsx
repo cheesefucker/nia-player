@@ -128,7 +128,7 @@ export function DownloadsPage() {
       <h1>Загрузки</h1>
 
       {sources && !sources.qbittorrent.ok && (
-        <p className="notice notice--error">qBittorrent недоступен: {sources.qbittorrent.error}</p>
+        <p className="notice notice--error">Торрент-движок недоступен: {sources.qbittorrent.error}</p>
       )}
 
       <section className="card add-card">

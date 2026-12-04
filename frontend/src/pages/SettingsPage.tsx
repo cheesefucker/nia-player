@@ -71,13 +71,13 @@ export function SettingsPage() {
       <InstallSection />
 
       <section className="card">
-        <h2>qBittorrent</h2>
+        <h2>Торренты</h2>
         {!sources && <p className="muted">Проверяю…</p>}
         {sources && (
           <ul className="source-list">
             <li>
               <span className={`dot ${sources.qbittorrent.ok ? 'dot--ok' : 'dot--bad'}`} />
-              qBittorrent{' '}
+              Движок{' '}
               <span className="muted">{sources.qbittorrent.ok ? sources.qbittorrent.version : sources.qbittorrent.error}</span>
             </li>
           </ul>

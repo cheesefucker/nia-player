@@ -21,7 +21,10 @@ use ui::{Route, Shared};
 
 fn main() {
     extend_path();
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info,lofty=error,zbus=warn,tracing=warn,winit=error")).init();
+    env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or("info,lofty=error,zbus=warn,tracing=warn,winit=error,librqbit=warn,librqbit_dht=warn"),
+    )
+    .init();
     let arguments: Vec<String> = std::env::args().collect();
     let hidden = arguments.iter().any(|argument| argument == "--hidden");
     let restarted = arguments.iter().any(|argument| argument == "--restarted");
@@ -95,6 +98,7 @@ fn main() {
             match signals.wait() {
                 Signal::Quit => {
                     player.shutdown();
+                    ponos_core::sources::slskd::stop();
                     std::process::exit(0);
                 }
                 Signal::Toggle => player.toggle(),
@@ -112,6 +116,7 @@ fn main() {
         visible = true;
     }
     player.shutdown();
+    ponos_core::sources::slskd::stop();
     std::process::exit(0);
 }
 

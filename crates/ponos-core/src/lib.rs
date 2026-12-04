@@ -32,6 +32,7 @@ pub fn start() -> anyhow::Result<()> {
     }
     sources::youtube::recover_interrupted();
     sources::register();
+    sources::engine::start();
     downloads::start();
     Ok(())
 }

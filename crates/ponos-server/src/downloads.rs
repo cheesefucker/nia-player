@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use ponos_core::db;
 use ponos_core::downloads::decode_row;
-use ponos_core::sources::{qbit, soulseek, torrents};
+use ponos_core::sources::{engine, soulseek, torrents};
 
 use crate::error::{ApiError, ApiResult, json};
 use crate::library::rows_value;
@@ -59,7 +59,7 @@ async fn add_magnet(Json(request): Json<MagnetRequest>) -> ApiResult {
 }
 
 fn bad_value(error: anyhow::Error) -> ApiError {
-    if error.downcast_ref::<qbit::QbitError>().is_some()
+    if error.downcast_ref::<engine::TorrentError>().is_some()
         || error.downcast_ref::<soulseek::SoulseekError>().is_some()
         || error.downcast_ref::<ponos_core::BadRequest>().is_some()
     {
@@ -114,8 +114,8 @@ async fn delete_download(Path(id): Path<i64>) -> ApiResult {
 
 async fn sources_status() -> ApiResult {
     json(|| {
-        let qbit_status = match qbit::version() {
-            Ok(version) => json!({"ok": true, "version": version}),
+        let qbit_status = match engine::torrents() {
+            Ok(list) => json!({"ok": true, "version": engine::version(), "torrents": list.len()}),
             Err(error) => json!({"ok": false, "error": error.0}),
         };
         let soulseek_status = soulseek::server_status().unwrap_or_else(|error| json!({"ok": false, "error": error.0}));

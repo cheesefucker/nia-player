@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
@@ -7,7 +6,7 @@ use crate::bencode::torrent_info;
 use crate::db::now;
 use crate::downloads::{self, Field, text};
 use crate::library_import::import_into_library;
-use crate::sources::qbit;
+use crate::sources::engine::{self, State};
 
 pub const SOURCE: &str = "torrent";
 const MISSING_GRACE_SECONDS: f64 = 120.0;
@@ -63,19 +62,18 @@ fn data_encoding_base32(text: &str) -> Option<Vec<u8>> {
 
 pub fn add_magnet(magnet: &str) -> anyhow::Result<Map<String, Value>> {
     let (info_hash, title) = parse_magnet(magnet)?;
-    qbit::add_magnet(magnet.trim())?;
+    engine::add_magnet(magnet.trim())?;
     downloads::create(SOURCE, &info_hash, &title, json!({"magnet": magnet.trim()}))
 }
 
-pub fn add_torrent_file(filename: &str, data: &[u8]) -> anyhow::Result<Map<String, Value>> {
+pub fn add_torrent_file(_filename: &str, data: &[u8]) -> anyhow::Result<Map<String, Value>> {
     let (info_hash, title) = torrent_info(data).map_err(|error| anyhow::anyhow!("не удалось прочитать .torrent: {error}"))?;
-    let name = if filename.is_empty() { "upload.torrent" } else { filename };
-    qbit::add_file(name, data)?;
+    engine::add_file(data)?;
     downloads::create(SOURCE, &info_hash, &title, json!({}))
 }
 
-pub fn remove(info_hash: &str, delete_files: bool) -> Result<(), qbit::QbitError> {
-    qbit::delete(info_hash, delete_files)
+pub fn remove(info_hash: &str, delete_files: bool) -> Result<(), engine::TorrentError> {
+    engine::delete(info_hash, delete_files)
 }
 
 pub fn sync() {
@@ -83,38 +81,37 @@ pub fn sync() {
     if items.is_empty() {
         return;
     }
-    let Ok(list) = qbit::torrents() else {
+    let Ok(list) = engine::torrents() else {
         return;
     };
-    let torrents: HashMap<String, Value> =
-        list.into_iter().filter_map(|torrent| torrent["hash"].as_str().map(|hash| (hash.to_lowercase(), torrent.clone()))).collect();
+    let torrents: HashMap<String, engine::TorrentInfo> = list.into_iter().map(|torrent| (torrent.info_hash.to_lowercase(), torrent)).collect();
     for item in items {
         let id = item["id"].as_i64().unwrap_or(0);
         let reference = item["ref"].as_str().unwrap_or("");
         let Some(torrent) = torrents.get(reference) else {
             if now() - item["created_at"].as_f64().unwrap_or(0.0) > MISSING_GRACE_SECONDS {
-                downloads::mark_error(id, "торрент пропал из qBittorrent");
+                downloads::mark_error(id, "торрент пропал из торрент-движка");
             }
             continue;
         };
-        let state = torrent["state"].as_str().unwrap_or("");
-        if qbit::ERROR_STATES.contains(&state) {
-            downloads::mark_error(id, &format!("qBittorrent: {state}"));
+        if torrent.state == State::Failed {
+            downloads::mark_error(id, &format!("ошибка торрента: {}", torrent.error.as_deref().unwrap_or("неизвестная")));
             continue;
         }
-        let title = torrent["name"].as_str().filter(|name| !name.is_empty()).or(item["title"].as_str()).unwrap_or("").to_string();
-        let progress = torrent["progress"].as_f64().unwrap_or(0.0);
-        let done = progress >= 1.0 && qbit::COMPLETED_STATES.contains(&state);
-        if !done {
-            let eta = torrent["eta"].as_i64().filter(|eta| *eta < 8_640_000);
+        let title = torrent.name.as_deref().filter(|name| !name.is_empty()).or(item["title"].as_str()).unwrap_or("").to_string();
+        if torrent.state != State::Finished {
+            let remaining = torrent.total_bytes as f64 * (1.0 - torrent.progress);
+            let speed = torrent.download_speed;
+            let eta = if speed > 0 { Some((remaining / speed as f64) as i64) } else { None };
+            let queued = matches!(torrent.state, State::Resolving | State::Checking | State::Paused);
             downloads::update(
                 id,
                 &[
-                    ("status", text(if state == "metaDL" { "queued" } else { "downloading" })),
+                    ("status", text(if queued { "queued" } else { "downloading" })),
                     ("title", text(&title)),
-                    ("progress", Field::Real(Some(progress))),
-                    ("size", Field::Int(torrent["total_size"].as_i64().or(torrent["size"].as_i64()))),
-                    ("speed", Field::Int(Some(torrent["dlspeed"].as_i64().unwrap_or(0)))),
+                    ("progress", Field::Real(Some(torrent.progress))),
+                    ("size", Field::Int(if torrent.total_bytes > 0 { Some(torrent.total_bytes as i64) } else { None })),
+                    ("speed", Field::Int(Some(speed as i64))),
                     ("eta", Field::Int(eta)),
                 ],
             );
@@ -130,8 +127,11 @@ pub fn sync() {
                 ("eta", Field::Int(None)),
             ],
         );
-        let content = torrent["content_path"].as_str().unwrap_or("");
-        match import_into_library(Path::new(content), &title, false) {
+        let Some(content) = torrent.content_path.as_deref() else {
+            downloads::mark_error(id, "не удалось определить папку торрента");
+            continue;
+        };
+        match import_into_library(content, &title, false) {
             Ok(destination) => {
                 downloads::update(
                     id,
@@ -140,6 +140,29 @@ pub fn sync() {
                 downloads::request_scan();
             }
             Err(error) => downloads::mark_error(id, &format!("импорт не удался: {error}")),
+        }
+    }
+}
+
+pub fn seed_imports() {
+    let folder = crate::config::settings().data_dir.join("torrents").join("import");
+    let Ok(entries) = std::fs::read_dir(&folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("torrent") {
+            continue;
+        }
+        let Ok(data) = std::fs::read(&path) else {
+            continue;
+        };
+        match engine::add_file(&data) {
+            Ok(hash) => {
+                log::info!("seeding imported torrent {hash}");
+                let _ = std::fs::remove_file(&path);
+            }
+            Err(error) => log::warn!("import {}: {error}", path.display()),
         }
     }
 }
