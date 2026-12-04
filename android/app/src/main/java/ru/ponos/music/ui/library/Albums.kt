@@ -18,6 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -143,10 +147,14 @@ fun AlbumCard(
     remap: List<CoverColor>? = null,
     modifier: Modifier = Modifier,
 ) {
+    var menu by remember { mutableStateOf(false) }
+    if (menu) {
+        AlbumMenu(album, onDismiss = { menu = false })
+    }
     Column(
         modifier.swipeMotion()
             .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(onClick = { App.navigate(album.nav()) }, onLongClick = { playAlbum(album) }),
+            .combinedClickable(onClick = { App.navigate(album.nav()) }, onLongClick = { menu = true }),
     ) {
         Box(
             Modifier

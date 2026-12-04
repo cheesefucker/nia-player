@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -96,12 +100,18 @@ suspend fun mergedArtists(local: List<LocalDb.LocalArtist>, remote: List<Artist>
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ArtistCard(artist: ArtistEntry, modifier: Modifier = Modifier, onClick: () -> Unit = { App.navigate(artist.nav()) }) {
+    val hasMenu = artist.localId != null || artist.remoteId != null
+    var menu by remember { mutableStateOf(false) }
+    if (menu) {
+        ArtistMenu(artist, onDismiss = { menu = false })
+    }
     Column(
         modifier.swipeMotion()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = if (hasMenu) ({ menu = true }) else null),
     ) {
         Box(
             Modifier

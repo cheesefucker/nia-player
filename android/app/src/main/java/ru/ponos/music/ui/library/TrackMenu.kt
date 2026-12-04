@@ -30,6 +30,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ru.ponos.music.App
 import ru.ponos.music.i18n.tr
 import ru.ponos.music.player.PlayItem
@@ -48,13 +53,16 @@ import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
 import java.util.Locale
 
-private class MenuTile(val icon: String, val label: String, val onClick: () -> Unit)
+class MenuTile(val icon: String, val label: String, val onClick: () -> Unit)
+
+class MenuLinkItem(val icon: String, val title: String, val subtitle: String?, val chevron: Boolean, val onClick: () -> Unit)
+
+private val menuScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TrackMenu(item: PlayItem, onDismiss: () -> Unit, queueIndex: Int? = null) {
+fun MenuSheet(onDismiss: () -> Unit, header: @Composable () -> Unit, tiles: List<MenuTile>, links: List<MenuLinkItem>) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val current = PlayerController.state.collectAsState().value.index
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheet,
@@ -68,9 +76,8 @@ fun TrackMenu(item: PlayItem, onDismiss: () -> Unit, queueIndex: Int? = null) {
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         ) {
-            MenuHeader(item)
+            header()
             Spacer(Modifier.height(18.dp))
-            val tiles = menuTiles(item, queueIndex, current, onDismiss)
             if (tiles.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (tile in tiles) {
@@ -79,12 +86,119 @@ fun TrackMenu(item: PlayItem, onDismiss: () -> Unit, queueIndex: Int? = null) {
                 }
                 Spacer(Modifier.height(12.dp))
             }
-            MenuLinks(item, onDismiss)
+            if (links.isNotEmpty()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(TextPrimary.copy(alpha = 0.05f)),
+                ) {
+                    for (link in links) {
+                        MenuLink(link)
+                    }
+                }
+            }
         }
     }
 }
 
-private fun menuTiles(item: PlayItem, queueIndex: Int?, current: Int, onDismiss: () -> Unit): List<MenuTile> {
+@Composable
+fun MenuHeader(cover: String?, title: String, subtitle: String, meta: String?, youtube: Boolean = false, round: Boolean = false, placeholder: (@Composable () -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val shape = if (round) CircleShape else RoundedCornerShape(10.dp)
+        Box(
+            Modifier
+                .size(68.dp)
+                .shadow(12.dp, shape)
+                .clip(shape),
+        ) {
+            if (cover == null && placeholder != null) {
+                placeholder()
+            } else {
+                CoverImage(uri = cover, modifier = Modifier.size(68.dp), radius = if (round) 34 else 10)
+            }
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(start = 14.dp),
+        ) {
+            Text(
+                text = title,
+                color = TextPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = DisplayFont,
+                letterSpacing = (-0.3).sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (youtube) {
+                    YtBadge()
+                }
+                Text(subtitle, color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (!meta.isNullOrEmpty()) {
+                Text(meta, color = Overlay0, fontSize = 12.sp, fontFamily = MonoFont, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Loads a collection's tracks off the main thread and acts on them; the sheet may already be gone. */
+fun withItems(load: suspend () -> List<PlayItem>, action: (List<PlayItem>) -> Unit) {
+    menuScope.launch {
+        val items = try {
+            withContext(Dispatchers.IO) { load() }
+        } catch (e: Exception) {
+            android.util.Log.w("Menu", "loading tracks failed", e)
+            emptyList()
+        }
+        if (items.isNotEmpty()) {
+            action(items)
+        }
+    }
+}
+
+fun collectionTiles(load: suspend () -> List<PlayItem>, onDismiss: () -> Unit): List<MenuTile> {
+    return listOf(
+        MenuTile("play", tr("Играть")) {
+            withItems(load) { PlayerController.playQueue(it, 0) }
+            onDismiss()
+        },
+        MenuTile("shuffle", tr("Вперемешку")) {
+            withItems(load) { PlayerController.playQueue(it.shuffled(), 0) }
+            onDismiss()
+        },
+        MenuTile("next", tr("Следующим")) {
+            withItems(load) { PlayerController.playNext(it) }
+            onDismiss()
+        },
+        MenuTile("plus", tr("В очередь")) {
+            withItems(load) { PlayerController.addToQueue(it) }
+            onDismiss()
+        },
+    )
+}
+
+@Composable
+fun TrackMenu(item: PlayItem, onDismiss: () -> Unit, queueIndex: Int? = null) {
+    val current = PlayerController.state.collectAsState().value.index
+    val meta = listOfNotNull(
+        formatDuration(item.duration).takeIf { it != "—" },
+        item.format?.uppercase(Locale.ROOT),
+    ).joinToString(" · ")
+    MenuSheet(
+        onDismiss = onDismiss,
+        header = { MenuHeader(item.cover, item.title, item.artist, meta, youtube = item.isYoutube) },
+        tiles = trackTiles(item, queueIndex, current, onDismiss),
+        links = trackLinks(item, onDismiss),
+    )
+}
+
+private fun trackTiles(item: PlayItem, queueIndex: Int?, current: Int, onDismiss: () -> Unit): List<MenuTile> {
     val tiles = ArrayList<MenuTile>()
     if (queueIndex == null) {
         tiles.add(MenuTile("next", tr("Следующим")) {
@@ -118,6 +232,31 @@ private fun menuTiles(item: PlayItem, queueIndex: Int?, current: Int, onDismiss:
     return tiles
 }
 
+private fun trackLinks(item: PlayItem, onDismiss: () -> Unit): List<MenuLinkItem> {
+    val links = ArrayList<MenuLinkItem>()
+    val album = albumNav(item)
+    if (album != null) {
+        links.add(MenuLinkItem("albums", tr("К альбому"), item.album, true) {
+            onDismiss()
+            App.navigate(album)
+        })
+    }
+    val artist = artistNav(item)
+    if (artist != null) {
+        links.add(MenuLinkItem("artists", tr("К артисту"), item.artist, true) {
+            onDismiss()
+            App.navigate(artist)
+        })
+    }
+    if (item.isYoutube) {
+        links.add(MenuLinkItem("download", tr("Скачать в библиотеку"), null, false) {
+            PlayerController.saveToLibrary(item) { }
+            onDismiss()
+        })
+    }
+    return links
+}
+
 @Composable
 private fun MenuHandle() {
     Box(
@@ -127,45 +266,6 @@ private fun MenuHandle() {
             .clip(CircleShape)
             .background(Overlay0),
     )
-}
-
-@Composable
-private fun MenuHeader(item: PlayItem) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.shadow(12.dp, RoundedCornerShape(10.dp))) {
-            CoverImage(uri = item.cover, modifier = Modifier.size(68.dp), radius = 10)
-        }
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 14.dp),
-        ) {
-            Text(
-                text = item.title,
-                color = TextPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = DisplayFont,
-                letterSpacing = (-0.3).sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (item.isYoutube) {
-                    YtBadge()
-                }
-                Text(item.artist, color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            val meta = listOfNotNull(
-                formatDuration(item.duration).takeIf { it != "—" },
-                item.format?.uppercase(Locale.ROOT),
-            ).joinToString(" · ")
-            if (meta.isNotEmpty()) {
-                Text(meta, color = Overlay0, fontSize = 12.sp, fontFamily = MonoFont, maxLines = 1)
-            }
-        }
-    }
 }
 
 @Composable
@@ -194,46 +294,11 @@ private fun MenuTileView(tile: MenuTile, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MenuLinks(item: PlayItem, onDismiss: () -> Unit) {
-    val album = albumNav(item)
-    val artist = artistNav(item)
-    val download = item.isYoutube
-    if (album == null && artist == null && !download) {
-        return
-    }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(TextPrimary.copy(alpha = 0.05f)),
-    ) {
-        if (album != null) {
-            MenuLink("albums", tr("К альбому"), item.album, chevron = true) {
-                onDismiss()
-                App.navigate(album)
-            }
-        }
-        if (artist != null) {
-            MenuLink("artists", tr("К артисту"), item.artist, chevron = true) {
-                onDismiss()
-                App.navigate(artist)
-            }
-        }
-        if (download) {
-            MenuLink("download", tr("Скачать в библиотеку"), null, chevron = false) {
-                PlayerController.saveToLibrary(item) { }
-                onDismiss()
-            }
-        }
-    }
-}
-
-@Composable
-private fun MenuLink(icon: String, title: String, subtitle: String?, chevron: Boolean, onClick: () -> Unit) {
+private fun MenuLink(link: MenuLinkItem) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(onClick = link.onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -244,19 +309,19 @@ private fun MenuLink(icon: String, title: String, subtitle: String?, chevron: Bo
                 .background(AccentSoft),
             contentAlignment = Alignment.Center,
         ) {
-            PIcon(icon, 18.dp, Accent)
+            PIcon(link.icon, 18.dp, Accent)
         }
         Column(
             Modifier
                 .weight(1f)
                 .padding(horizontal = 12.dp),
         ) {
-            Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, fontFamily = MonoFont, maxLines = 1)
-            if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(link.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, fontFamily = MonoFont, maxLines = 1)
+            if (!link.subtitle.isNullOrBlank()) {
+                Text(link.subtitle, color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (chevron) {
+        if (link.chevron) {
             PIcon("forward", 18.dp, TextFaint)
         }
     }
