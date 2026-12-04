@@ -1,5 +1,6 @@
 Unicode true
 !include "MUI2.nsh"
+!include "Sections.nsh"
 
 !ifndef VERSION
   !define VERSION "0.1.0"
@@ -93,3 +94,20 @@ Section "Uninstall"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   DeleteRegKey HKCU "Software\ponos"
 SectionEnd
+
+Function .onInit
+  IfSilent 0 onInitDone
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "ponos"
+  StrCmp $0 "" 0 keepAutostart
+  !insertmacro UnselectSection ${SectionAutostart}
+  keepAutostart:
+  IfFileExists "$DESKTOP\ponos.lnk" onInitDone
+  !insertmacro UnselectSection ${SectionDesktop}
+  onInitDone:
+FunctionEnd
+
+Function .onInstSuccess
+  IfSilent 0 onInstSuccessDone
+  Exec '"$INSTDIR\ponos.exe"'
+  onInstSuccessDone:
+FunctionEnd

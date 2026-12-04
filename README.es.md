@@ -77,7 +77,7 @@ Para desinstalarlo: `./install.sh --uninstall`.
 
 1. Descarga `ponos-…-android.apk` **en el teléfono** y ábrelo.
 2. Si el teléfono lo pide, permite instalar aplicaciones de este origen (tu navegador o gestor de archivos).
-3. Para actualizar, descarga el nuevo APK e instálalo encima del anterior. Tu música y tus ajustes se conservan.
+3. Actualizaciones: cuando sale una versión nueva, ponos muestra un aviso con el botón **Actualizar**, tanto en el ordenador como en el teléfono (Ajustes → Actualizaciones). Tu música y tus ajustes se conservan.
 
 ## Primeros pasos
 
@@ -87,7 +87,7 @@ Para desinstalarlo: `./install.sh --uninstall`.
    - ponos tiene que estar abierto en el ordenador y los dos dispositivos deben estar en la misma red Wi-Fi.
    - En el teléfono abre **Ajustes → Servidor** y pulsa **Buscar en la red**. El teléfono encuentra el ordenador y lo recuerda.
    - Si Windows pregunta si permitir a ponos el acceso a la red, permítelo para **redes privadas**.
-   - En la pantalla **Sincronización** puedes copiar la biblioteca del ordenador al teléfono para escucharla sin conexión, o enviar canciones del teléfono al ordenador.
+   - La música añadida en el teléfono se copia sola al ordenador cuando está disponible (por defecto solo por Wi-Fi). Para escuchar un álbum del ordenador sin conexión, ábrelo en el teléfono y pulsa **Descargar al teléfono**; en la misma página está **Quitar del teléfono**.
 4. **Soulseek** (opcional): abre **Ajustes → Soulseek**, inventa un nombre de usuario y una contraseña y pulsa **Conectar**. La cuenta se crea automáticamente al entrar por primera vez.
 
 ## Atajos útiles (ordenador)

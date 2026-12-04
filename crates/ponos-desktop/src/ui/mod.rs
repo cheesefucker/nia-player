@@ -4,6 +4,7 @@ mod home;
 mod now;
 mod pages;
 mod spectrum;
+mod updates;
 mod widgets;
 
 use std::cell::Cell;
@@ -207,6 +208,7 @@ impl<'a> PonosApp<'a> {
         theme::install_styles(&ctx);
         shared.signals.attach(Some(&ctx));
         shared.player.attach(&ctx);
+        crate::update::attach(&ctx);
         let palette = Palette::neutral();
         theme::apply(&ctx, &palette);
         let route = shared.route.clone();
@@ -1263,7 +1265,11 @@ impl PonosApp<'_> {
             ui.set_opacity(bezier(widgets::EASE_OUT, fade));
             let horizontal = (ui.ctx().content_rect().width() * 0.03).clamp(16.0, 56.0) as i8;
             let margin = egui::Margin { left: horizontal, right: horizontal, top: 32, bottom: if fit { 0 } else { 56 } };
+            let update_banner = updates::banner_visible(&view.config.skipped_update);
             let mut show = |ui: &mut Ui, view: &mut View| {
+                if update_banner {
+                    updates::banner(ui, view);
+                }
                 for message in [notice.as_deref(), output_error.as_deref()].into_iter().flatten() {
                     ui.horizontal(|ui| {
                         widgets::notice(ui, view, message, true);

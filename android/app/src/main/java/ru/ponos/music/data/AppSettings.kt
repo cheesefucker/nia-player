@@ -9,7 +9,10 @@ object AppSettings {
     private const val PREFS = "ponos_music"
     private const val KEY_SERVER = "server_url"
     private const val KEY_QUALITY = "stream_quality"
-    private const val KEY_AUTO_SYNC = "auto_sync"
+    private const val KEY_AUTO_UPLOAD = "auto_upload"
+    private const val KEY_UPLOAD_WIFI_ONLY = "upload_wifi_only"
+    private const val KEY_CHECK_UPDATES = "check_updates"
+    private const val KEY_SKIPPED_UPDATE = "skipped_update"
     private const val KEY_LAST_PULL = "last_pull"
     private const val KEY_LAST_PUSH = "last_push"
     private const val KEY_STYLIZED_COVERS = "ponos.stylizedCovers"
@@ -61,9 +64,21 @@ object AppSettings {
         get() = prefs.getString(KEY_QUALITY, "original") ?: "original"
         set(value) = prefs.edit().putString(KEY_QUALITY, value).apply()
 
-    var autoSync: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_SYNC, false)
-        set(value) = prefs.edit().putBoolean(KEY_AUTO_SYNC, value).apply()
+    var autoUpload: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_UPLOAD, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_UPLOAD, value).apply()
+
+    var uploadWifiOnly: Boolean
+        get() = prefs.getBoolean(KEY_UPLOAD_WIFI_ONLY, true)
+        set(value) = prefs.edit().putBoolean(KEY_UPLOAD_WIFI_ONLY, value).apply()
+
+    var checkUpdates: Boolean
+        get() = prefs.getBoolean(KEY_CHECK_UPDATES, true)
+        set(value) = prefs.edit().putBoolean(KEY_CHECK_UPDATES, value).apply()
+
+    var skippedUpdate: String
+        get() = prefs.getString(KEY_SKIPPED_UPDATE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_SKIPPED_UPDATE, value).apply()
 
     var lastPull: Long
         get() = prefs.getLong(KEY_LAST_PULL, 0L)

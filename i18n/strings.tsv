@@ -55,7 +55,6 @@ key	ru	en	es	ky
 Активные		Active	Activas	Активдүү
 Проверяю…		Checking…	Comprobando…	Текшерип жатам…
 Проверка…		Checking…	Comprobando…	Текшерилүүдө…
-Выполняется…		Working…	En curso…	Аткарылууда…
 Ищу…		Searching…	Buscando…	Издеп жатам…
 Ищу… {}%		Searching… {}%	Buscando… {}%	Издеп жатам… {}%
 {} ч {} мин		{} h {} min	{} h {} min	{} саат {} мүн
@@ -328,8 +327,6 @@ Soulseek на телефоне		Soulseek on the phone	Soulseek en el teléfono	�
 (нет Wi-Fi)		(no Wi-Fi)	(sin Wi-Fi)	(Wi-Fi жок)
 Найден сервер, адрес сохранён:		Server found, address saved:	Servidor encontrado, dirección guardada:	Сервер табылды, дарек сакталды:
 Найдены серверы, выбери:		Servers found, pick one:	Servidores encontrados, elige uno:	Серверлер табылды, бирин танда:
-Автоматически		Automatically	Automáticamente	Автоматтык түрдө
-Получать обновления библиотеки ПК при запуске приложения.		Fetch computer library updates when the app starts.	Recibir novedades de la biblioteca del ordenador al abrir la app.	Колдонмо ачылганда компьютердин китепканасынын жаңыртууларын алуу.
 Открыть синхронизацию		Open sync	Abrir sincronización	Шайкештирүүнү ачуу
 Библиотека телефона		Phone library	Biblioteca del teléfono	Телефондун китепканасы
 Музыка берётся из папки Music прямо на месте, без копирования. Новые файлы добавляются при запуске приложения.		Music is read in place from the Music folder, without copying. New files are added when the app starts.	La música se lee directamente de la carpeta Music, sin copiarla. Los archivos nuevos se añaden al abrir la app.	Музыка Music папкасынан көчүрүлбөй түз окулат. Жаңы файлдар колдонмо ачылганда кошулат.
@@ -344,15 +341,11 @@ Soulseek на телефоне		Soulseek on the phone	Soulseek en el teléfono	�
 Сканирую Music…		Scanning Music…	Escaneando Music…	Music'ти сканерлеп жатам…
 Папок: {}, треков прочитано: {}, удалено: {}		Folders: {}, tracks read: {}, removed: {}	Carpetas: {}, canciones leídas: {}, eliminadas: {}	Папкалар: {}, окулган тректер: {}, өчүрүлдү: {}
 ещё не было		never	nunca	азырынча болгон жок
-С ПК получено: {} новых, {} обновлённых треков, {} обложек.		From the computer: {} new and {} updated tracks, {} covers.	Del ordenador: {} canciones nuevas, {} actualizadas, {} portadas.	Компьютерден алынды: {} жаңы, {} жаңыртылган трек, {} мукаба.
 На ПК отправлено: {}		Sent to the computer: {}	Enviadas al ordenador: {}	Компьютерге жөнөтүлдү: {}
 Запуск сканирования библиотеки на ПК…		Starting a library scan on the computer…	Iniciando el escaneo de la biblioteca en el ordenador…	Компьютерде китепкананы сканерлөө башталууда…
 Сканирование запущено на ПК.		Scan started on the computer.	Escaneo iniciado en el ordenador.	Компьютерде сканерлөө башталды.
 Библиотека ПК		Computer library	Biblioteca del ordenador	Компьютердин китепканасы
-Скачать библиотеку ПК на телефон		Download the computer library to the phone	Descargar la biblioteca del ordenador al teléfono	Компьютердин китепканасын телефонго жүктөп алуу
-Отправить треки с телефона на ПК		Send tracks from the phone to the computer	Enviar canciones del teléfono al ordenador	Тректерди телефондон компьютерге жөнөтүү
 Сканировать библиотеку на ПК		Scan the library on the computer	Escanear la biblioteca en el ordenador	Компьютерде китепкананы сканерлөө
-Последняя загрузка: {}\nПоследняя отправка: {}		Last download: {}\nLast upload: {}	Última descarga: {}\nÚltimo envío: {}	Акыркы жүктөө: {}\nАкыркы жөнөтүү: {}
 ponos music как приложение		ponos music as an app	ponos music como aplicación	ponos music колдонмо катары
 Иконка на рабочем столе, без адресной строки		An icon on the home screen, no address bar	Un icono en la pantalla de inicio, sin barra de direcciones	Иш столунда сөлөкөт, дарек сабы жок
 Установить		Install	Instalar	Орнотуу
@@ -460,3 +453,55 @@ yt-dlp не создал файл		yt-dlp didn't create a file	yt-dlp no creó n
 не скачался ни один трек		no track was downloaded	no se descargó ninguna canción	бир да трек жүктөлгөн жок
 не скачались: {}		failed to download: {}	no se descargaron: {}	жүктөлбөй калгандар: {}
 прервано перезапуском сервера, нажми ещё раз		interrupted by a server restart, press again	interrumpido por un reinicio del servidor, pulsa otra vez	сервер кайра иштетилгенде үзүлдү, дагы бир жолу бас
+Обновления		Updates	Actualizaciones	Жаңыртуулар
+Версия {}		Version {}	Versión {}	Версия {}
+Проверять обновления		Check for updates	Buscar actualizaciones	Жаңыртууларды текшерүү
+Раз в несколько часов смотреть новые версии на GitHub.		Look for new versions on GitHub every few hours.	Buscar nuevas versiones en GitHub cada pocas horas.	Бир нече саат сайын GitHub'дан жаңы версияларды издөө.
+Доступна версия {}		Version {} is available	Versión {} disponible	{} версиясы жеткиликтүү
+Установлена последняя версия · проверено {}		You have the latest version · checked {}	Tienes la última versión · comprobado {}	Акыркы версия орнотулган · текшерилди {}
+Проверить обновления		Check for updates	Buscar actualizaciones	Жаңыртууларды текшерүү
+Доступна новая версия ponos {}		A new version of ponos is available: {}	Hay una nueva versión de ponos: {}	ponos'тун жаңы версиясы чыкты: {}
+ · сейчас {}		 · installed {}	 · instalada {}	 · азыр {}
+Скачиваю обновление… {}%		Downloading the update… {}%	Descargando la actualización… {}%	Жаңыртуу жүктөлүүдө… {}%
+Устанавливаю… ponos перезапустится сам.		Installing… ponos will restart by itself.	Instalando… ponos se reiniciará solo.	Орнотулууда… ponos өзү кайра ачылат.
+{} МБ		{} MB	{} MB	{} МБ
+Обновить до {}		Update to {}	Actualizar a {}	{} версиясына жаңыртуу
+Что нового		What's new	Novedades	Эмне жаңы
+Позже		Later	Más tarde	Кийин
+ponos установлен пакетом или собран из исходников — обновите его тем же способом.		ponos was installed from a package or built from source — update it the same way.	ponos se instaló desde un paquete o se compiló desde el código: actualízalo de la misma forma.	ponos пакет аркылуу орнотулган же булак коддон курулган — аны ошол эле жол менен жаңыртыңыз.
+Не удалось проверить обновления: {}		Could not check for updates: {}	No se pudieron buscar actualizaciones: {}	Жаңыртууларды текшерүү мүмкүн болгон жок: {}
+Не удалось установить обновление: {}		Could not install the update: {}	No se pudo instalar la actualización: {}	Жаңыртууну орнотуу мүмкүн болгон жок: {}
+загрузка прервалась		the download was interrupted	la descarga se interrumpió	жүктөө үзүлүп калды
+Новая версия подписана другим ключом: Android не даст поставить её поверх. Удалите приложение и установите APK со страницы релиза.		The new version is signed with a different key, so Android won't install it over this one. Uninstall the app and install the APK from the release page.	La nueva versión está firmada con otra clave y Android no la instalará encima. Desinstala la app e instala el APK desde la página de la versión.	Жаңы версия башка ачкыч менен кол коюлган, Android аны үстүнө орнотпойт. Колдонмону өчүрүп, APK'ны релиз барагынан орнотуңуз.
+Не удалось скачать обновление: {}		Could not download the update: {}	No se pudo descargar la actualización: {}	Жаңыртууну жүктөө мүмкүн болгон жок: {}
+обложка: {}		cover: {}	portada: {}	мукаба: {}
+Не скачано: {}		Not downloaded: {}	Sin descargar: {}	Жүктөлгөн жок: {}
+Сейчас установлена {}		Installed: {}	Instalada: {}	Азыр орнотулган: {}
+Страница релиза		Release page	Página de la versión	Релиз барагы
+Разрешите ponos устанавливать приложения и вернитесь — установка продолжится.		Allow ponos to install apps and come back — the install will continue.	Permite que ponos instale aplicaciones y vuelve: la instalación continuará.	ponos'ко колдонмолорду орнотууга уруксат берип, кайра келиңиз — орнотуу улантылат.
+Версия приложения: {}		App version: {}	Versión de la app: {}	Колдонмонун версиясы: {}
+Проверять автоматически		Check automatically	Comprobar automáticamente	Автоматтык түрдө текшерүү
+Удалить с телефона		Remove from phone	Quitar del teléfono	Телефондон өчүрүү
+В очереди…		Queued…	En cola…	Кезекте…
+Скачиваю {} / {}		Downloading {} / {}	Descargando {} / {}	Жүктөлүүдө {} / {}
+На телефоне		On the phone	En el teléfono	Телефондо
+Докачать на телефон ({} из {})		Finish downloading to phone ({} of {})	Terminar de descargar al teléfono ({} de {})	Телефонго жүктөп бүтүрүү ({} / {})
+Скачать на телефон		Download to phone	Descargar al teléfono	Телефонго жүктөө
+Синхронизация с ПК		Sync with PC	Sincronización con el PC	ПК менен шайкештештирүү
+Отправлять музыку с телефона на ПК		Send music from the phone to the PC	Enviar la música del teléfono al PC	Телефондогу музыканы ПКга жөнөтүү
+Новые альбомы с телефона сами копируются на ПК, когда сервер доступен.		New albums on the phone are copied to the PC automatically when the server is reachable.	Los álbumes nuevos del teléfono se copian solos al PC cuando el servidor está disponible.	Сервер жеткиликтүү болгондо телефондогу жаңы альбомдор ПКга өзү көчүрүлөт.
+Только по Wi‑Fi		Wi‑Fi only	Solo por Wi‑Fi	Wi‑Fi аркылуу гана
+Не тратить мобильный трафик на отправку.		Don't use mobile data for uploads.	No gastar datos móviles en los envíos.	Жөнөтүүгө мобилдик трафикти коротпоо.
+Альбомы с ПК скачиваются на телефон кнопкой на странице альбома.		Albums from the PC are downloaded to the phone with the button on the album page.	Los álbumes del PC se descargan al teléfono con el botón de la página del álbum.	ПКдагы альбомдор телефонго альбом барагындагы баскыч менен жүктөлөт.
+Телефон → ПК		Phone → PC	Teléfono → PC	Телефон → ПК
+Автоотправка выключена в настройках.		Automatic upload is turned off in settings.	El envío automático está desactivado en los ajustes.	Автоматтык жөнөтүү жөндөөлөрдө өчүрүлгөн.
+Музыка с телефона уходит на ПК сама, когда есть Wi‑Fi и сервер доступен.		Music from the phone goes to the PC by itself when there is Wi‑Fi and the server is reachable.	La música del teléfono se envía sola al PC cuando hay Wi‑Fi y el servidor está disponible.	Wi‑Fi бар жана сервер жеткиликтүү болгондо телефондогу музыка ПКга өзү жөнөтүлөт.
+Музыка с телефона уходит на ПК сама, когда сервер доступен.		Music from the phone goes to the PC by itself when the server is reachable.	La música del teléfono se envía sola al PC cuando el servidor está disponible.	Сервер жеткиликтүү болгондо телефондогу музыка ПКга өзү жөнөтүлөт.
+Отправляю {} из {}: {}		Sending {} of {}: {}	Enviando {} de {}: {}	Жөнөтүлүүдө {} / {}: {}
+Ждут отправки: {}		Waiting to be sent: {}	Pendientes de envío: {}	Жөнөтүүнү күтүүдө: {}
+Всё уже на ПК		Everything is already on the PC	Todo está ya en el PC	Баары ПКда
+Отправить сейчас		Send now	Enviar ahora	Азыр жөнөтүү
+Последняя отправка: {}		Last upload: {}	Último envío: {}	Акыркы жөнөтүү: {}
+ПК → телефон		PC → phone	PC → teléfono	ПК → телефон
+Откройте альбом с ПК и нажмите «Скачать на телефон» — он будет играть без сети. Там же его можно удалить с телефона.		Open an album from the PC and tap “Download to phone” — it will play offline. You can remove it from the phone there too.	Abre un álbum del PC y pulsa «Descargar al teléfono»: sonará sin conexión. Allí mismo puedes quitarlo del teléfono.	ПКдагы альбомду ачып, «Телефонго жүктөө» баскычын басыңыз — ал тармаксыз ойнойт. Ошол жерден аны телефондон өчүрсө да болот.
+Последнее скачивание: {}		Last download: {}	Última descarga: {}	Акыркы жүктөө: {}

@@ -62,7 +62,8 @@ fun SettingsScreen() {
     var scanProgress by remember { mutableStateOf<Int?>(null) }
     var found by remember { mutableStateOf<List<String>?>(null) }
     var serverTest by remember { mutableStateOf<String?>(null) }
-    var autoSync by remember { mutableStateOf(AppSettings.autoSync) }
+    var autoUpload by remember { mutableStateOf(AppSettings.autoUpload) }
+    var wifiOnly by remember { mutableStateOf(AppSettings.uploadWifiOnly) }
     var importState by remember { mutableStateOf<ImportState?>(null) }
     var importSummary by remember { mutableStateOf<LocalDb.ImportResult?>(null) }
 
@@ -201,17 +202,20 @@ fun SettingsScreen() {
         item { AppearanceCard() }
         item { QualityCard() }
         item {
-            SettingsCard(tr("Синхронизация")) {
+            SettingsCard(tr("Синхронизация с ПК")) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("Автоматически"), color = ru.ponos.music.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = ru.ponos.music.ui.theme.MonoFont)
-                        Muted(tr("Получать обновления библиотеки ПК при запуске приложения."))
+                        Text(tr("Отправлять музыку с телефона на ПК"), color = ru.ponos.music.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = ru.ponos.music.ui.theme.MonoFont)
+                        Muted(tr("Новые альбомы с телефона сами копируются на ПК, когда сервер доступен."))
                     }
                     Switch(
-                        checked = autoSync,
+                        checked = autoUpload,
                         onCheckedChange = {
-                            autoSync = it
-                            AppSettings.autoSync = it
+                            autoUpload = it
+                            AppSettings.autoUpload = it
+                            if (it) {
+                                ru.ponos.music.data.sync.AutoUpload.trigger()
+                            }
                         },
                         colors = androidx.compose.material3.SwitchDefaults.colors(
                             checkedTrackColor = ru.ponos.music.ui.theme.Accent,
@@ -220,9 +224,29 @@ fun SettingsScreen() {
                         ),
                     )
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Только по Wi‑Fi"), color = ru.ponos.music.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = ru.ponos.music.ui.theme.MonoFont)
+                        Muted(tr("Не тратить мобильный трафик на отправку."))
+                    }
+                    Switch(
+                        checked = wifiOnly,
+                        onCheckedChange = {
+                            wifiOnly = it
+                            AppSettings.uploadWifiOnly = it
+                        },
+                        colors = androidx.compose.material3.SwitchDefaults.colors(
+                            checkedTrackColor = ru.ponos.music.ui.theme.Accent,
+                            checkedThumbColor = ru.ponos.music.ui.theme.OnAccent,
+                            uncheckedTrackColor = ru.ponos.music.ui.theme.Surface1,
+                        ),
+                    )
+                }
+                Muted(tr("Альбомы с ПК скачиваются на телефон кнопкой на странице альбома."))
                 ru.ponos.music.ui.library.PonosButton(tr("Открыть синхронизацию"), "sync") { App.navigate(NavTarget.Sync) }
             }
         }
+        item { ru.ponos.music.ui.components.UpdatesCard() }
         item {
             SettingsCard(tr("Библиотека телефона")) {
                 Muted(tr("Музыка берётся из папки Music прямо на месте, без копирования. Новые файлы добавляются при запуске приложения."))

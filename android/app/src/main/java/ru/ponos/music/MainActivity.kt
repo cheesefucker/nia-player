@@ -67,7 +67,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.scan.LocalScanner
-import ru.ponos.music.data.sync.SyncManager
 import ru.ponos.music.player.PlayerController
 import ru.ponos.music.ui.components.PIcon
 import ru.ponos.music.ui.player.MiniPlayer
@@ -112,17 +111,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         App.init(this)
-        if (AppSettings.autoSync && AppSettings.serverUrl.isNotBlank()) {
-            lifecycleScope.launch {
-                withContext(Dispatchers.IO) {
-                    try {
-                        SyncManager.pull(this@MainActivity, App.db) { }
-                        AppSettings.lastPull = System.currentTimeMillis()
-                    } catch (e: Exception) {
-                    }
-                }
-            }
-        }
+        ru.ponos.music.data.Updates.start()
         launchLocalScan()
         handleShareIntent(intent)
         handleDebugIntent(intent)
@@ -131,6 +120,11 @@ class MainActivity : ComponentActivity() {
                 RootContent()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ru.ponos.music.data.Updates.resume()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -381,6 +375,7 @@ class MainActivity : ComponentActivity() {
                     android.util.Log.e("LocalScan", "ошибка сканирования: " + e.message, e)
                 } finally {
                     App.finishScan()
+                    ru.ponos.music.data.sync.AutoUpload.trigger()
                 }
             }
         }
@@ -590,6 +585,18 @@ private fun RootContent() {
                 .navigationBarsPadding()
                 .padding(bottom = 150.dp),
         )
+
+        AnimatedVisibility(
+            visible = !nowPlayingOpen && !queueOpen && ru.ponos.music.data.Updates.bannerVisible(),
+            enter = slideInVertically(tween(320)) { -it } + fadeIn(tween(220)),
+            exit = slideOutVertically(tween(220)) { -it } + fadeOut(tween(180)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 8.dp),
+        ) {
+            ru.ponos.music.ui.components.UpdateBanner()
+        }
     }
 }
 

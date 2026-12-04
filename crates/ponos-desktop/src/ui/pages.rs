@@ -1447,6 +1447,41 @@ impl SettingsPage {
             }
         });
 
+        widgets::card(ui, view, t("Обновления"), |ui, view| {
+            let snapshot = crate::update::snapshot();
+            widgets::label(ui, &tf("Версия {}", &[&crate::update::CURRENT]), theme::mono(16.0, 400), view.palette.text);
+            ui.add_space(8.0);
+            if switch_row(ui, view, &mut self.draft.check_updates, t("Проверять обновления"), t("Раз в несколько часов смотреть новые версии на GitHub.")) {
+                crate::update::set_auto(self.draft.check_updates);
+                view.config.check_updates = self.draft.check_updates;
+                let _ = view.config.save();
+            }
+            match (&snapshot.available, &snapshot.phase) {
+                (_, crate::update::Phase::Checking) => {
+                    widgets::muted(ui, view, t("Проверяю…"));
+                }
+                (Some(release), phase) => {
+                    widgets::label(ui, &tf("Доступна версия {}", &[&release.version]), theme::mono(16.0, 700), view.palette.accent);
+                    ui.add_space(8.0);
+                    super::updates::actions(ui, view, release, phase, false);
+                }
+                (None, crate::update::Phase::Failed(message)) => {
+                    widgets::label(ui, message, theme::mono(14.0, 400), DANGER);
+                }
+                (None, _) => {
+                    if let Some(checked) = snapshot.checked_at {
+                        widgets::muted(ui, view, &tf("Установлена последняя версия · проверено {}", &[&local_time(checked)]));
+                    }
+                }
+            }
+            if !matches!(snapshot.phase, crate::update::Phase::Checking | crate::update::Phase::Downloading(_) | crate::update::Phase::Installing) {
+                ui.add_space(8.0);
+                if Button::new(Some("repeat"), t("Проверить обновления")).show(ui, view).clicked() {
+                    crate::update::check_now();
+                }
+            }
+        });
+
         ui.add_space(20.0);
         let changed = self.draft != *view.config;
         let restart = self.draft.needs_restart(view.running);

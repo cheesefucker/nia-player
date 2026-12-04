@@ -5,6 +5,16 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+val ponosVersion: String = (findProperty("ponosVersion") as String?)
+    ?: rootProject.file("../crates/ponos-desktop/Cargo.toml").readLines()
+        .first { it.startsWith("version") }
+        .substringAfter('"').substringBefore('"')
+
+fun versionCodeOf(version: String): Int {
+    val parts = version.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+    return parts.getOrElse(0) { 0 } * 1_000_000 + parts.getOrElse(1) { 0 } * 10_000 + parts.getOrElse(2) { 0 } * 100
+}
+
 android {
     namespace = "ru.ponos.music"
     compileSdk = 35
@@ -13,8 +23,8 @@ android {
         applicationId = "ru.ponos.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = (findProperty("ponosVersionCode") as String?)?.toInt() ?: 1
-        versionName = (findProperty("ponosVersion") as String?) ?: "0.1.0"
+        versionName = ponosVersion
+        versionCode = (findProperty("ponosVersionCode") as String?)?.toInt() ?: versionCodeOf(ponosVersion)
         vectorDrawables { useSupportLibrary = true }
     }
 

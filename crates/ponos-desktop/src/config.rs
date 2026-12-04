@@ -22,6 +22,8 @@ pub struct DesktopConfig {
     pub show_queue: bool,
     pub stylized_covers: bool,
     pub language: String,
+    pub check_updates: bool,
+    pub skipped_update: String,
 }
 
 impl Default for DesktopConfig {
@@ -44,6 +46,8 @@ impl Default for DesktopConfig {
             show_queue: false,
             stylized_covers: false,
             language: String::new(),
+            check_updates: true,
+            skipped_update: String::new(),
         }
     }
 }

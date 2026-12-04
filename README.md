@@ -77,7 +77,7 @@ To remove it, run `./install.sh --uninstall`.
 
 1. Download `ponos-…-android.apk` **on your phone** and open it.
 2. If the phone asks, allow installing apps from this source (your browser or file manager).
-3. To update later, download the new APK and install it over the old one. Your music and settings are kept.
+3. Updates: when a new version is out, ponos shows a notice with an **Update** button — on the computer and on the phone (Settings → Updates). Your music and settings are kept.
 
 ## First steps
 
@@ -87,7 +87,7 @@ To remove it, run `./install.sh --uninstall`.
    - Keep ponos running on the computer. Both devices must be on the same Wi-Fi network.
    - On the phone, open **Settings → Server** and tap **Find on network**. The phone finds the computer and remembers it.
    - If Windows asks whether to allow ponos on the network, allow it for **private networks**.
-   - On the **Sync** screen you can copy your computer's library to the phone for offline listening, or send tracks from the phone to the computer.
+   - Music added on the phone is copied to the computer by itself whenever the computer is reachable (over Wi-Fi only by default). To listen to a computer album offline, open it on the phone and tap **Download to phone**; the same page has **Remove from phone**.
 4. **Soulseek** (optional): open **Settings → Soulseek**, make up any nickname and password, and tap **Connect**. The account is created automatically on first login.
 
 ## Handy shortcuts (computer)

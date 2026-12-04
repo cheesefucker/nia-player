@@ -12,6 +12,7 @@ mod shell;
 mod theme;
 mod tray;
 mod ui;
+mod update;
 mod vector;
 
 use std::time::{Duration, Instant};
@@ -44,7 +45,7 @@ fn main() {
     let restarted = arguments.iter().any(|argument| argument == "--restarted");
     let command = control_command(&arguments);
     if let Some(command) = &command
-        && shell::send_command(command)
+        && (shell::send_command(command) || command == "quit")
     {
         return;
     }
@@ -73,6 +74,7 @@ fn main() {
     log::info!("backend {} (embedded: {})", backend.base, backend.embedded);
     let api = Api::new(&backend.base);
     let player = Player::new(api.clone(), config::bundled("ffmpeg"), config::data_dir().join("player.json"));
+    update::start(signals.clone(), config.check_updates);
     let tray = tray::spawn(player.clone(), signals.clone());
     #[cfg(target_os = "linux")]
     mpris::spawn(player.clone(), api.clone(), signals.clone());
