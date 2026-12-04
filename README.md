@@ -76,7 +76,7 @@ Windows: `packaging/windows/build.sh` кросс-компилирует (mingw �
 | Файл | Платформа |
 | --- | --- |
 | `ponos-<версия>-linux-x86_64.tar.gz` | Linux, архив с `install.sh` |
-| `ponos_<версия>_amd64.deb` | Debian / Ubuntu |
+| `ponos_<версия>-1_amd64.deb` | Debian / Ubuntu |
 | `ponos-setup-<версия>.exe` | Windows, установщик |
 | `ponos-<версия>-android.apk` | Android 8+ |
 
