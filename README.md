@@ -46,7 +46,7 @@ Open the [**latest release**](https://github.com/cheesefucker/ponos-music/releas
 
 1. Run `ponos-setup-….exe`. No administrator rights are needed.
 2. If Windows shows **"Windows protected your PC"**, click **More info → Run anyway**. The installer is not signed with a paid certificate, which is why Windows warns about it.
-3. Leave **Запускать вместе с Windows** (Start with Windows) checked if you want ponos to start with Windows and wait in the system tray.
+3. Leave **Start with Windows** checked if you want ponos to start with Windows and wait in the system tray.
 
 Everything ponos needs comes with the installer. You don't have to install anything else.
 
@@ -81,14 +81,14 @@ To remove it, run `./install.sh --uninstall`.
 
 ## First steps
 
-1. **Choose your music folder.** On the computer, open **Настройки** (Settings) and pick the folder with your music and the downloads folder. By default ponos uses the *Music* and *Downloads* folders of your user.
-2. **Closing the window doesn't quit ponos.** It goes to the system tray and the music keeps playing. To quit, right-click the tray icon and choose **Выход** (Quit).
+1. **Choose your music folder.** On the computer, open **Settings** and pick the folder with your music and the downloads folder. By default ponos uses the *Music* and *Downloads* folders of your user.
+2. **Closing the window doesn't quit ponos.** It goes to the system tray and the music keeps playing. To quit, right-click the tray icon and choose **Quit**.
 3. **Connect your phone** (optional):
    - Keep ponos running on the computer. Both devices must be on the same Wi-Fi network.
-   - On the phone, open **Настройки → Сервер** (Settings → Server) and tap **Найти в сети** (Find on network). The phone finds the computer and remembers it.
+   - On the phone, open **Settings → Server** and tap **Find on network**. The phone finds the computer and remembers it.
    - If Windows asks whether to allow ponos on the network, allow it for **private networks**.
-   - On the **Синхронизация** (Sync) screen you can copy your computer's library to the phone for offline listening, or send tracks from the phone to the computer.
-4. **Soulseek** (optional): open **Настройки → Soulseek**, make up any nickname and password, and tap **Подключить** (Connect). The account is created automatically on first login.
+   - On the **Sync** screen you can copy your computer's library to the phone for offline listening, or send tracks from the phone to the computer.
+4. **Soulseek** (optional): open **Settings → Soulseek**, make up any nickname and password, and tap **Connect**. The account is created automatically on first login.
 
 ## Handy shortcuts (computer)
 
@@ -101,7 +101,7 @@ To remove it, run `./install.sh --uninstall`.
 
 ## Problems?
 
-- **The phone can't find the computer.** Check that ponos is running on the computer and both devices are on the same Wi-Fi. You can also type the address by hand in **Настройки → Сервер**: `http://<computer IP>:8765`.
+- **The phone can't find the computer.** Check that ponos is running on the computer and both devices are on the same Wi-Fi. You can also type the address by hand in **Settings → Server**: `http://<computer IP>:8765`.
 - **Android won't install the APK.** Allow installing unknown apps for the app you opened the file with: *Settings → Apps → Special access → Install unknown apps*.
 - **YouTube doesn't play on Linux.** Update `yt-dlp` and make sure `deno` or `node` is installed.
 - **Something else** — [open an issue](https://github.com/cheesefucker/ponos-music/issues) and describe what happened.
