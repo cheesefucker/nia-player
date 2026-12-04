@@ -301,7 +301,6 @@ pub fn watch_playlist(video_id: &str, limit: usize) -> anyhow::Result<Value> {
             "album": subtitle.album,
             "year": subtitle.year,
             "length": if length.is_empty() { Value::Null } else { Value::String(length.clone()) },
-            "duration_seconds": duration_seconds(&length),
             "thumbnail": thumbnails(&item["thumbnail"]),
         }));
         if tracks.len() >= limit {

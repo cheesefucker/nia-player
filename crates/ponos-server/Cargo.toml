@@ -9,14 +9,20 @@ axum = { version = "0.8.9", features = ["multipart"] }
 bytes = "1.12.2"
 env_logger = "0.11.12"
 futures-util = "0.3.34"
+hex = "0.4.3"
 httpdate = "1.0.3"
 log = "0.4.35"
 mime_guess = "2.0.5"
+parking_lot = "0.13.0"
 ponos-core = { version = "0.1.0", path = "../ponos-core" }
+regex = "1.13.2"
 reqwest = { version = "0.13.5", default-features = false, features = ["stream", "rustls"] }
 rusqlite = "0.43.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+sha1 = "0.11.0"
 tokio = { version = "1.54.1", features = ["full"] }
 tokio-util = "0.7.20"
+tower = { version = "0.5.3", features = ["util"] }
 tower-http = { version = "0.7.1", features = ["fs", "cors"] }
+urlencoding = "2.1.3"

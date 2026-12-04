@@ -1299,17 +1299,23 @@ dependencies = [
  "bytes",
  "env_logger",
  "futures-util",
+ "hex",
  "httpdate",
  "log",
  "mime_guess",
+ "parking_lot 0.13.0",
  "ponos-core",
+ "regex",
  "reqwest",
  "rusqlite",
  "serde",
  "serde_json",
+ "sha1",
  "tokio",
  "tokio-util",
+ "tower",
  "tower-http 0.7.1",
+ "urlencoding",
 ]
 
 [[package]]

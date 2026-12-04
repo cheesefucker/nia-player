@@ -86,7 +86,7 @@ pub fn youtube_track(item: &Value) -> Value {
     let thumbs = if item["thumbnail"].is_array() { &item["thumbnail"] } else { &item["thumbnails"] };
     let duration = item["duration_seconds"]
         .as_i64()
-        .map(|seconds| json!(seconds as f64))
+        .map(|seconds| json!(seconds))
         .or_else(|| item["length"].as_str().or(item["duration"].as_str()).and_then(ytmusic::duration_seconds).map(|seconds| json!(seconds as f64)))
         .unwrap_or(Value::Null);
     let title = item["title"].as_str().filter(|title| !title.is_empty()).unwrap_or(video_id);

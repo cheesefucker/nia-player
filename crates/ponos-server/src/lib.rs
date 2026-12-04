@@ -1,0 +1,58 @@
+mod downloads;
+mod error;
+mod files;
+mod library;
+mod radio;
+mod stream;
+mod sync;
+
+use std::net::SocketAddr;
+
+use axum::Router;
+use axum::extract::Request;
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use serde_json::json;
+use tower::ServiceExt;
+use tower_http::services::{ServeDir, ServeFile};
+
+use ponos_core::config::settings;
+
+pub use error::ApiError;
+
+pub fn router() -> Router {
+    let api = Router::new()
+        .route("/api/health", get(health))
+        .merge(library::routes())
+        .merge(stream::routes())
+        .merge(sync::routes())
+        .merge(downloads::routes())
+        .merge(radio::routes());
+    let settings = settings();
+    if settings.serve_frontend && settings.frontend_dir.exists() {
+        return api.fallback(spa);
+    }
+    api
+}
+
+async fn health() -> axum::Json<serde_json::Value> {
+    axum::Json(json!({"ok": true, "music_dir": settings().music_dir.to_string_lossy()}))
+}
+
+async fn spa(request: Request) -> Response {
+    let directory = settings().frontend_dir.clone();
+    let index = directory.join("index.html");
+    let service = ServeDir::new(&directory).fallback(ServeFile::new(index));
+    service.oneshot(request).await.unwrap_or_else(|never| match never {}).into_response()
+}
+
+pub fn start_core() -> anyhow::Result<()> {
+    ponos_core::start()
+}
+
+pub async fn serve(address: SocketAddr) -> anyhow::Result<()> {
+    let listener = tokio::net::TcpListener::bind(address).await?;
+    log::info!("ponos server listening on http://{address}");
+    axum::serve(listener, router()).await?;
+    Ok(())
+}
