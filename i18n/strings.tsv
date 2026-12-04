@@ -118,7 +118,6 @@ key	ru	en	es	ky
 Следующим		Play next	A continuación	Кийинки
 Играть следующим		Play next	Reproducir a continuación	Кийинкиси ойносун
 В очередь		Add to queue	A la cola	Кезекке
-Добавить в очередь		Add to queue	Añadir a la cola	Кезекке кошуу
 Убрать из очереди		Remove from queue	Quitar de la cola	Кезектен алып салуу
 Очистить следующие		Clear upcoming	Vaciar las siguientes	Кийинкилерди тазалоо
 Очередь		Queue	Cola	Кезек
@@ -514,4 +513,3 @@ ponos установлен пакетом или собран из исходн�
 Удалить «{}»?		Delete “{}”?	¿Eliminar «{}»?	«{}» өчүрүлсүнбү?
 Альбом есть {}. Файлы удаляются насовсем.		The album is {}. Files are deleted permanently.	El álbum está {}. Los archivos se eliminan para siempre.	Альбом {} бар. Файлдар биротоло өчүрүлөт.
 Не удалось удалить файлов: {}		Files not deleted: {}	Archivos no eliminados: {}	Өчүрүлбөгөн файлдар: {}
-Играть сейчас		Play now	Reproducir ahora	Азыр ойнотуу
