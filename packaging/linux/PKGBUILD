@@ -9,11 +9,14 @@ depends=('alsa-lib' 'ffmpeg' 'yt-dlp' 'gcc-libs' 'glibc')
 optdepends=('deno: JavaScript runtime for yt-dlp YouTube extraction'
             'xdg-desktop-portal: file and folder pickers'
             'libayatana-appindicator: tray on some desktops')
-makedepends=('cargo' 'git')
+makedepends=('cargo' 'git' 'npm' 'unzip')
 provides=('ponos')
 conflicts=('ponos')
-source=("ponos::git+$url.git")
-sha256sums=('SKIP')
+_slskd=0.26.2
+source=("ponos::git+$url.git"
+        "https://github.com/slskd/slskd/releases/download/$_slskd/slskd-$_slskd-linux-x64.zip")
+noextract=("slskd-$_slskd-linux-x64.zip")
+sha256sums=('SKIP' 'SKIP')
 
 pkgver() {
     cd ponos
@@ -28,13 +31,18 @@ prepare() {
 build() {
     cd ponos
     cargo build --frozen --release -p ponos-desktop -p ponos-server
+    cd frontend && npm ci && npm run build
 }
 
 package() {
     cd ponos
     install -Dm755 target/release/ponos "$pkgdir/usr/bin/ponos"
     install -Dm755 target/release/ponos-server "$pkgdir/usr/bin/ponos-server"
+    mkdir -p "$pkgdir/usr/lib/ponos/slskd"
+    unzip -q "$srcdir/slskd-$_slskd-linux-x64.zip" -d "$pkgdir/usr/lib/ponos/slskd"
+    chmod 755 "$pkgdir/usr/lib/ponos/slskd/slskd"
+    cp -r frontend/dist "$pkgdir/usr/lib/ponos/web"
     install -Dm644 packaging/linux/ponos.desktop "$pkgdir/usr/share/applications/ponos.desktop"
     install -Dm644 crates/ponos-desktop/assets/icon-512.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/ponos.png"
-    sed 's|%h/.local/bin/ponos-server|/usr/bin/ponos-server|' packaging/linux/ponos-server.service | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/ponos-server.service"
+    sed 's|%h/.local/bin/ponos-server|/usr/bin/ponos-server|; s|%h/.local/lib/ponos|/usr/lib/ponos|;' packaging/linux/ponos-server.service | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/ponos-server.service"
 }

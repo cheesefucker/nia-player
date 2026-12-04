@@ -96,7 +96,7 @@ fn install_dirs() -> Vec<PathBuf> {
         return Vec::new();
     };
     let library = directory.join("..").join("lib").join("ponos");
-    vec![directory.clone(), directory.join("bin"), library, directory.join("..").join("share").join("ponos")]
+    vec![directory.clone(), directory.join("bin"), library]
 }
 
 pub fn bundled(name: &str) -> String {

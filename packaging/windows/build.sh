@@ -8,6 +8,7 @@ dist="$root/dist"
 tools="$root/target/windows-tools"
 
 if [ "${PONOS_IN_CONTAINER:-0}" != "1" ]; then
+    "$root/packaging/bundle.sh" windows
     docker build -t ponos-windows-build "$root/packaging/windows"
     exec docker run --rm \
         --user "$(id -u):$(id -g)" \
@@ -39,6 +40,14 @@ cp "$root/target/x86_64-pc-windows-gnu/release/ponos.exe" "$stage/"
 cp "$root/target/x86_64-pc-windows-gnu/release/ponos-server.exe" "$stage/"
 cp "$tools/ffmpeg.exe" "$tools/yt-dlp.exe" "$tools/deno.exe" "$stage/"
 cp "$root/crates/ponos-desktop/assets/ponos.ico" "$stage/"
+mkdir -p "$stage/slskd"
+cp -r "$root/target/bundle/windows/slskd/." "$stage/slskd/"
+rm -f "$stage/slskd/.version"
+if [ -d "$root/target/bundle/web" ]; then
+    cp -r "$root/target/bundle/web" "$stage/web"
+else
+    mkdir -p "$stage/web"
+fi
 
 makensis -V2 -DVERSION="$version" -DSTAGE="$stage" -DOUTPUT="$dist/ponos-setup-$version.exe" "$root/packaging/windows/ponos.nsi"
 echo "installer: $dist/ponos-setup-$version.exe"

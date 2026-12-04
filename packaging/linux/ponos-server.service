@@ -5,7 +5,9 @@ After=network-online.target
 [Service]
 ExecStart=%h/.local/bin/ponos-server
 Environment=PONOS_DATA_DIR=%h/.local/share/ponos
-Environment=PONOS_SERVE_FRONTEND=0
+Environment=PONOS_SERVE_FRONTEND=1
+Environment=PONOS_FRONTEND_DIR=%h/.local/lib/ponos/web
+Environment=PONOS_SLSKD_BIN=%h/.local/lib/ponos/slskd/slskd
 EnvironmentFile=-%h/.config/ponos/server.env
 Restart=on-failure
 

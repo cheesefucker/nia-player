@@ -54,4 +54,8 @@ assets = [
     ["target/release/ponos-server", "usr/bin/", "755"],
     ["../../packaging/linux/ponos.desktop", "usr/share/applications/", "644"],
     ["assets/icon-512.png", "usr/share/icons/hicolor/512x512/apps/ponos.png", "644"],
+    ["../../target/bundle/linux/slskd/slskd", "usr/lib/ponos/slskd/", "755"],
+    ["../../target/bundle/linux/slskd/wwwroot/**/*", "usr/lib/ponos/slskd/wwwroot/", "644"],
+    ["../../target/bundle/linux/slskd/config/**/*", "usr/lib/ponos/slskd/config/", "644"],
+    ["../../target/bundle/web/**/*", "usr/lib/ponos/web/", "644"],
 ]

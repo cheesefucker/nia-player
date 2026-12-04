@@ -15,6 +15,7 @@ for argument in "$@"; do
 done
 
 bin="$prefix/bin"
+library="$prefix/lib/ponos"
 applications="$prefix/share/applications"
 icons="$prefix/share/icons/hicolor"
 autostart_file="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/ponos.desktop"
@@ -22,6 +23,7 @@ autostart_file="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/ponos.desktop"
 if [ "$uninstall" = 1 ]; then
     "$bin/ponos" --quit 2>/dev/null || true
     rm -f "$bin/ponos" "$bin/ponos-server" "$applications/ponos.desktop" "$autostart_file"
+    rm -rf "$library"
     for size in 64 128 256 512; do
         rm -f "$icons/${size}x${size}/apps/ponos.png"
     done
@@ -33,20 +35,36 @@ if [ -x "$here/ponos" ]; then
     source_dir="$here"
     binaries="$here"
     assets="$here"
+    bundle="$here"
 else
     source_dir="$(cd "$here/../.." && pwd)"
     (cd "$source_dir" && cargo build --release --locked -p ponos-desktop -p ponos-server)
+    "$source_dir/packaging/bundle.sh" linux
     binaries="$source_dir/target/release"
     assets="$source_dir/packaging/linux"
+    bundle="$source_dir/target/bundle"
+    [ -d "$bundle/linux/slskd" ] && bundle_slskd="$bundle/linux/slskd"
 fi
+slskd_source="${bundle_slskd:-$bundle/slskd}"
 
 icon="$assets/ponos.png"
 [ -f "$icon" ] || icon="$source_dir/crates/ponos-desktop/assets/icon-512.png"
 
 mkdir -p "$bin" "$applications"
-"$bin/ponos" --quit 2>/dev/null || true
+"$bin/ponos" --quit 2>/dev/null && sleep 3 || true
 install -m 755 "$binaries/ponos" "$bin/ponos"
 install -m 755 "$binaries/ponos-server" "$bin/ponos-server"
+rm -rf "$library/slskd" "$library/web"
+mkdir -p "$library"
+if [ -d "$slskd_source" ]; then
+    cp -r "$slskd_source" "$library/slskd"
+    rm -f "$library/slskd/.version"
+else
+    echo "внимание: slskd не найден в пакете — Soulseek работать не будет"
+fi
+if [ -d "$bundle/web" ]; then
+    cp -r "$bundle/web" "$library/web"
+fi
 sed "s|^Exec=ponos|Exec=$bin/ponos|" "$assets/ponos.desktop" > "$applications/ponos.desktop"
 for size in 64 128 256 512; do
     mkdir -p "$icons/${size}x${size}/apps"

@@ -32,7 +32,8 @@ BrandingText "ponos ${VERSION}"
 Section "ponos" SectionMain
   SectionIn RO
   nsExec::Exec 'taskkill /IM ponos.exe /F'
-  Sleep 500
+  nsExec::Exec 'taskkill /IM slskd.exe /F'
+  Sleep 1000
   SetOutPath "$INSTDIR"
   File "${STAGE}\ponos.exe"
   File "${STAGE}\ponos-server.exe"
@@ -40,6 +41,13 @@ Section "ponos" SectionMain
   File "${STAGE}\yt-dlp.exe"
   File "${STAGE}\deno.exe"
   File "${STAGE}\ponos.ico"
+  RMDir /r "$INSTDIR\slskd"
+  RMDir /r "$INSTDIR\web"
+  SetOutPath "$INSTDIR\slskd"
+  File /r "${STAGE}\slskd\*"
+  SetOutPath "$INSTDIR\web"
+  File /nonfatal /r "${STAGE}\web\*"
+  SetOutPath "$INSTDIR"
   WriteRegStr HKCU "Software\ponos" "InstallDir" "$INSTDIR"
   CreateDirectory "$SMPROGRAMS\ponos"
   CreateShortcut "$SMPROGRAMS\ponos\ponos.lnk" "$INSTDIR\ponos.exe" "" "$INSTDIR\ponos.ico"
@@ -65,13 +73,16 @@ SectionEnd
 
 Section "Uninstall"
   nsExec::Exec 'taskkill /IM ponos.exe /F'
-  Sleep 500
+  nsExec::Exec 'taskkill /IM slskd.exe /F'
+  Sleep 1000
   Delete "$INSTDIR\ponos.exe"
   Delete "$INSTDIR\ponos-server.exe"
   Delete "$INSTDIR\ffmpeg.exe"
   Delete "$INSTDIR\yt-dlp.exe"
   Delete "$INSTDIR\deno.exe"
   Delete "$INSTDIR\ponos.ico"
+  RMDir /r "$INSTDIR\slskd"
+  RMDir /r "$INSTDIR\web"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\ponos\ponos.lnk"
