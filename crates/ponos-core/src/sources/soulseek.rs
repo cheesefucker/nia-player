@@ -33,10 +33,8 @@ type Result<T> = std::result::Result<T, SoulseekError>;
 
 fn call(path: &str, build: impl FnOnce(&Client, String) -> RequestBuilder) -> Result<Response> {
     let url = format!("{}/api/v0{path}", settings().slskd_url.trim_end_matches('/'));
-    let response = build(&CLIENT, url)
-        .header("X-API-Key", &settings().slskd_api_key)
-        .send()
-        .map_err(|error| SoulseekError(format!("slskd недоступен: {error}")))?;
+    let response =
+        build(&CLIENT, url).header("X-API-Key", &settings().slskd_api_key).send().map_err(|error| SoulseekError(format!("slskd недоступен: {error}")))?;
     let status = response.status().as_u16();
     if status >= 400 {
         let body = response.text().unwrap_or_default();
@@ -237,7 +235,8 @@ pub fn search_results(search_id: &str) -> Result<Value> {
             by_dir.entry(directory.to_string()).or_default().push(file);
         }
         for (directory, files) in by_dir {
-            let mut audio: Vec<&Value> = files.into_iter().filter(|file| AUDIO_EXTS.contains(&extension(file["filename"].as_str().unwrap_or("")).as_str())).collect();
+            let mut audio: Vec<&Value> =
+                files.into_iter().filter(|file| AUDIO_EXTS.contains(&extension(file["filename"].as_str().unwrap_or("")).as_str())).collect();
             if audio.is_empty() {
                 continue;
             }
@@ -286,11 +285,10 @@ pub fn search_results(search_id: &str) -> Result<Value> {
 }
 
 fn directory_files(username: &str, directory: &str) -> Result<Vec<(String, i64)>> {
-    let listing: Value = call(&format!("/users/{}/directory", urlencoding::encode(username)), |client, url| {
-        client.post(url).json(&json!({"directory": directory}))
-    })?
-    .json()
-    .map_err(|error| SoulseekError(error.to_string()))?;
+    let listing: Value =
+        call(&format!("/users/{}/directory", urlencoding::encode(username)), |client, url| client.post(url).json(&json!({"directory": directory})))?
+            .json()
+            .map_err(|error| SoulseekError(error.to_string()))?;
     let mut files = Vec::new();
     for entry in listing.as_array().into_iter().flatten() {
         let base = entry["name"].as_str().unwrap_or(directory);
@@ -317,7 +315,7 @@ pub fn download(username: &str, directory: &str, title: Option<&str>) -> anyhow:
     }
     let payload: Vec<Value> = wanted.iter().map(|(name, size)| json!({"filename": name, "size": size})).collect();
     call(&format!("/transfers/downloads/{}", urlencoding::encode(username)), |client, url| client.post(url).json(&payload))?;
-    let fallback = directory.split('\\').filter(|part| !part.is_empty()).last().unwrap_or(directory).to_string();
+    let fallback = directory.split('\\').filter(|part| !part.is_empty()).next_back().unwrap_or(directory).to_string();
     let name = title.filter(|title| !title.is_empty()).map(str::to_string).unwrap_or(fallback);
     downloads::create(
         SOURCE,
@@ -343,7 +341,7 @@ pub fn remove(meta: &Value) -> Result<()> {
 }
 
 fn local_dir(directory: &str, files: &[String]) -> Option<PathBuf> {
-    let name = directory.split('\\').filter(|part| !part.is_empty()).last()?;
+    let name = directory.split('\\').filter(|part| !part.is_empty()).next_back()?;
     let candidate = settings().soulseek_dir().join(name);
     if candidate.is_dir() {
         return Some(candidate);
@@ -411,13 +409,13 @@ pub fn sync() {
         let audio_ok = succeeded.iter().filter(is_audio).count();
         let audio_failed = failed.iter().filter(is_audio).count();
         if audio_ok == 0 || audio_failed > 0 {
-            downloads::mark_error(
-                id,
-                &format!("не скачалось {audio_failed} из {} треков (пользователь отклонил или отвалился)", audio_failed + audio_ok),
-            );
+            downloads::mark_error(id, &format!("не скачалось {audio_failed} из {} треков (пользователь отклонил или отвалился)", audio_failed + audio_ok));
             continue;
         }
-        downloads::update(id, &[("status", text("importing")), ("progress", Field::Real(Some(1.0))), ("speed", Field::Int(Some(0))), ("eta", Field::Int(None))]);
+        downloads::update(
+            id,
+            &[("status", text("importing")), ("progress", Field::Real(Some(1.0))), ("speed", Field::Int(Some(0))), ("eta", Field::Int(None))],
+        );
         let Some(local) = local_dir(meta["directory"].as_str().unwrap_or(""), &files) else {
             downloads::mark_error(id, "не нашёл скачанную папку на диске");
             continue;

@@ -59,7 +59,10 @@ async fn add_magnet(Json(request): Json<MagnetRequest>) -> ApiResult {
 }
 
 fn bad_value(error: anyhow::Error) -> ApiError {
-    if error.downcast_ref::<qbit::QbitError>().is_some() || error.downcast_ref::<soulseek::SoulseekError>().is_some() || error.downcast_ref::<ponos_core::BadRequest>().is_some() {
+    if error.downcast_ref::<qbit::QbitError>().is_some()
+        || error.downcast_ref::<soulseek::SoulseekError>().is_some()
+        || error.downcast_ref::<ponos_core::BadRequest>().is_some()
+    {
         return ApiError::from(error);
     }
     ApiError::bad_request(error.to_string())

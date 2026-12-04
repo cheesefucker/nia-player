@@ -26,8 +26,7 @@ static YEAR_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(19|20)\d{2}").u
 static DIGITS_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d+").unwrap());
 static TRACK_PREFIX_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(\d{1,3})\s*[-._)]?\s*").unwrap());
 static DISC_DIR_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(cd|disc|disk|диск)\s*[-_]?\s*\d+\b").unwrap());
-static ARTIST_SPLIT_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)\s*(?:\bfeat\.?|\bft\.?|\bfeaturing\b|,|;|&|/|\bx\b|\+)\s*").unwrap());
+static ARTIST_SPLIT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\s*(?:\bfeat\.?|\bft\.?|\bfeaturing\b|,|;|&|/|\bx\b|\+)\s*").unwrap());
 static DIR_YEAR_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\(\[]\s*(19|20)\d{2}[^\)\]]*[\)\]]").unwrap());
 static DIR_SPLIT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"_-_|\s+-\s+|_-|-_").unwrap());
 
@@ -91,10 +90,11 @@ fn clean_name(text: &str) -> String {
 
 fn album_dir(directory: &Path) -> PathBuf {
     let name = directory.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    if DISC_DIR_RE.is_match(&name) && directory != settings().music_dir.as_path() {
-        if let Some(parent) = directory.parent() {
-            return parent.to_path_buf();
-        }
+    if DISC_DIR_RE.is_match(&name)
+        && directory != settings().music_dir.as_path()
+        && let Some(parent) = directory.parent()
+    {
+        return parent.to_path_buf();
     }
     directory.to_path_buf()
 }
@@ -152,15 +152,15 @@ fn decide_album_artist(entries: &[&Entry], dir_artist: Option<&str>) -> String {
         return dir_artist.unwrap_or(UNKNOWN_ARTIST).to_string();
     }
     let total = artists.len();
-    if let Some((full, count)) = most_common(artists.iter().cloned()) {
-        if count * 2 >= total {
-            return full;
-        }
+    if let Some((full, count)) = most_common(artists.iter().cloned())
+        && count * 2 >= total
+    {
+        return full;
     }
-    if let Some((primary, count)) = most_common(artists.iter().map(|artist| primary_artist(artist))) {
-        if count * 2 >= total {
-            return primary;
-        }
+    if let Some((primary, count)) = most_common(artists.iter().map(|artist| primary_artist(artist)))
+        && count * 2 >= total
+    {
+        return primary;
     }
     dir_artist.unwrap_or(VARIOUS_ARTISTS).to_string()
 }
@@ -297,10 +297,20 @@ fn group_mtime(group: &Group) -> f64 {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn save_track(conn: &Connection, entry: &Entry, album_title: &str, album_artist: &str, album_dir: &Path, year: Option<i64>, existing_id: Option<i64>) -> rusqlite::Result<()> {
-    let artist = entry.artist.clone().filter(|artist| !artist.is_empty()).unwrap_or_else(|| {
-        if album_artist.is_empty() { UNKNOWN_ARTIST.to_string() } else { album_artist.to_string() }
-    });
+fn save_track(
+    conn: &Connection,
+    entry: &Entry,
+    album_title: &str,
+    album_artist: &str,
+    album_dir: &Path,
+    year: Option<i64>,
+    existing_id: Option<i64>,
+) -> rusqlite::Result<()> {
+    let artist = entry
+        .artist
+        .clone()
+        .filter(|artist| !artist.is_empty())
+        .unwrap_or_else(|| if album_artist.is_empty() { UNKNOWN_ARTIST.to_string() } else { album_artist.to_string() });
     let file = entry.file.to_string_lossy().into_owned();
     let dir = album_dir.to_string_lossy().into_owned();
     let format = extension(&entry.file);
@@ -312,9 +322,27 @@ fn save_track(conn: &Connection, entry: &Entry, album_title: &str, album_artist:
                  year, track_no, disc_no, duration, format, bitrate, sample_rate, bit_depth, search, path, added_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 params![
-                    file, entry.start, entry.end, entry.mtime, entry.size, entry.title, artist, album_title, album_artist, dir,
-                    year, entry.track_no, entry.disc_no, entry.duration, format, entry.bitrate, entry.sample_rate, entry.bit_depth,
-                    search, entry.key, now()
+                    file,
+                    entry.start,
+                    entry.end,
+                    entry.mtime,
+                    entry.size,
+                    entry.title,
+                    artist,
+                    album_title,
+                    album_artist,
+                    dir,
+                    year,
+                    entry.track_no,
+                    entry.disc_no,
+                    entry.duration,
+                    format,
+                    entry.bitrate,
+                    entry.sample_rate,
+                    entry.bit_depth,
+                    search,
+                    entry.key,
+                    now()
                 ],
             )?;
         }
@@ -324,9 +352,26 @@ fn save_track(conn: &Connection, entry: &Entry, album_title: &str, album_artist:
                  album_title = ?, album_artist = ?, album_dir = ?, year = ?, track_no = ?, disc_no = ?, duration = ?,
                  format = ?, bitrate = ?, sample_rate = ?, bit_depth = ?, search = ? WHERE id = ?",
                 params![
-                    file, entry.start, entry.end, entry.mtime, entry.size, entry.title, artist, album_title, album_artist, dir,
-                    year, entry.track_no, entry.disc_no, entry.duration, format, entry.bitrate, entry.sample_rate, entry.bit_depth,
-                    search, id
+                    file,
+                    entry.start,
+                    entry.end,
+                    entry.mtime,
+                    entry.size,
+                    entry.title,
+                    artist,
+                    album_title,
+                    album_artist,
+                    dir,
+                    year,
+                    entry.track_no,
+                    entry.disc_no,
+                    entry.duration,
+                    format,
+                    entry.bitrate,
+                    entry.sample_rate,
+                    entry.bit_depth,
+                    search,
+                    id
                 ],
             )?;
         }
@@ -380,11 +425,8 @@ fn run_scan(full: bool) -> anyhow::Result<()> {
     let mut seen: HashSet<String> = HashSet::new();
     for (index, (album_dir, group)) in groups.iter().enumerate() {
         STATUS.lock().processed = index + 1;
-        let known_keys: Vec<String> = group
-            .audio
-            .iter()
-            .flat_map(|file| known_by_file.get(file.to_string_lossy().as_ref()).cloned().unwrap_or_default())
-            .collect();
+        let known_keys: Vec<String> =
+            group.audio.iter().flat_map(|file| known_by_file.get(file.to_string_lossy().as_ref()).cloned().unwrap_or_default()).collect();
         let result = (|| -> anyhow::Result<()> {
             let mtime = group_mtime(group);
             let unchanged = !full

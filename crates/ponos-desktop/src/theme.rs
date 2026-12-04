@@ -77,7 +77,7 @@ impl Palette {
         let mut y = [0f32; BUCKETS];
         let mut saturation_sum = [0f32; BUCKETS];
         let mut total = 0usize;
-        for pixel in pixels.chunks_exact(4) {
+        for pixel in pixels.as_chunks::<4>().0 {
             if pixel[3] >= 128 {
                 let (hue, saturation, lightness) = rgb_to_hsl(pixel[0], pixel[1], pixel[2]);
                 let chroma = saturation * (1.0 - (2.0 * lightness - 1.0).abs());

@@ -19,8 +19,7 @@ struct State {
     logged_in: bool,
 }
 
-static CLIENT: LazyLock<Client> =
-    LazyLock::new(|| Client::builder().timeout(Duration::from_secs(15)).cookie_store(true).build().expect("qbit client"));
+static CLIENT: LazyLock<Client> = LazyLock::new(|| Client::builder().timeout(Duration::from_secs(15)).cookie_store(true).build().expect("qbit client"));
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(|| Mutex::new(State { logged_in: false }));
 
 fn url(path: &str) -> String {
@@ -47,10 +46,12 @@ fn request(path: &str, build: impl Fn() -> reqwest::blocking::RequestBuilder) ->
     if !STATE.lock().logged_in {
         login()?;
     }
-    let send = || build().send().map_err(|error| {
-        STATE.lock().logged_in = false;
-        QbitError(format!("qBittorrent unavailable: {error}"))
-    });
+    let send = || {
+        build().send().map_err(|error| {
+            STATE.lock().logged_in = false;
+            QbitError(format!("qBittorrent unavailable: {error}"))
+        })
+    };
     let mut response = send()?;
     if response.status().as_u16() == 403 {
         login()?;
@@ -76,10 +77,7 @@ fn post(path: &str, form: &[(&str, String)]) -> Result<Response, QbitError> {
 fn ensure_category() -> Result<(), QbitError> {
     let categories: Value = get("/api/v2/torrents/categories", &[])?.json().unwrap_or(Value::Null);
     if categories.get(CATEGORY).is_none() {
-        post(
-            "/api/v2/torrents/createCategory",
-            &[("category", CATEGORY.to_string()), ("savePath", settings().torrents_dir().to_string_lossy().into_owned())],
-        )?;
+        post("/api/v2/torrents/createCategory", &[("category", CATEGORY.to_string()), ("savePath", settings().torrents_dir().to_string_lossy().into_owned())])?;
     }
     Ok(())
 }
@@ -98,10 +96,8 @@ pub fn add_file(filename: &str, data: &[u8]) -> Result<(), QbitError> {
     let path = "/api/v2/torrents/add";
     request(path, || {
         let part = multipart::Part::bytes(data.to_vec()).file_name(filename.to_string()).mime_str("application/x-bittorrent").expect("mime");
-        let form = multipart::Form::new()
-            .text("category", CATEGORY)
-            .text("savepath", settings().torrents_dir().to_string_lossy().into_owned())
-            .part("torrents", part);
+        let form =
+            multipart::Form::new().text("category", CATEGORY).text("savepath", settings().torrents_dir().to_string_lossy().into_owned()).part("torrents", part);
         CLIENT.post(url(path)).multipart(form)
     })?;
     Ok(())

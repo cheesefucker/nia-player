@@ -454,7 +454,13 @@ impl<'a> PonosApp<'a> {
                     ui.add_space(2.0);
                 }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                    let status = if self.library.albums.error().is_some() { ("сервер недоступен", Color32::from_rgb(0xf3, 0x8b, 0xa8)) } else if self.scan_running { ("сканирование…", palette.accent) } else { ("", palette.subtext0) };
+                    let status = if self.library.albums.error().is_some() {
+                        ("сервер недоступен", Color32::from_rgb(0xf3, 0x8b, 0xa8))
+                    } else if self.scan_running {
+                        ("сканирование…", palette.accent)
+                    } else {
+                        ("", palette.subtext0)
+                    };
                     if !status.0.is_empty() {
                         ui.label(RichText::new(status.0).small().color(status.1));
                     }
@@ -465,7 +471,8 @@ impl<'a> PonosApp<'a> {
     fn player_bar(&mut self, ui: &mut Ui, actions: &mut Vec<Action>, track: Option<&Track>) {
         let palette = self.palette;
         let player = self.shared.player.clone();
-        let (playing, shuffle, repeat, quality, volume, error) = player.with(|state| (state.playing, state.shuffle, state.repeat, state.quality.clone(), state.volume, state.error.clone()));
+        let (playing, shuffle, repeat, quality, volume, error) =
+            player.with(|state| (state.playing, state.shuffle, state.repeat, state.quality.clone(), state.volume, state.error.clone()));
         egui::Panel::bottom("player")
             .exact_size(88.0)
             .resizable(false)
@@ -521,7 +528,12 @@ impl<'a> PonosApp<'a> {
                 let controls_y = center.top() + 26.0;
                 let mid = center.center().x;
                 let small = 17.0;
-                let positions = [(-104.0, icons::SHUFFLE), (-54.0, icons::SKIP_BACK), (54.0, icons::SKIP_FORWARD), (104.0, if repeat == Repeat::One { icons::REPEAT_ONCE } else { icons::REPEAT })];
+                let positions = [
+                    (-104.0, icons::SHUFFLE),
+                    (-54.0, icons::SKIP_BACK),
+                    (54.0, icons::SKIP_FORWARD),
+                    (104.0, if repeat == Repeat::One { icons::REPEAT_ONCE } else { icons::REPEAT }),
+                ];
                 for (offset, icon) in positions {
                     let button = Rect::from_center_size(pos2(mid + offset, controls_y), Vec2::splat(34.0));
                     let response = ui.interact(button, ui.scope_id().with(icon), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -529,8 +541,20 @@ impl<'a> PonosApp<'a> {
                     if response.hovered() {
                         ui.painter().circle_filled(button.center(), 17.0, palette.surface0);
                     }
-                    let color = if active { palette.accent } else if response.hovered() { palette.text } else { palette.subtext1 };
-                    let glyph = if icon == icons::SKIP_BACK { egui_phosphor::fill::SKIP_BACK } else if icon == icons::SKIP_FORWARD { egui_phosphor::fill::SKIP_FORWARD } else { icon };
+                    let color = if active {
+                        palette.accent
+                    } else if response.hovered() {
+                        palette.text
+                    } else {
+                        palette.subtext1
+                    };
+                    let glyph = if icon == icons::SKIP_BACK {
+                        egui_phosphor::fill::SKIP_BACK
+                    } else if icon == icons::SKIP_FORWARD {
+                        egui_phosphor::fill::SKIP_FORWARD
+                    } else {
+                        icon
+                    };
                     ui.painter().text(button.center(), Align2::CENTER_CENTER, glyph, FontId::new(small, FontFamily::Name(ICONS.into())), color);
                     if response.clicked() {
                         match icon {
@@ -555,7 +579,13 @@ impl<'a> PonosApp<'a> {
                 } else {
                     let glyph = if playing { egui_phosphor::fill::PAUSE } else { egui_phosphor::fill::PLAY };
                     let nudge = if playing { 0.0 } else { 1.5 };
-                    ui.painter().text(play.center() + vec2(nudge, 0.0), Align2::CENTER_CENTER, glyph, FontId::new(18.0, FontFamily::Name(ICONS.into())), palette.base);
+                    ui.painter().text(
+                        play.center() + vec2(nudge, 0.0),
+                        Align2::CENTER_CENTER,
+                        glyph,
+                        FontId::new(18.0, FontFamily::Name(ICONS.into())),
+                        palette.base,
+                    );
                 }
                 if play_response.clicked() {
                     player.toggle();
@@ -567,7 +597,8 @@ impl<'a> PonosApp<'a> {
                 let bar_width = (center.width() - 120.0).clamp(120.0, 560.0);
                 let bar = Rect::from_center_size(pos2(mid, bar_y), vec2(bar_width, 14.0));
                 let bar_response = ui.interact(bar, ui.scope_id().with("seek"), Sense::click_and_drag());
-                let pointer_fraction = bar_response.interact_pointer_pos().or(bar_response.hover_pos()).map(|pointer| ((pointer.x - bar.left()) / bar.width()).clamp(0.0, 1.0));
+                let pointer_fraction =
+                    bar_response.interact_pointer_pos().or(bar_response.hover_pos()).map(|pointer| ((pointer.x - bar.left()) / bar.width()).clamp(0.0, 1.0));
                 if bar_response.dragged() || bar_response.drag_started() {
                     self.seek_drag = pointer_fraction;
                 }
@@ -585,19 +616,37 @@ impl<'a> PonosApp<'a> {
                     ui.painter().circle_filled(pos2(line.left() + line.width() * fraction, line.center().y), 6.0, palette.text);
                 }
                 let shown = if let Some(drag) = self.seek_drag { drag as f64 * duration } else { position };
-                ui.painter().text(pos2(bar.left() - 10.0, bar_y), Align2::RIGHT_CENTER, format_duration(Some(shown)), FontId::proportional(11.5), palette.subtext0);
-                ui.painter().text(pos2(bar.right() + 10.0, bar_y), Align2::LEFT_CENTER, format_duration(Some(duration)), FontId::proportional(11.5), palette.subtext0);
+                ui.painter().text(
+                    pos2(bar.left() - 10.0, bar_y),
+                    Align2::RIGHT_CENTER,
+                    format_duration(Some(shown)),
+                    FontId::proportional(11.5),
+                    palette.subtext0,
+                );
+                ui.painter().text(
+                    pos2(bar.right() + 10.0, bar_y),
+                    Align2::LEFT_CENTER,
+                    format_duration(Some(duration)),
+                    FontId::proportional(11.5),
+                    palette.subtext0,
+                );
                 if let Some(error) = &error {
-                    ui.painter().text(pos2(mid, rect.bottom() - 6.0), Align2::CENTER_BOTTOM, error, FontId::proportional(10.5), Color32::from_rgb(0xf3, 0x8b, 0xa8));
+                    ui.painter().text(
+                        pos2(mid, rect.bottom() - 6.0),
+                        Align2::CENTER_BOTTOM,
+                        error,
+                        FontId::proportional(10.5),
+                        Color32::from_rgb(0xf3, 0x8b, 0xa8),
+                    );
                 }
 
                 let mut right_ui = ui.new_child(egui::UiBuilder::new().max_rect(right).layout(egui::Layout::right_to_left(egui::Align::Center)));
                 let volume_rect = right_ui.allocate_exact_size(vec2(100.0, 20.0), Sense::hover()).0;
                 let volume_response = right_ui.interact(volume_rect, right_ui.scope_id().with("volume"), Sense::click_and_drag());
-                if let Some(pointer) = volume_response.interact_pointer_pos() {
-                    if volume_response.dragged() || volume_response.clicked() || volume_response.drag_started() {
-                        player.set_volume((pointer.x - volume_rect.left()) / volume_rect.width());
-                    }
+                if let Some(pointer) = volume_response.interact_pointer_pos()
+                    && (volume_response.dragged() || volume_response.clicked() || volume_response.drag_started())
+                {
+                    player.set_volume((pointer.x - volume_rect.left()) / volume_rect.width());
                 }
                 if volume_response.hovered() {
                     let scroll = right_ui.input(|input| input.smooth_scroll_delta.y);
@@ -607,12 +656,22 @@ impl<'a> PonosApp<'a> {
                 }
                 let volume_line = Rect::from_center_size(volume_rect.center(), vec2(volume_rect.width(), 4.0));
                 right_ui.painter().rect_filled(volume_line, CornerRadius::same(2), palette.surface1);
-                right_ui.painter().rect_filled(Rect::from_min_size(volume_line.min, vec2(volume_line.width() * volume, 4.0)), CornerRadius::same(2), palette.text);
+                right_ui.painter().rect_filled(
+                    Rect::from_min_size(volume_line.min, vec2(volume_line.width() * volume, 4.0)),
+                    CornerRadius::same(2),
+                    palette.text,
+                );
                 if volume_response.hovered() || volume_response.dragged() {
                     right_ui.painter().circle_filled(pos2(volume_line.left() + volume_line.width() * volume, volume_line.center().y), 5.0, palette.text);
                 }
                 let view = ButtonColors { palette };
-                let speaker = if volume <= 0.001 { icons::SPEAKER_X } else if volume < 0.5 { icons::SPEAKER_LOW } else { icons::SPEAKER_HIGH };
+                let speaker = if volume <= 0.001 {
+                    icons::SPEAKER_X
+                } else if volume < 0.5 {
+                    icons::SPEAKER_LOW
+                } else {
+                    icons::SPEAKER_HIGH
+                };
                 if bar_button(&mut right_ui, &view, speaker, false).clicked() {
                     player.set_volume(if volume > 0.001 { 0.0 } else { 0.8 });
                 }
@@ -630,7 +689,8 @@ impl<'a> PonosApp<'a> {
                     }
                 });
                 if let Some(track) = track {
-                    if track.is_youtube() && bar_button(&mut right_ui, &view, icons::DOWNLOAD_SIMPLE, false).on_hover_text("Скачать в библиотеку").clicked() {
+                    if track.is_youtube() && bar_button(&mut right_ui, &view, icons::DOWNLOAD_SIMPLE, false).on_hover_text("Скачать в библиотеку").clicked()
+                    {
                         actions.push(Action::DownloadYoutube(track.clone()));
                     }
                     if bar_button(&mut right_ui, &view, icons::RADIO, false).on_hover_text("Радио по треку").clicked() {
@@ -688,7 +748,13 @@ impl<'a> PonosApp<'a> {
                         }
                         let text_left = cover.right() + 10.0;
                         let right = rect.right() - 60.0;
-                        let title_color = if current { palette.accent } else if past { palette.overlay1 } else { palette.text };
+                        let title_color = if current {
+                            palette.accent
+                        } else if past {
+                            palette.overlay1
+                        } else {
+                            palette.text
+                        };
                         let title = widgets::elided(ui, &track.title, FontId::proportional(13.0), title_color, right - text_left);
                         let artist = widgets::elided(ui, &track.artist, FontId::proportional(11.5), palette.subtext0, right - text_left);
                         let top = rect.center().y - (title.size().y + artist.size().y + 2.0) / 2.0;
@@ -697,9 +763,21 @@ impl<'a> PonosApp<'a> {
                         let remove = Rect::from_center_size(pos2(rect.right() - 16.0, rect.center().y), Vec2::splat(26.0));
                         let remove_hovered = ui.rect_contains_pointer(remove);
                         if response.hovered() && !current {
-                            ui.painter().text(remove.center(), Align2::CENTER_CENTER, icons::X, FontId::proportional(14.0), if remove_hovered { palette.text } else { palette.subtext0 });
+                            ui.painter().text(
+                                remove.center(),
+                                Align2::CENTER_CENTER,
+                                icons::X,
+                                FontId::proportional(14.0),
+                                if remove_hovered { palette.text } else { palette.subtext0 },
+                            );
                         }
-                        ui.painter().text(pos2(rect.right() - 36.0, rect.center().y), Align2::RIGHT_CENTER, format_duration(track.duration), FontId::proportional(11.5), palette.subtext0);
+                        ui.painter().text(
+                            pos2(rect.right() - 36.0, rect.center().y),
+                            Align2::RIGHT_CENTER,
+                            format_duration(track.duration),
+                            FontId::proportional(11.5),
+                            palette.subtext0,
+                        );
                         if response.clicked() {
                             if remove_hovered && !current {
                                 player.remove(position);
@@ -762,7 +840,13 @@ fn bar_button(ui: &mut Ui, colors: &ButtonColors, icon: &str, active: bool) -> e
     if response.hovered() {
         ui.painter().circle_filled(rect.center(), 16.0, colors.palette.surface0);
     }
-    let color = if active { colors.palette.accent } else if response.hovered() { colors.palette.text } else { colors.palette.subtext1 };
+    let color = if active {
+        colors.palette.accent
+    } else if response.hovered() {
+        colors.palette.text
+    } else {
+        colors.palette.subtext1
+    };
     ui.painter().text(rect.center(), Align2::CENTER_CENTER, icon, FontId::proportional(18.0), color);
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
@@ -816,10 +900,10 @@ impl eframe::App for PonosApp<'_> {
                 },
             }
         }
-        if ctx.input(|input| input.viewport().close_requested()) {
-            if let Some(rect) = ctx.input(|input| input.viewport().inner_rect) {
-                self.shared.size = rect.size();
-            }
+        if ctx.input(|input| input.viewport().close_requested())
+            && let Some(rect) = ctx.input(|input| input.viewport().inner_rect)
+        {
+            self.shared.size = rect.size();
         }
     }
 
@@ -950,6 +1034,6 @@ pub fn run_window(shared: &mut Shared) -> eframe::Result {
         run_and_return: true,
         ..Default::default()
     };
-    let result = eframe::run_native("ponos", options, Box::new(|cc| Ok(Box::new(PonosApp::new(cc, shared)))));
-    result
+
+    eframe::run_native("ponos", options, Box::new(|cc| Ok(Box::new(PonosApp::new(cc, shared)))))
 }

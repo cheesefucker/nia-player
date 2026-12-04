@@ -46,7 +46,13 @@ pub fn icon_button(ui: &mut Ui, view: &View, icon: &str, size: f32, active: bool
 
 pub fn pill(ui: &mut Ui, view: &View, icon: &str, label: &str, primary: bool) -> Response {
     let font = FontId::proportional(13.5);
-    let text = if icon.is_empty() { label.to_string() } else if label.is_empty() { icon.to_string() } else { format!("{icon}  {label}") };
+    let text = if icon.is_empty() {
+        label.to_string()
+    } else if label.is_empty() {
+        icon.to_string()
+    } else {
+        format!("{icon}  {label}")
+    };
     let color = if primary { view.palette.on_accent } else { view.palette.text };
     let galley = ui.painter().layout_no_wrap(text, font, color);
     let size = vec2(galley.size().x + 28.0, 36.0);
@@ -154,18 +160,34 @@ pub fn card(ui: &mut Ui, view: &mut View, url: Option<&str>, title: &str, subtit
                 let hovered = ui.rect_contains_pointer(button);
                 let fill = if hovered { theme::mix_colors(view.palette.accent, view.palette.text, 0.85) } else { view.palette.accent };
                 ui.painter().circle_filled(center, 20.0, fill);
-                ui.painter().text(center + vec2(1.0, 0.0), Align2::CENTER_CENTER, egui_phosphor::fill::PLAY, FontId::new(18.0, FontFamily::Name(ICONS.into())), view.palette.on_accent);
+                ui.painter().text(
+                    center + vec2(1.0, 0.0),
+                    Align2::CENTER_CENTER,
+                    egui_phosphor::fill::PLAY,
+                    FontId::new(18.0, FontFamily::Name(ICONS.into())),
+                    view.palette.on_accent,
+                );
                 play = hovered && response.clicked();
             }
         }
         let text_x = if round { rect.center().x } else { rect.left() };
         let align = if round { Align2::CENTER_TOP } else { Align2::LEFT_TOP };
         let name = elided(ui, title, FontId::proportional(13.5), view.palette.text, width);
-        let name_pos = align.align_size_within_rect(name.size(), Rect::from_min_size(pos2(text_x - if round { width / 2.0 } else { 0.0 }, image.bottom() + 8.0), vec2(width, 18.0))).min;
+        let name_pos = align
+            .align_size_within_rect(
+                name.size(),
+                Rect::from_min_size(pos2(text_x - if round { width / 2.0 } else { 0.0 }, image.bottom() + 8.0), vec2(width, 18.0)),
+            )
+            .min;
         ui.painter().galley(name_pos, name, view.palette.text);
         if !subtitle.is_empty() {
             let sub = elided(ui, subtitle, FontId::proportional(12.0), view.palette.subtext0, width);
-            let sub_pos = align.align_size_within_rect(sub.size(), Rect::from_min_size(pos2(text_x - if round { width / 2.0 } else { 0.0 }, image.bottom() + 27.0), vec2(width, 16.0))).min;
+            let sub_pos = align
+                .align_size_within_rect(
+                    sub.size(),
+                    Rect::from_min_size(pos2(text_x - if round { width / 2.0 } else { 0.0 }, image.bottom() + 27.0), vec2(width, 16.0)),
+                )
+                .min;
             ui.painter().galley(sub_pos, sub, view.palette.subtext0);
         }
     }
@@ -297,7 +319,11 @@ pub fn track_list(ui: &mut Ui, view: &mut View, tracks: &[Track], columns: Track
         let duration = format_duration(track.duration);
         let duration_galley = painter.layout_no_wrap(duration, FontId::proportional(12.5), view.palette.subtext0);
         let right = rect.right() - 12.0;
-        painter.galley(pos2(right - duration_galley.size().x, rect.center().y - duration_galley.size().y / 2.0), duration_galley.clone(), view.palette.subtext0);
+        painter.galley(
+            pos2(right - duration_galley.size().x, rect.center().y - duration_galley.size().y / 2.0),
+            duration_galley.clone(),
+            view.palette.subtext0,
+        );
         let mut text_right = right - duration_galley.size().x - 16.0;
         if track.is_youtube() {
             let badge = painter.layout_no_wrap("YT".into(), FontId::new(10.0, FontFamily::Name("bold".into())), Color32::from_rgb(0xf3, 0x8b, 0xa8));
@@ -379,9 +405,7 @@ pub fn text_input(ui: &mut Ui, view: &View, text: &mut String, hint: &str, width
         .corner_radius(CornerRadius::same(10))
         .inner_margin(egui::Margin::symmetric(12, 3))
         .stroke(Stroke::new(1.0, view.palette.surface0))
-        .show(ui, |ui| {
-            ui.add(egui::TextEdit::singleline(text).hint_text(hint).frame(egui::Frame::new()).desired_width(width).align(Align2::LEFT_CENTER))
-        })
+        .show(ui, |ui| ui.add(egui::TextEdit::singleline(text).hint_text(hint).frame(egui::Frame::new()).desired_width(width).align(Align2::LEFT_CENTER)))
         .inner
 }
 
@@ -391,19 +415,17 @@ pub fn password_input(ui: &mut Ui, view: &View, text: &mut String, hint: &str, w
         .corner_radius(CornerRadius::same(10))
         .inner_margin(egui::Margin::symmetric(12, 3))
         .stroke(Stroke::new(1.0, view.palette.surface0))
-        .show(ui, |ui| ui.add(egui::TextEdit::singleline(text).hint_text(hint).password(true).frame(egui::Frame::new()).desired_width(width).align(Align2::LEFT_CENTER)))
+        .show(ui, |ui| {
+            ui.add(egui::TextEdit::singleline(text).hint_text(hint).password(true).frame(egui::Frame::new()).desired_width(width).align(Align2::LEFT_CENTER))
+        })
         .inner
 }
 
 pub fn panel(ui: &mut Ui, palette: crate::theme::Palette, add: impl FnOnce(&mut Ui)) {
-    egui::Frame::new()
-        .fill(palette.elevated())
-        .corner_radius(CornerRadius::same(12))
-        .inner_margin(egui::Margin::same(16))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            add(ui);
-        });
+    egui::Frame::new().fill(palette.elevated()).corner_radius(CornerRadius::same(12)).inner_margin(egui::Margin::same(16)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        add(ui);
+    });
 }
 
 pub fn progress(ui: &mut Ui, view: &View, fraction: f32, width: f32) {

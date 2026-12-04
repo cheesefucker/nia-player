@@ -26,10 +26,10 @@ fn main() {
     let hidden = arguments.iter().any(|argument| argument == "--hidden");
     let restarted = arguments.iter().any(|argument| argument == "--restarted");
     let command = control_command(&arguments);
-    if let Some(command) = &command {
-        if shell::send_command(command) {
-            return;
-        }
+    if let Some(command) = &command
+        && shell::send_command(command)
+    {
+        return;
     }
     let signals = Signals::default();
     let started = Instant::now();
@@ -73,10 +73,10 @@ fn main() {
         show_queue: false,
         size: egui::Vec2::ZERO,
     };
-    if let Some(command) = command {
-        if let Some(route) = command.strip_prefix("open ").and_then(ui::parse_route) {
-            shared.route = route;
-        }
+    if let Some(command) = command
+        && let Some(route) = command.strip_prefix("open ").and_then(ui::parse_route)
+    {
+        shared.route = route;
     }
     loop {
         if visible {

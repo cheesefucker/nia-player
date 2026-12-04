@@ -100,12 +100,12 @@ impl DesktopConfig {
 
 pub fn bundled(name: &str) -> String {
     let file = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
-    if let Ok(executable) = std::env::current_exe() {
-        if let Some(directory) = executable.parent() {
-            for candidate in [directory.join(&file), directory.join("bin").join(&file)] {
-                if candidate.is_file() {
-                    return candidate.to_string_lossy().into_owned();
-                }
+    if let Ok(executable) = std::env::current_exe()
+        && let Some(directory) = executable.parent()
+    {
+        for candidate in [directory.join(&file), directory.join("bin").join(&file)] {
+            if candidate.is_file() {
+                return candidate.to_string_lossy().into_owned();
             }
         }
     }

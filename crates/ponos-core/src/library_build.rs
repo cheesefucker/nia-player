@@ -50,20 +50,16 @@ const PROTECTED_NAMES: [&str; 28] = [
 const FEAT_WORDS: &str = r"(?:feat\.?|ft\.?|featuring|при\s+уч\.?|при\s+участии|w/)";
 const EDITION_WORDS: &str = r"remaster|remastered|deluxe|edition|anniversary|digital master|expanded|reissue|re-issue|maxicut|bonus|version|mono|stereo|explicit|clean|special|collector|lp|vinyl|hi-?res|24[ -/]?bit|24[ -/]96|flac|mp3|web|cd\d?|disc \d|pbthal|pressing|limited|super|legacy|restored|\d{4}";
 
-static CREDIT_SPLIT_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\s*(?:,|;|\s&\s|\s\+\s|\s/\s|\s(?:feat\.?|ft\.?|featuring|при\s+уч\.?|при\s+участии|x|×|vs\.?|with)\s)\s*").unwrap()
-});
-static TITLE_FEAT_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(&format!(r"(?i)\(\s*{FEAT_WORDS}\s+((?:[^()\[\]]|\[[^\]]*\])+)\)|\[\s*{FEAT_WORDS}\s+([^\[\]]+)\]")).unwrap()
-});
+static CREDIT_SPLIT_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\s*(?:,|;|\s&\s|\s\+\s|\s/\s|\s(?:feat\.?|ft\.?|featuring|при\s+уч\.?|при\s+участии|x|×|vs\.?|with)\s)\s*").unwrap());
+static TITLE_FEAT_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(&format!(r"(?i)\(\s*{FEAT_WORDS}\s+((?:[^()\[\]]|\[[^\]]*\])+)\)|\[\s*{FEAT_WORDS}\s+([^\[\]]+)\]")).unwrap());
 static INNER_BRACKETS_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s*\[[^\]]*\]").unwrap());
 static DISTINCT_WORDS_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(?:live|demo|remix|rmx|mix|acoustic|instrumental|edit|take|session|rehearsal|reprise|cover|karaoke|sped up|slowed|nightcore|a cappella|acapella|unplugged|orchestral|piano|radio)\b|верси|ремикс|лайв|концерт|акустик|инструментал|демо|минус").unwrap()
 });
-static EDITION_BRACKET_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(&format!(r"(?i)\s*[\(\[][^\)\]]*\b(?:{EDITION_WORDS})\b[^\)\]]*[\)\]]")).unwrap());
-static EDITION_SUFFIX_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(&format!(r"(?i)\s+[-–:]\s+[^-–:]*\b(?:{EDITION_WORDS})\b[^-–:]*$")).unwrap());
+static EDITION_BRACKET_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"(?i)\s*[\(\[][^\)\]]*\b(?:{EDITION_WORDS})\b[^\)\]]*[\)\]]")).unwrap());
+static EDITION_SUFFIX_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"(?i)\s+[-–:]\s+[^-–:]*\b(?:{EDITION_WORDS})\b[^-–:]*$")).unwrap());
 static NON_WORD_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\W_]+").unwrap());
 
 pub fn compact(text: &str) -> String {
@@ -470,7 +466,20 @@ pub fn rebuild(conn: &mut Connection) -> anyhow::Result<Value> {
                 tx.execute(
                     "INSERT INTO albums (title, artist_id, artist_credit, year, dir, group_key, quality, mb_release_id,
                      mb_release_group_id, search, key, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    params![draft.title, primary_id, credit, draft.year, draft.dir, draft.group_key, draft.quality, release_id, group_id, search, draft.key, draft.added_at],
+                    params![
+                        draft.title,
+                        primary_id,
+                        credit,
+                        draft.year,
+                        draft.dir,
+                        draft.group_key,
+                        draft.quality,
+                        release_id,
+                        group_id,
+                        search,
+                        draft.key,
+                        draft.added_at
+                    ],
                 )?;
                 tx.last_insert_rowid()
             }
@@ -555,9 +564,7 @@ pub fn rebuild(conn: &mut Connection) -> anyhow::Result<Value> {
                     }
                     let head = cluster[0];
                     let close = match (head.duration, track.duration) {
-                        (Some(first), Some(second)) => {
-                            (first - second).abs() <= DUPLICATE_DURATION_TOLERANCE.max(DUPLICATE_DURATION_RATIO * first.max(second))
-                        }
+                        (Some(first), Some(second)) => (first - second).abs() <= DUPLICATE_DURATION_TOLERANCE.max(DUPLICATE_DURATION_RATIO * first.max(second)),
                         _ => true,
                     };
                     if close {
@@ -613,9 +620,8 @@ pub fn rebuild(conn: &mut Connection) -> anyhow::Result<Value> {
 }
 
 pub fn library_index(conn: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
-    let mut statement = conn.prepare(
-        "SELECT a.title, ar.name FROM albums a JOIN album_artists aa ON aa.album_id = a.id JOIN artists ar ON ar.id = aa.artist_id",
-    )?;
+    let mut statement =
+        conn.prepare("SELECT a.title, ar.name FROM albums a JOIN album_artists aa ON aa.album_id = a.id JOIN artists ar ON ar.id = aa.artist_id")?;
     let mapped = statement.query_map([], |row| {
         let title: String = row.get(0)?;
         let name: String = row.get(1)?;

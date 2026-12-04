@@ -85,10 +85,7 @@ pub struct Player {
 
 impl Player {
     pub fn new(api: Api, ffmpeg: String, state_path: std::path::PathBuf) -> Player {
-        let mut state: PlayerState = std::fs::read(&state_path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
+        let mut state: PlayerState = std::fs::read(&state_path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
         if state.quality.is_empty() {
             state.quality = "original".into();
         }
@@ -124,10 +121,7 @@ impl Player {
         let player = Player { inner };
         player.start_output();
         let supervisor = player.clone();
-        std::thread::Builder::new()
-            .name("player".into())
-            .spawn(move || supervisor.supervise())
-            .expect("player thread");
+        std::thread::Builder::new().name("player".into()).spawn(move || supervisor.supervise()).expect("player thread");
         player
     }
 
@@ -189,7 +183,7 @@ impl Player {
         let inner = self.inner.clone();
         let channels = config.channels as usize;
         let stream = device.build_output_stream(
-            config.clone(),
+            *config,
             move |output: &mut [T], _: &cpal::OutputCallbackInfo| {
                 let mut audio = inner.audio.lock();
                 if audio.paused || audio.samples.is_empty() {
@@ -303,10 +297,7 @@ impl Player {
         Self::bump(state);
         let player = self.clone();
         let start = state.offset;
-        std::thread::Builder::new()
-            .name("decoder".into())
-            .spawn(move || player.decode(generation, url, start))
-            .expect("decoder thread");
+        std::thread::Builder::new().name("decoder".into()).spawn(move || player.decode(generation, url, start)).expect("decoder thread");
         self.repaint();
     }
 
@@ -378,7 +369,7 @@ impl Player {
                 cancelled = true;
                 break;
             }
-            audio.samples.extend(bytes[..whole].chunks_exact(4).map(|chunk| f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]])));
+            audio.samples.extend(bytes[..whole].as_chunks::<4>().0.iter().map(|chunk| f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]])));
             audio.produced += (whole / 4 / channels) as u64;
         }
         if cancelled {

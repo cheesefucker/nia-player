@@ -155,9 +155,7 @@ fn run(force: bool) -> anyhow::Result<()> {
              WHERE a.key NOT IN (SELECT album_key FROM mb_cache WHERE status != 'error')
              GROUP BY a.id ORDER BY a.added_at DESC",
         )?;
-        let mapped = statement.query_map([], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get::<_, Option<String>>(2)?.unwrap_or_default(), row.get(3)?))
-        })?;
+        let mapped = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get::<_, Option<String>>(2)?.unwrap_or_default(), row.get(3)?)))?;
         mapped.collect::<rusqlite::Result<_>>()?
     };
     STATUS.lock().total = pending.len();

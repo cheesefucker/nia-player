@@ -149,7 +149,8 @@ fn write_track(conn: &rusqlite::Connection, file: &FsPath, meta: &UploadMeta) ->
     album_artist = info.album_artist.clone().or(album_artist);
     let title = title.unwrap_or_else(|| file.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default());
     let artist = artist.unwrap_or_else(|| UNKNOWN_ARTIST.to_string());
-    let album = album.unwrap_or_else(|| file.parent().and_then(|parent| parent.file_name()).map(|name| name.to_string_lossy().into_owned()).unwrap_or_default());
+    let album =
+        album.unwrap_or_else(|| file.parent().and_then(|parent| parent.file_name()).map(|name| name.to_string_lossy().into_owned()).unwrap_or_default());
     let album_artist = album_artist.unwrap_or_else(|| artist.clone());
     let duration = info.duration.or(meta.duration);
     let format = file.extension().map(|ext| ext.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -165,8 +166,25 @@ fn write_track(conn: &rusqlite::Connection, file: &FsPath, meta: &UploadMeta) ->
                  album_dir, year, track_no, disc_no, duration, format, bitrate, sample_rate, bit_depth, search,
                  path, added_at) VALUES (?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 rusqlite::params![
-                    path, mtime, stats.len() as i64, title, artist, album, album_artist, dir, meta.year, meta.track_no, meta.disc_no,
-                    duration, format, info.bitrate, info.sample_rate, info.bit_depth, search, path, now()
+                    path,
+                    mtime,
+                    stats.len() as i64,
+                    title,
+                    artist,
+                    album,
+                    album_artist,
+                    dir,
+                    meta.year,
+                    meta.track_no,
+                    meta.disc_no,
+                    duration,
+                    format,
+                    info.bitrate,
+                    info.sample_rate,
+                    info.bit_depth,
+                    search,
+                    path,
+                    now()
                 ],
             )?;
             Ok(conn.last_insert_rowid())
@@ -177,8 +195,23 @@ fn write_track(conn: &rusqlite::Connection, file: &FsPath, meta: &UploadMeta) ->
                  album_dir = ?, year = ?, track_no = ?, disc_no = ?, duration = ?, format = ?, bitrate = ?,
                  sample_rate = ?, bit_depth = ?, search = ? WHERE id = ?",
                 rusqlite::params![
-                    mtime, stats.len() as i64, title, artist, album, album_artist, dir, meta.year, meta.track_no, meta.disc_no,
-                    duration, format, info.bitrate, info.sample_rate, info.bit_depth, search, id
+                    mtime,
+                    stats.len() as i64,
+                    title,
+                    artist,
+                    album,
+                    album_artist,
+                    dir,
+                    meta.year,
+                    meta.track_no,
+                    meta.disc_no,
+                    duration,
+                    format,
+                    info.bitrate,
+                    info.sample_rate,
+                    info.bit_depth,
+                    search,
+                    id
                 ],
             )?;
             Ok(id)

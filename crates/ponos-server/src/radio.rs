@@ -24,9 +24,8 @@ use crate::library::{TRACK_COLUMNS, TRACK_FROM};
 const PASS_HEADERS: [&str; 4] = ["content-length", "content-range", "accept-ranges", "content-type"];
 const IMAGE_HOSTS: [&str; 3] = [".googleusercontent.com", ".ytimg.com", ".ggpht.com"];
 
-static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
-    reqwest::Client::builder().connect_timeout(Duration::from_secs(30)).read_timeout(Duration::from_secs(60)).build().expect("http client")
-});
+static HTTP: LazyLock<reqwest::Client> =
+    LazyLock::new(|| reqwest::Client::builder().connect_timeout(Duration::from_secs(30)).read_timeout(Duration::from_secs(60)).build().expect("http client"));
 
 pub fn routes() -> Router {
     Router::new()
@@ -144,10 +143,7 @@ struct YoutubeDownloadRequest {
 }
 
 async fn youtube_download(Json(request): Json<YoutubeDownloadRequest>) -> ApiResult {
-    json(move || {
-        Ok(Value::Object(youtube::download(&request.video_id, &request.title, &request.artist, &request.album, request.thumbnail.as_deref())?))
-    })
-    .await
+    json(move || Ok(Value::Object(youtube::download(&request.video_id, &request.title, &request.artist, &request.album, request.thumbnail.as_deref())?))).await
 }
 
 #[derive(Deserialize)]
@@ -173,9 +169,9 @@ async fn ytm_album(Path(id): Path<String>) -> ApiResult {
 
 async fn ytm_album_download(Path(id): Path<String>) -> ApiResult {
     json(move || {
-        youtube::download_album(&id).map(Value::Object).map_err(|error| {
-            if error.downcast_ref::<ponos_core::BadRequest>().is_some() { ApiError::from(error) } else { upstream(error) }
-        })
+        youtube::download_album(&id)
+            .map(Value::Object)
+            .map_err(|error| if error.downcast_ref::<ponos_core::BadRequest>().is_some() { ApiError::from(error) } else { upstream(error) })
     })
     .await
 }

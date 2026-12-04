@@ -142,10 +142,8 @@ fn release_groups(mbid: &str) -> anyhow::Result<Vec<Value>> {
     let mut groups = Vec::new();
     let mut offset = 0;
     while offset < MAX_RELEASE_GROUPS {
-        let data = musicbrainz::get_json(
-            "release-group",
-            &[("artist", mbid.to_string()), ("limit", BROWSE_LIMIT.to_string()), ("offset", offset.to_string())],
-        )?;
+        let data =
+            musicbrainz::get_json("release-group", &[("artist", mbid.to_string()), ("limit", BROWSE_LIMIT.to_string()), ("offset", offset.to_string())])?;
         let page = data["release-groups"].as_array().cloned().unwrap_or_default();
         for group in &page {
             groups.push(json!({
@@ -194,10 +192,7 @@ fn read(mbid: &str) -> Option<(f64, Value)> {
 
 fn store(mbid: &str, data: &Value) {
     if let Ok(conn) = db::connect() {
-        let _ = conn.execute(
-            "INSERT OR REPLACE INTO artist_info (mbid, fetched_at, data) VALUES (?, ?, ?)",
-            params![mbid, now(), data.to_string()],
-        );
+        let _ = conn.execute("INSERT OR REPLACE INTO artist_info (mbid, fetched_at, data) VALUES (?, ?, ?)", params![mbid, now(), data.to_string()]);
     }
 }
 
@@ -253,10 +248,10 @@ pub fn cover(release_group_id: &str) -> Option<Vec<u8>> {
     if let Ok(data) = std::fs::read(&path) {
         return Some(data);
     }
-    if let Some(age) = crate::files::age_seconds(&missing) {
-        if age < MISSING_COVER_TTL {
-            return None;
-        }
+    if let Some(age) = crate::files::age_seconds(&missing)
+        && age < MISSING_COVER_TTL
+    {
+        return None;
     }
     let url = format!("https://coverartarchive.org/release-group/{release_group_id}/front-250");
     match client().get(url).send() {

@@ -38,7 +38,9 @@ fn decode_text(data: &[u8]) -> Option<String> {
                 _ => (body, encoding == 2),
             };
             let units: Vec<u16> = body
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|pair| if big_endian { u16::from_be_bytes([pair[0], pair[1]]) } else { u16::from_le_bytes([pair[0], pair[1]]) })
                 .collect();
             String::from_utf16_lossy(&units)
@@ -66,7 +68,11 @@ fn fallback_id3(path: &Path, info: &mut AudioInfo) {
         if id[0] == 0 || !id.iter().all(|byte| byte.is_ascii_alphanumeric()) {
             break;
         }
-        let frame_size = if major >= 4 { syncsafe(&tag[position + 4..position + 8]) } else { u32::from_be_bytes([tag[position + 4], tag[position + 5], tag[position + 6], tag[position + 7]]) as usize };
+        let frame_size = if major >= 4 {
+            syncsafe(&tag[position + 4..position + 8])
+        } else {
+            u32::from_be_bytes([tag[position + 4], tag[position + 5], tag[position + 6], tag[position + 7]]) as usize
+        };
         let start = position + 10;
         let end = (start + frame_size).min(tag.len());
         let value = decode_text(&tag[start..end]);

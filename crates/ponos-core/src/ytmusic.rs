@@ -49,10 +49,8 @@ fn visitor_id() -> String {
 
 fn request(endpoint: &str, body: Value) -> anyhow::Result<Value> {
     let mut payload = body.as_object().cloned().unwrap_or_default();
-    payload.insert(
-        "context".into(),
-        json!({"client": {"clientName": "WEB_REMIX", "clientVersion": format!("1.{}.01.00", civil_date()), "hl": "en"}, "user": {}}),
-    );
+    payload
+        .insert("context".into(), json!({"client": {"clientName": "WEB_REMIX", "clientVersion": format!("1.{}.01.00", civil_date()), "hl": "en"}, "user": {}}));
     let response = client()
         .post(format!("{BASE_API}{endpoint}?alt=json"))
         .header("User-Agent", USER_AGENT)
@@ -350,7 +348,9 @@ fn carousel_section(shelf: &Value) -> Value {
     let endpoint = if endpoint.is_null() { header["moreContentButton"]["buttonRenderer"]["navigationEndpoint"]["browseEndpoint"].clone() } else { endpoint };
     let results: Vec<Value> = shelf["contents"]
         .as_array()
-        .map(|items| items.iter().filter(|item| !item["musicTwoRowItemRenderer"].is_null()).map(|item| two_row_item(&item["musicTwoRowItemRenderer"])).collect())
+        .map(|items| {
+            items.iter().filter(|item| !item["musicTwoRowItemRenderer"].is_null()).map(|item| two_row_item(&item["musicTwoRowItemRenderer"])).collect()
+        })
         .unwrap_or_default();
     json!({"browseId": endpoint["browseId"], "params": endpoint["params"], "results": results})
 }
@@ -364,10 +364,7 @@ pub fn artist(channel_id: &str) -> anyhow::Result<Value> {
     result.insert("description".into(), if description.is_empty() { Value::Null } else { Value::String(description) });
     result.insert("thumbnails".into(), thumbnails(&header["thumbnail"]));
     let listeners = text_of(&header["monthlyListenerCount"]);
-    result.insert(
-        "monthlyListeners".into(),
-        listeners.split_whitespace().next().map(|count| Value::String(count.to_string())).unwrap_or(Value::Null),
-    );
+    result.insert("monthlyListeners".into(), listeners.split_whitespace().next().map(|count| Value::String(count.to_string())).unwrap_or(Value::Null));
     let sections = first(&data["contents"], "sectionListRenderer").and_then(|list| list["contents"].as_array().cloned()).unwrap_or_default();
     for section in &sections {
         if let Some(shelf) = section.get("musicShelfRenderer") {

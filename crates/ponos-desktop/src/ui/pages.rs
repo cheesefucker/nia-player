@@ -9,7 +9,8 @@ use super::widgets::{self, TrackColumns};
 use super::{Action, Route, View};
 use crate::api::{
     Album, AlbumDetails, Api, Artist, ArtistDetails, ArtistExternal, ArtistTop, Download, Fetch, MbStatus, ScanStatus, SearchResult, SoulseekSearch,
-    SourcesStatus, Track, YtmAlbum, YtmAlbumCard, YtmArtist, YtmArtistCard, YtmSearch, encode, format_bytes, format_duration, format_long_duration, remote_image,
+    SourcesStatus, Track, YtmAlbum, YtmAlbumCard, YtmArtist, YtmArtistCard, YtmSearch, encode, format_bytes, format_duration, format_long_duration,
+    remote_image,
 };
 use crate::config::DesktopConfig;
 use crate::theme;
@@ -238,13 +239,7 @@ impl HomePage {
             if let Some(stats) = view.library.stats.get() {
                 ui.label(widgets::muted(
                     view,
-                    format!(
-                        "{} артистов · {} альбомов · {} треков · {}",
-                        stats.artists,
-                        stats.albums,
-                        stats.tracks,
-                        format_long_duration(stats.duration)
-                    ),
+                    format!("{} артистов · {} альбомов · {} треков · {}", stats.artists, stats.albums, stats.tracks, format_long_duration(stats.duration)),
                 ));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -501,7 +496,9 @@ impl AlbumsPage {
         ui.horizontal(|ui| {
             widgets::title(ui, "Альбомы");
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                for (sort, label) in [(AlbumSort::Year, "по году"), (AlbumSort::Artist, "по артисту"), (AlbumSort::Title, "по названию"), (AlbumSort::Added, "новые")] {
+                for (sort, label) in
+                    [(AlbumSort::Year, "по году"), (AlbumSort::Artist, "по артисту"), (AlbumSort::Title, "по названию"), (AlbumSort::Added, "новые")]
+                {
                     if widgets::chip(ui, view, label, self.sort == sort).clicked() {
                         self.sort = sort;
                     }
@@ -686,10 +683,10 @@ impl ArtistPage {
                     if key.is_empty() {
                         continue;
                     }
-                    if let Some(track) = tracks.iter().find(|track| title_key(&track.title) == key) {
-                        if seen.insert(track.id) {
-                            ranked.push((rank, track.clone()));
-                        }
+                    if let Some(track) = tracks.iter().find(|track| title_key(&track.title) == key)
+                        && seen.insert(track.id)
+                    {
+                        ranked.push((rank, track.clone()));
                     }
                 }
                 ranked.sort_by_key(|(rank, _)| *rank);
@@ -758,12 +755,12 @@ impl ArtistPage {
                 self.bio_open = true;
             }
         }
-        if let Some(tracks) = self.popular.as_ref().and_then(|fetch| fetch.get()) {
-            if !tracks.is_empty() {
-                widgets::heading(ui, "Популярное");
-                let top: Vec<Track> = tracks.iter().take(10).cloned().collect();
-                widgets::track_list(ui, view, &top, TrackColumns { cover: true, album: true, numbers: false });
-            }
+        if let Some(tracks) = self.popular.as_ref().and_then(|fetch| fetch.get())
+            && !tracks.is_empty()
+        {
+            widgets::heading(ui, "Популярное");
+            let top: Vec<Track> = tracks.iter().take(10).cloned().collect();
+            widgets::track_list(ui, view, &top, TrackColumns { cover: true, album: true, numbers: false });
         }
         if !details.albums.is_empty() {
             widgets::heading(ui, "Альбомы");
@@ -841,10 +838,10 @@ impl YtmArtistPage {
                     if widgets::pill(ui, view, icons::PLAY, "Играть", true).clicked() && !artist.songs.is_empty() {
                         view.actions.push(Action::Play(artist.songs.clone(), 0));
                     }
-                    if let Some(first) = artist.songs.first() {
-                        if widgets::pill(ui, view, icons::RADIO, "Радио", false).clicked() {
-                            view.actions.push(Action::Radio(first.clone()));
-                        }
+                    if let Some(first) = artist.songs.first()
+                        && widgets::pill(ui, view, icons::RADIO, "Радио", false).clicked()
+                    {
+                        view.actions.push(Action::Radio(first.clone()));
                     }
                 });
             });
@@ -1171,7 +1168,14 @@ impl SettingsPage {
             let soulseek = self.sources.get().and_then(|sources| sources.soulseek);
             match &soulseek {
                 Some(status) if status.ok && status.logged_in == Some(true) => {
-                    ui.label(RichText::new(format!("{} подключено{}", icons::CHECK, status.username.as_ref().map(|name| format!(" как {name}")).unwrap_or_default())).color(view.palette.accent));
+                    ui.label(
+                        RichText::new(format!(
+                            "{} подключено{}",
+                            icons::CHECK,
+                            status.username.as_ref().map(|name| format!(" как {name}")).unwrap_or_default()
+                        ))
+                        .color(view.palette.accent),
+                    );
                     if widgets::pill(ui, view, icons::PLUG, "Отключиться", false).clicked() {
                         view.actions.push(Action::Background(Box::new(|api: &Api| {
                             let _: serde_json::Value = api.post("/api/soulseek/disconnect", None)?;
@@ -1227,18 +1231,18 @@ impl SettingsPage {
             } else {
                 setting_row(ui, view, label_width, "Папка с музыкой", |ui| {
                     widgets::text_input(ui, view, &mut self.draft.music_dir, "/home/user/Music", field_width);
-                    if widgets::icon_button(ui, view, icons::FOLDER_OPEN, 17.0, false).clicked() {
-                        if let Some(folder) = rfd::FileDialog::new().set_directory(&self.draft.music_dir).pick_folder() {
-                            self.draft.music_dir = folder.to_string_lossy().into_owned();
-                        }
+                    if widgets::icon_button(ui, view, icons::FOLDER_OPEN, 17.0, false).clicked()
+                        && let Some(folder) = rfd::FileDialog::new().set_directory(&self.draft.music_dir).pick_folder()
+                    {
+                        self.draft.music_dir = folder.to_string_lossy().into_owned();
                     }
                 });
                 setting_row(ui, view, label_width, "Папка загрузок", |ui| {
                     widgets::text_input(ui, view, &mut self.draft.downloads_dir, "", field_width);
-                    if widgets::icon_button(ui, view, icons::FOLDER_OPEN, 17.0, false).clicked() {
-                        if let Some(folder) = rfd::FileDialog::new().set_directory(&self.draft.downloads_dir).pick_folder() {
-                            self.draft.downloads_dir = folder.to_string_lossy().into_owned();
-                        }
+                    if widgets::icon_button(ui, view, icons::FOLDER_OPEN, 17.0, false).clicked()
+                        && let Some(folder) = rfd::FileDialog::new().set_directory(&self.draft.downloads_dir).pick_folder()
+                    {
+                        self.draft.downloads_dir = folder.to_string_lossy().into_owned();
                     }
                 });
                 setting_row(ui, view, label_width, "Порт", |ui| {
@@ -1266,11 +1270,11 @@ impl SettingsPage {
             ui.checkbox(&mut self.draft.close_to_tray, "Закрытие окна сворачивает в трей (музыка продолжает играть)");
             ui.checkbox(&mut self.draft.start_hidden, "Запускать свёрнутым в трей");
             ui.checkbox(&mut self.draft.cover_theme, "Цвета интерфейса по обложке");
-            if ui.checkbox(&mut self.autostart, "Запускать вместе с системой").changed() {
-                if let Err(error) = crate::shell::set_autostart(self.autostart) {
-                    view.actions.push(Action::Toast(format!("Автозапуск: {error}")));
-                    self.autostart = crate::shell::autostart_enabled();
-                }
+            if ui.checkbox(&mut self.autostart, "Запускать вместе с системой").changed()
+                && let Err(error) = crate::shell::set_autostart(self.autostart)
+            {
+                view.actions.push(Action::Toast(format!("Автозапуск: {error}")));
+                self.autostart = crate::shell::autostart_enabled();
             }
         });
 

@@ -38,9 +38,8 @@ fn fetch(conn: &rusqlite::Connection, id: i64) -> anyhow::Result<Map<String, Val
 
 pub fn create(source: &str, reference: &str, title: &str, meta: Value) -> anyhow::Result<Map<String, Value>> {
     let conn = db::connect()?;
-    let existing: Option<(i64, String)> = conn
-        .query_row("SELECT id, status FROM downloads WHERE source = ? AND ref = ?", [source, reference], |row| Ok((row.get(0)?, row.get(1)?)))
-        .ok();
+    let existing: Option<(i64, String)> =
+        conn.query_row("SELECT id, status FROM downloads WHERE source = ? AND ref = ?", [source, reference], |row| Ok((row.get(0)?, row.get(1)?))).ok();
     if let Some((id, status)) = existing {
         if status == "error" {
             conn.execute("UPDATE downloads SET status = 'queued', error = NULL, progress = 0 WHERE id = ?", [id])?;

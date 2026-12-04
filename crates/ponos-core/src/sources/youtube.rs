@@ -6,10 +6,10 @@ use std::sync::LazyLock;
 
 use lofty::config::WriteOptions;
 
+use lofty::file::AudioFile;
 use lofty::ogg::tag::VorbisComments;
 use lofty::ogg::{OggPictureStorage, OpusFile};
 use lofty::picture::{MimeType, Picture, PictureType};
-use lofty::file::AudioFile;
 use parking_lot::Mutex;
 use regex::Regex;
 use rusqlite::Connection;
@@ -141,10 +141,10 @@ pub fn find_video_id(title: &str, artist: &str) -> anyhow::Result<Option<String>
     let results = ytmusic::search(&format!("{artist} {}", display_title(title)), "songs", 5)?;
     let title_key = clean_title(title);
     for result in &results {
-        if clean_title(result["title"].as_str().unwrap_or("")) == title_key {
-            if let Some(id) = result["videoId"].as_str() {
-                return Ok(Some(id.to_string()));
-            }
+        if clean_title(result["title"].as_str().unwrap_or("")) == title_key
+            && let Some(id) = result["videoId"].as_str()
+        {
+            return Ok(Some(id.to_string()));
         }
     }
     Ok(results.first().and_then(|result| result["videoId"].as_str()).map(str::to_string))
@@ -178,15 +178,12 @@ fn yt_dlp() -> Command {
 }
 
 pub fn resolve_stream(video_id: &str) -> anyhow::Result<StreamInfo> {
-    if let Some((expires, info)) = URL_CACHE.lock().get(video_id) {
-        if *expires > now() {
-            return Ok(info.clone());
-        }
+    if let Some((expires, info)) = URL_CACHE.lock().get(video_id)
+        && *expires > now()
+    {
+        return Ok(info.clone());
     }
-    let output = yt_dlp()
-        .args(["-j", "--skip-download", "-f", STREAM_FORMAT])
-        .arg(format!("https://music.youtube.com/watch?v={video_id}"))
-        .output()?;
+    let output = yt_dlp().args(["-j", "--skip-download", "-f", STREAM_FORMAT]).arg(format!("https://music.youtube.com/watch?v={video_id}")).output()?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         anyhow::bail!("{}", stderr.lines().last().unwrap_or("yt-dlp failed"));
@@ -259,7 +256,17 @@ fn fetch_audio(video_id: &str, target_dir: &Path, base_name: &str, on_progress: 
     std::fs::create_dir_all(target_dir)?;
     let template = target_dir.join(format!("{base_name}.%(ext)s"));
     let mut child = yt_dlp()
-        .args(["-f", "bestaudio[acodec=opus]/bestaudio", "-x", "--audio-format", "opus", "--newline", "--progress-template", "download:PONOS %(progress)j", "-o"])
+        .args([
+            "-f",
+            "bestaudio[acodec=opus]/bestaudio",
+            "-x",
+            "--audio-format",
+            "opus",
+            "--newline",
+            "--progress-template",
+            "download:PONOS %(progress)j",
+            "-o",
+        ])
         .arg(&template)
         .arg(format!("https://music.youtube.com/watch?v={video_id}"))
         .stdout(Stdio::piped())
@@ -301,22 +308,22 @@ fn primary(artist: &str) -> String {
 
 pub fn download(video_id: &str, title: &str, artist: &str, album: &str, thumbnail: Option<&str>) -> anyhow::Result<Map<String, Value>> {
     let shown = display_title(title);
-    let record = downloads::create(
-        SOURCE,
-        video_id,
-        &format!("{artist} — {shown}"),
-        json!({"title": title, "artist": artist, "album": album, "thumbnail": thumbnail}),
-    )?;
+    let record =
+        downloads::create(SOURCE, video_id, &format!("{artist} — {shown}"), json!({"title": title, "artist": artist, "album": album, "thumbnail": thumbnail}))?;
     if record["status"].as_str() == Some("queued") {
         let id = record["id"].as_i64().unwrap_or(0);
-        let (video_id, title, artist, album, thumbnail) = (video_id.to_string(), title.to_string(), artist.to_string(), album.to_string(), thumbnail.map(str::to_string));
+        let (video_id, title, artist, album, thumbnail) =
+            (video_id.to_string(), title.to_string(), artist.to_string(), album.to_string(), thumbnail.map(str::to_string));
         std::thread::spawn(move || {
             let target_dir = settings().music_dir.join("YouTube").join(safe_name(&primary(&artist)));
             let shown = display_title(&title);
             let base_name = safe_name(&format!("{} - {shown}", primary(&artist)));
             downloads::update(id, &[("status", text("downloading"))]);
             let progress = |fraction: f64, speed: i64, eta: Option<i64>| {
-                downloads::update(id, &[("status", text("downloading")), ("progress", Field::Real(Some(fraction))), ("speed", Field::Int(Some(speed))), ("eta", Field::Int(eta))]);
+                downloads::update(
+                    id,
+                    &[("status", text("downloading")), ("progress", Field::Real(Some(fraction))), ("speed", Field::Int(Some(speed))), ("eta", Field::Int(eta))],
+                );
             };
             let result = fetch_audio(&video_id, &target_dir, &base_name, &progress).and_then(|path| {
                 let cover = fetch_cover(thumbnail.as_deref());
@@ -507,11 +514,24 @@ fn album_worker(id: i64, title: &str, artist: &str, year: Option<&str>, thumbnai
         let progress = |fraction: f64, speed: i64, _eta: Option<i64>| {
             downloads::update(
                 id,
-                &[("status", text("downloading")), ("progress", Field::Real(Some((position as f64 + fraction) / total))), ("speed", Field::Int(Some(speed))), ("eta", Field::Int(None))],
+                &[
+                    ("status", text("downloading")),
+                    ("progress", Field::Real(Some((position as f64 + fraction) / total))),
+                    ("speed", Field::Int(Some(speed))),
+                    ("eta", Field::Int(None)),
+                ],
             );
         };
         let result = fetch_audio(video_id, &target_dir, &base_name, &progress).and_then(|path| {
-            let tags = TagData { title: &shown, artist: track_artist, album: title, album_artist: Some(&album_artist), track_no: Some(*number), year, cover: cover.as_deref() };
+            let tags = TagData {
+                title: &shown,
+                artist: track_artist,
+                album: title,
+                album_artist: Some(&album_artist),
+                track_no: Some(*number),
+                year,
+                cover: cover.as_deref(),
+            };
             tag_opus(&path, &tags)
         });
         if let Err(error) = result {
@@ -544,4 +564,3 @@ pub fn recover_interrupted() {
         downloads::mark_error(item["id"].as_i64().unwrap_or(0), "прервано перезапуском сервера, нажми ещё раз");
     }
 }
-

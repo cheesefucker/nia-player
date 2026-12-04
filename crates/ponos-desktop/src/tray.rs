@@ -56,9 +56,7 @@ mod platform {
             let playing = self.player.is_playing();
             vec![
                 StandardItem {
-                    label: "Открыть ponos".into(),
-                    activate: Box::new(|tray: &mut Self| tray.signals.send(Signal::Show)),
-                    ..Default::default()
+                    label: "Открыть ponos".into(), activate: Box::new(|tray: &mut Self| tray.signals.send(Signal::Show)), ..Default::default()
                 }
                 .into(),
                 MenuItem::Separator,
@@ -68,25 +66,13 @@ mod platform {
                     ..Default::default()
                 }
                 .into(),
+                StandardItem { label: "Следующий трек".into(), activate: Box::new(|tray: &mut Self| tray.player.next()), ..Default::default() }.into(),
                 StandardItem {
-                    label: "Следующий трек".into(),
-                    activate: Box::new(|tray: &mut Self| tray.player.next()),
-                    ..Default::default()
-                }
-                .into(),
-                StandardItem {
-                    label: "Предыдущий трек".into(),
-                    activate: Box::new(|tray: &mut Self| tray.player.previous()),
-                    ..Default::default()
+                    label: "Предыдущий трек".into(), activate: Box::new(|tray: &mut Self| tray.player.previous()), ..Default::default()
                 }
                 .into(),
                 MenuItem::Separator,
-                StandardItem {
-                    label: "Выход".into(),
-                    activate: Box::new(|tray: &mut Self| tray.signals.send(Signal::Quit)),
-                    ..Default::default()
-                }
-                .into(),
+                StandardItem { label: "Выход".into(), activate: Box::new(|tray: &mut Self| tray.signals.send(Signal::Quit)), ..Default::default() }.into(),
             ]
         }
     }
@@ -96,7 +82,7 @@ mod platform {
             .into_iter()
             .map(|size| {
                 let (rgba, width, height) = crate::shell::icon_rgba(size);
-                let data = rgba.chunks_exact(4).flat_map(|pixel| [pixel[3], pixel[0], pixel[1], pixel[2]]).collect();
+                let data = rgba.as_chunks::<4>().0.iter().flat_map(|pixel| [pixel[3], pixel[0], pixel[1], pixel[2]]).collect();
                 ksni::Icon { width: width as i32, height: height as i32, data }
             })
             .collect()
@@ -137,7 +123,7 @@ mod platform {
 
     use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
     use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PeekMessageW, PM_REMOVE, TranslateMessage};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage};
 
     use super::*;
 

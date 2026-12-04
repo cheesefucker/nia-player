@@ -9,9 +9,7 @@ use crate::tags;
 const FOLDER_COVER_NAMES: [&str; 6] = ["cover", "folder", "front", "обложка", "album", "albumart"];
 const IMAGE_EXTS: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
 
-static SCANS_DIR_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^(scans?|covers?|artwork|art|images?|сканы|скан|обложк[аи]|буклет)$").unwrap()
-});
+static SCANS_DIR_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(scans?|covers?|artwork|art|images?|сканы|скан|обложк[аи]|буклет)$").unwrap());
 
 pub fn cover_path(album_id: i64) -> PathBuf {
     settings().covers_dir().join(format!("{album_id}.img"))

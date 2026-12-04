@@ -62,11 +62,7 @@ pub fn parse_cue(path: &Path) -> Option<CueSheet> {
         let in_track = !sheet.tracks.is_empty();
         match command.as_str() {
             "FILE" => {
-                let name = if argument.ends_with('"') {
-                    argument
-                } else {
-                    argument.rsplit_once(' ').map(|(head, _)| head).unwrap_or(argument)
-                };
+                let name = if argument.ends_with('"') { argument } else { argument.rsplit_once(' ').map(|(head, _)| head).unwrap_or(argument) };
                 sheet.files.push(unquote(name));
             }
             "TRACK" => {

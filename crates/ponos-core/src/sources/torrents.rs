@@ -122,7 +122,13 @@ pub fn sync() {
         }
         downloads::update(
             id,
-            &[("status", text("importing")), ("title", text(&title)), ("progress", Field::Real(Some(1.0))), ("speed", Field::Int(Some(0))), ("eta", Field::Int(None))],
+            &[
+                ("status", text("importing")),
+                ("title", text(&title)),
+                ("progress", Field::Real(Some(1.0))),
+                ("speed", Field::Int(Some(0))),
+                ("eta", Field::Int(None)),
+            ],
         );
         let content = torrent["content_path"].as_str().unwrap_or("");
         match import_into_library(Path::new(content), &title, false) {

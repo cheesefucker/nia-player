@@ -411,11 +411,7 @@ pub struct Api {
 
 impl Api {
     pub fn new(base: &str) -> Api {
-        let http = reqwest::blocking::Client::builder()
-            .connect_timeout(Duration::from_secs(5))
-            .timeout(Duration::from_secs(120))
-            .build()
-            .expect("http client");
+        let http = reqwest::blocking::Client::builder().connect_timeout(Duration::from_secs(5)).timeout(Duration::from_secs(120)).build().expect("http client");
         Api { base: Arc::new(Mutex::new(base.trim_end_matches('/').to_string())), http }
     }
 
@@ -475,12 +471,7 @@ impl Api {
     }
 
     pub fn health(&self) -> bool {
-        self.http
-            .get(self.url("/api/health"))
-            .timeout(Duration::from_secs(2))
-            .send()
-            .map(|response| response.status().is_success())
-            .unwrap_or(false)
+        self.http.get(self.url("/api/health")).timeout(Duration::from_secs(2)).send().map(|response| response.status().is_success()).unwrap_or(false)
     }
 }
 
