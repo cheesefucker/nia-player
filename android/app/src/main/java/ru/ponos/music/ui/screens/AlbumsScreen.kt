@@ -3,6 +3,15 @@ package ru.ponos.music.ui.screens
 import ru.ponos.music.ui.library.screenPadding
 import ru.ponos.music.ui.library.swipeMotion
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import ru.ponos.music.ui.components.PIcon
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,23 +75,39 @@ fun AlbumsScreen() {
 }
 
 @Composable
-fun PageTitle(title: String, count: Int?) {
-    Text(
-        text = buildAnnotatedString {
-            append(title)
-            if (count != null) {
-                append("  ")
-                pushStyle(SpanStyle(fontSize = 16.sp, color = Overlay1, fontWeight = FontWeight.SemiBold))
-                append(count.toString())
-                pop()
+fun PageTitle(title: String, count: Int?, back: Boolean = false) {
+    Row(
+        modifier = Modifier.swipeMotion().padding(start = if (back) 4.dp else 16.dp, end = 16.dp, top = 20.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (back) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .clickable { App.pop() },
+                contentAlignment = Alignment.Center,
+            ) {
+                PIcon("back", 26.dp, TextPrimary)
             }
-        },
-        color = TextPrimary,
-        fontSize = 32.sp,
-        fontWeight = FontWeight.ExtraBold,
-        fontFamily = DisplayFont,
-        letterSpacing = (-0.6).sp,
-        modifier = Modifier.swipeMotion().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 14.dp),
-    )
+            Spacer(Modifier.width(4.dp))
+        }
+        Text(
+            text = buildAnnotatedString {
+                append(title)
+                if (count != null) {
+                    append("  ")
+                    pushStyle(SpanStyle(fontSize = 16.sp, color = Overlay1, fontWeight = FontWeight.SemiBold))
+                    append(count.toString())
+                    pop()
+                }
+            },
+            color = TextPrimary,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.ExtraBold,
+            fontFamily = DisplayFont,
+            letterSpacing = (-0.6).sp,
+        )
+    }
 }
 

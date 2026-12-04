@@ -135,8 +135,7 @@ fun SettingsScreen() {
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
-        item { ru.ponos.music.ui.library.BackBar() }
-        item { PageTitle(tr("Настройки"), null) }
+        item { PageTitle(tr("Настройки"), null, back = true) }
         item {
             SettingsCard(tr("Сервер")) {
                 Muted(tr("Адрес ПК с ponos: в домашней сети — http://IP:8765, снаружи — адрес Tailscale."))

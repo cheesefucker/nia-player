@@ -55,8 +55,7 @@ fun SyncScreen() {
     }
 
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
-        item { ru.ponos.music.ui.library.BackBar() }
-        item { PageTitle(tr("Синхронизация"), null) }
+        item { PageTitle(tr("Синхронизация"), null, back = true) }
         item {
             SettingsCard(tr("Телефон → ПК")) {
                 Muted(trf("Сервер: {}", AppSettings.serverUrl))
