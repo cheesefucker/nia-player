@@ -780,6 +780,7 @@ fn discography(ui: &mut Ui, view: &mut View, albums: &[Album], show_artist: bool
 
 pub struct YtmArtistPage {
     pub id: String,
+    songs_open: bool,
     data: Fetch<YtmArtist>,
 }
 
@@ -787,7 +788,7 @@ impl YtmArtistPage {
     fn new(ctx: &egui::Context, api: &Api, id: &str) -> YtmArtistPage {
         let api = api.clone();
         let path = format!("/api/ytm/artist/{id}");
-        YtmArtistPage { id: id.to_string(), data: Fetch::spawn(ctx, move || api.get(&path)) }
+        YtmArtistPage { id: id.to_string(), songs_open: false, data: Fetch::spawn(ctx, move || api.get(&path)) }
     }
 
     fn show(&mut self, ui: &mut Ui, view: &mut View) {
@@ -836,7 +837,11 @@ impl YtmArtistPage {
         }
         if !artist.songs.is_empty() {
             widgets::h2(ui, view, t("Треки"));
-            widgets::track_list(ui, view, &artist.songs, TrackColumns { cover: true, album: true, header: false });
+            let count = if self.songs_open { artist.songs.len() } else { artist.songs.len().min(10) };
+            widgets::track_list(ui, view, &artist.songs[..count], TrackColumns { cover: true, album: true, header: false });
+            if artist.songs.len() > 10 && panel_toggle(ui, view, self.songs_open, artist.songs.len()) {
+                self.songs_open = !self.songs_open;
+            }
         }
         for (title, albums) in [(t("Альбомы"), &artist.albums), (t("Синглы и EP"), &artist.singles)] {
             if !albums.is_empty() {

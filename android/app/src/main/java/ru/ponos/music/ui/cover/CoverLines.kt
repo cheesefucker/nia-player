@@ -101,7 +101,20 @@ object CoverLinesStore {
         }
         val options = BitmapFactory.Options()
         options.inSampleSize = sample
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+        return squareCrop(decoded)
+    }
+
+    private fun squareCrop(bitmap: Bitmap): Bitmap {
+        if (bitmap.width == bitmap.height) {
+            return bitmap
+        }
+        val side = minOf(bitmap.width, bitmap.height)
+        val cropped = Bitmap.createBitmap(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side)
+        if (cropped !== bitmap) {
+            bitmap.recycle()
+        }
+        return cropped
     }
 }
 

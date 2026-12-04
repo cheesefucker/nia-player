@@ -116,6 +116,13 @@ object LocalYoutube {
     suspend fun artist(id: String): YtmArtistPage = withContext(Dispatchers.IO) {
         ensure()
         val url = id.removePrefix(PREFIX)
+        val channel = LocalYtMusic.channelId(url)
+        if (channel != null) {
+            val page = runCatching { LocalYtMusic.artist(channel, id) }.getOrNull()
+            if (page != null && (page.songs.isNotEmpty() || page.albums.isNotEmpty() || page.singles.isNotEmpty())) {
+                return@withContext page
+            }
+        }
         val info = ChannelInfo.getInfo(service, url)
         val name = info.name.removeSuffix(" - Topic")
         val albums = ArrayList<YtmAlbumCard>()
@@ -149,7 +156,7 @@ object LocalYoutube {
             browse_id = id,
             name = name,
             description = info.description?.takeIf { it.isNotBlank() },
-            thumbnail = best(info.banners) ?: best(info.avatars),
+            thumbnail = info.banners.maxByOrNull { it.width }?.url ?: best(info.avatars),
             monthly_listeners = info.subscriberCount.takeIf { it > 0 }?.let { formatCount(it) },
             albums = releases.filter { it.type != "Single" && it.type != "EP" },
             singles = releases.filter { it.type == "Single" || it.type == "EP" },
@@ -279,7 +286,7 @@ object LocalYoutube {
         }
         val sized = images.filter { it.width in 1..1200 }
         val pick = sized.maxByOrNull { it.width } ?: images.last()
-        return pick.url
+        return LocalYtMusic.upscale(pick.url)
     }
 
     private fun formatCount(value: Long): String {

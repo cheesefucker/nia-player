@@ -27,13 +27,15 @@ const STREAM_FORMAT: &str = "bestaudio[acodec=opus]/bestaudio[ext=m4a]/bestaudio
 const URL_TTL_SECONDS: f64 = 3.0 * 3600.0;
 const PLAYER_CLIENTS: &str = "youtube:player_client=visionos,default";
 
+const ARTIST_SONGS_LIMIT: usize = 50;
+
 static BRACKETS_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s*[\(\[][^\)\]]*[\)\]]").unwrap());
 static NOISE_BRACKETS_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\s*[\(\[][^\)\]]*(remaster|digital master|anniversary|deluxe|bonus|explicit|version|mono|stereo)[^\)\]]*[\)\]]").unwrap()
 });
 static SUFFIX_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo).*$").unwrap());
 static ARTIST_CUT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r",|&| feat").unwrap());
-static THUMB_SIZE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"=w\d+-h\d+.*$").unwrap());
+static THUMB_SIZE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"=(w\d+-h\d+|s\d+)[^/]*$").unwrap());
 static URL_CACHE: LazyLock<Mutex<HashMap<String, (f64, StreamInfo)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub type LocalQuery = fn(&Connection, &[String]) -> Vec<Map<String, Value>>;
@@ -64,7 +66,7 @@ pub fn thumbnail_url(thumbnails: &Value) -> Value {
         return Value::Null;
     };
     match last["url"].as_str() {
-        Some(url) if url.contains("googleusercontent.com") => Value::String(THUMB_SIZE_RE.replace(url, "=w544-h544-l90-rj").into_owned()),
+        Some(url) if url.contains("googleusercontent.com") => Value::String(THUMB_SIZE_RE.replace(url, "=w1200-h1200-l90-rj").into_owned()),
         Some(url) => Value::String(url.to_string()),
         None => Value::Null,
     }
@@ -390,7 +392,15 @@ pub fn artist_page(browse_id: &str, local_query: LocalQuery) -> anyhow::Result<V
         }
         items.iter().filter(|item| item["browseId"].is_string()).map(|item| album_card(item, &name)).collect()
     };
-    let songs: Vec<Value> = data["songs"]["results"].as_array().into_iter().flatten().filter(|song| song["videoId"].is_string()).map(youtube_track).collect();
+    let mut song_items: Vec<Value> = data["songs"]["results"].as_array().cloned().unwrap_or_default();
+    if let Some(id) = data["songs"]["browseId"].as_str() {
+        match ytmusic::playlist(id, ARTIST_SONGS_LIMIT) {
+            Ok(full) if !full.is_empty() => song_items = full,
+            Ok(_) => {}
+            Err(error) => log::warn!("full songs list failed for {browse_id}: {error}"),
+        }
+    }
+    let songs: Vec<Value> = song_items.iter().filter(|song| song["videoId"].is_string()).map(youtube_track).collect();
     let related: Vec<Value> = data["related"]["results"]
         .as_array()
         .into_iter()
