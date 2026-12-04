@@ -151,8 +151,8 @@ private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
                 }
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                    Stat(page.albums.size.toString(), trn(tr("альбомов"), page.albums.size))
-                    Stat(page.tracks.size.toString(), trn(tr("треков"), page.tracks.size))
+                    Stat(page.albums.size.toString(), trn("альбомов", page.albums.size))
+                    Stat(page.tracks.size.toString(), trn("треков", page.tracks.size))
                     Stat(longDuration(duration), tr("музыки"))
                     if (years.isNotEmpty()) {
                         val first = years.min()
@@ -327,7 +327,7 @@ private fun AlbumLine(album: AlbumEntry, showArtist: Boolean) {
         subtitle = listOfNotNull(
             if (showArtist) album.artist.ifBlank { null } else null,
             album.year?.takeIf { it > 0 }?.toString(),
-            if (album.trackCount > 0) trn(tr("{} треков"), album.trackCount) else null,
+            if (album.trackCount > 0) trn("{} треков", album.trackCount) else null,
             if (album.duration > 0) longDuration(album.duration) else null,
         ).joinToString(" · "),
         onClick = { App.navigate(album.nav()) },

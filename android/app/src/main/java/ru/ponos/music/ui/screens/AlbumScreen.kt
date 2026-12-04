@@ -17,6 +17,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import ru.ponos.music.data.sync.AlbumRemoval
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,17 +81,23 @@ private class AlbumPage(
     val moreArtist: String?,
     val local: Boolean = false,
     val remoteTrackIds: List<Long> = emptyList(),
-    val pulledCount: Int = 0,
+    val localAlbumId: Long? = null,
+    val remoteAlbumId: Long? = null,
 )
 
 @Composable
 fun AlbumScreen(target: NavTarget.Album) {
     var generation by remember { mutableIntStateOf(0) }
-    val result by produceState<Result<AlbumPage>?>(null, target, generation) {
-        value = runCatching {
+    val changed = ru.ponos.music.data.sync.AlbumDownloads.changed.intValue
+    var result by remember(target) { mutableStateOf<Result<AlbumPage>?>(null) }
+    LaunchedEffect(target, generation, changed) {
+        val loaded = runCatching {
             withContext(Dispatchers.IO) {
                 if (target.local) loadLocal(target) else loadRemote(target)
             }
+        }
+        if (loaded.isSuccess || result?.isSuccess != true) {
+            result = loaded
         }
     }
     CoverTheme(result?.getOrNull()?.cover ?: target.cover, App.THEME_PRIORITY_PAGE)
@@ -91,7 +106,7 @@ fun AlbumScreen(target: NavTarget.Album) {
         val page = result?.getOrNull()
         val error = result?.exceptionOrNull()
         when {
-            page != null -> AlbumContent(page)
+            page != null -> AlbumContent(page) { generation += 1 }
             error != null -> BackFrame {
                 ErrorView(error.message ?: tr("Альбом не найден")) { generation += 1 }
             }
@@ -102,7 +117,7 @@ fun AlbumScreen(target: NavTarget.Album) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AlbumContent(page: AlbumPage) {
+private fun AlbumContent(page: AlbumPage, onReload: () -> Unit) {
     val lines = rememberCoverLines(page.cover)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item(key = "bar") { BackBar() }
@@ -133,6 +148,7 @@ private fun AlbumContent(page: AlbumPage) {
                 actions = {
                     PlayActions(page.items)
                     PhoneCopyActions(page)
+                    DeleteAlbumAction(page, onReload)
                 },
             )
         }
@@ -160,7 +176,7 @@ private fun AlbumContent(page: AlbumPage) {
 private fun AlbumMeta(page: AlbumPage) {
     val parts = listOfNotNull(
         page.year?.toString(),
-        trn(tr("{} треков"), page.items.size),
+        trn("{} треков", page.items.size),
         longDuration(page.duration),
         page.items.mapNotNull { it.format?.uppercase(Locale.ROOT) }.distinct().joinToString(", ").ifBlank { null },
     )
@@ -192,15 +208,7 @@ private fun AlbumMeta(page: AlbumPage) {
 
 @Composable
 private fun PhoneCopyActions(page: AlbumPage) {
-    if (page.local) {
-        if (page.pulledCount > 0) {
-            ru.ponos.music.ui.library.PonosButton(tr("Удалить с телефона"), "trash") {
-                ru.ponos.music.data.sync.AlbumDownloads.removeLocalAlbum(page.currentId) { App.pop() }
-            }
-        }
-        return
-    }
-    if (page.remoteTrackIds.isEmpty()) {
+    if (page.local || page.remoteTrackIds.isEmpty()) {
         return
     }
     val changed = ru.ponos.music.data.sync.AlbumDownloads.changed.intValue
@@ -218,9 +226,6 @@ private fun PhoneCopyActions(page: AlbumPage) {
         onPhone < 0 -> {}
         onPhone >= total -> {
             ru.ponos.music.ui.library.PonosButton(tr("На телефоне"), "check", enabled = false) {}
-            ru.ponos.music.ui.library.PonosButton(tr("Удалить с телефона"), "trash") {
-                ru.ponos.music.data.sync.AlbumDownloads.removeRemoteAlbum(page.remoteTrackIds)
-            }
         }
         else -> {
             val label = if (onPhone > 0) trf("Докачать на телефон ({} из {})", onPhone, total) else tr("Скачать на телефон")
@@ -232,6 +237,94 @@ private fun PhoneCopyActions(page: AlbumPage) {
     val error = state?.error
     if (error != null) {
         Text(error, color = ru.ponos.music.ui.theme.Danger, fontSize = 13.sp, fontFamily = MonoFont)
+    }
+}
+
+@Composable
+private fun DeleteAlbumAction(page: AlbumPage, onReload: () -> Unit) {
+    val changed = ru.ponos.music.data.sync.AlbumDownloads.changed.intValue
+    val online by ru.ponos.music.data.ServerStatus.online
+    val phoneCount by produceState(0, page.currentId, page.localAlbumId, changed) {
+        value = withContext(Dispatchers.IO) { AlbumRemoval.phoneTrackCount(page.localAlbumId, page.remoteTrackIds) }
+    }
+    val onPc = page.remoteAlbumId != null
+    val pcReachable = onPc && online
+    if (phoneCount == 0 && !pcReachable) {
+        return
+    }
+    val scope = rememberCoroutineScope()
+    var dialog by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun remove(fromPhone: Boolean, fromPc: Boolean) {
+        dialog = false
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                var failed = 0
+                if (fromPhone) {
+                    failed = AlbumRemoval.removeFromPhone(page.localAlbumId, page.remoteTrackIds).failed
+                }
+                val remote = page.remoteAlbumId
+                if (fromPc && remote != null) {
+                    AlbumRemoval.removeFromPc(remote)
+                }
+                busy = false
+                if (failed > 0) {
+                    error = trf("Не удалось удалить файлов: {}", failed)
+                    onReload()
+                } else if ((fromPhone && page.local) || (fromPc && !page.local) || (fromPhone && fromPc)) {
+                    App.pop()
+                } else {
+                    onReload()
+                }
+            } catch (e: Exception) {
+                busy = false
+                error = trf("Ошибка: {}", e.message)
+            }
+        }
+    }
+
+    ru.ponos.music.ui.library.PonosButton(if (busy) tr("Удаляю…") else tr("Удалить"), "trash", enabled = !busy) { dialog = true }
+    val message = error
+    if (message != null) {
+        Text(message, color = ru.ponos.music.ui.theme.Danger, fontSize = 13.sp, fontFamily = MonoFont)
+    }
+    if (dialog) {
+        AlertDialog(
+            onDismissRequest = { dialog = false },
+            containerColor = ru.ponos.music.ui.theme.Elevated,
+            title = { Text(trf("Удалить «{}»?", page.title), color = TextPrimary, fontFamily = MonoFont, fontSize = 18.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val where = buildList {
+                        if (phoneCount > 0) {
+                            add(trn("на телефоне: {} треков", phoneCount))
+                        }
+                        if (onPc) {
+                            add(if (online) tr("на ПК") else tr("на ПК (не подключён)"))
+                        }
+                    }
+                    Text(trf("Альбом есть {}. Файлы удаляются насовсем.", where.joinToString(", ")), color = TextFaint, fontFamily = MonoFont, fontSize = 14.sp)
+                    if (phoneCount > 0) {
+                        ru.ponos.music.ui.library.PonosButton(tr("Удалить с телефона"), "phone", modifier = Modifier.fillMaxWidth()) { remove(fromPhone = true, fromPc = false) }
+                    }
+                    if (pcReachable) {
+                        ru.ponos.music.ui.library.PonosButton(tr("Удалить с ПК"), "pc", modifier = Modifier.fillMaxWidth()) { remove(fromPhone = false, fromPc = true) }
+                    }
+                    if (phoneCount > 0 && pcReachable) {
+                        ru.ponos.music.ui.library.PonosButton(tr("Удалить отовсюду"), "trash", modifier = Modifier.fillMaxWidth()) { remove(fromPhone = true, fromPc = true) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { dialog = false }) {
+                    Text(tr("Отмена"), color = TextPrimary, fontFamily = MonoFont)
+                }
+            },
+        )
     }
 }
 
@@ -283,7 +376,8 @@ private fun loadLocal(target: NavTarget.Album): AlbumPage {
         more = more,
         moreArtist = artists.firstOrNull()?.second,
         local = true,
-        pulledCount = App.db.pulledTracksOfAlbum(target.id).size,
+        localAlbumId = target.id,
+        remoteAlbumId = App.db.localAlbums().firstOrNull { it.id == target.id }?.let { AlbumRemoval.remoteAlbumFor(it.artist, it.title) },
     )
 }
 
@@ -315,5 +409,7 @@ private fun loadRemote(target: NavTarget.Album): AlbumPage {
         more = artist?.albums?.filter { it.id != detail.id }?.map { AlbumEntry.fromRemote(it) } ?: emptyList(),
         moreArtist = artist?.name,
         remoteTrackIds = detail.tracks.filter { it.source == null && it.video_id == null }.map { it.id },
+        localAlbumId = AlbumRemoval.localAlbumFor(detail.artist, detail.title),
+        remoteAlbumId = detail.id,
     )
 }

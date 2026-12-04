@@ -122,7 +122,7 @@ object SyncManager {
         return pulled.size
     }
 
-    private fun removePulled(db: LocalDb, pulled: List<Pair<Long, Long?>>) {
+    fun removePulled(db: LocalDb, pulled: List<Pair<Long, Long?>>) {
         if (pulled.isEmpty()) {
             return
         }

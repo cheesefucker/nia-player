@@ -520,6 +520,16 @@ class LocalDb(context: Context) :
         db.delete("tracks", "id = ?", args)
     }
 
+    /** Tracks of a local album that live only on the phone (scanned or downloaded here): local id to file path. */
+    fun ownTracksOfAlbum(albumId: Long): List<Pair<Long, String?>> =
+        rawQuery("SELECT id, path FROM tracks WHERE album_id = ? AND is_local = 1", arrayOf(albumId.toString())).use { c ->
+            val result = ArrayList<Pair<Long, String?>>()
+            while (c.moveToNext()) {
+                result.add(c.getLong(0) to if (c.isNull(1)) null else c.getString(1))
+            }
+            result
+        }
+
     /** Tracks of a local album that were downloaded from the PC: local id to remote id. */
     fun pulledTracksOfAlbum(albumId: Long): List<Pair<Long, Long?>> =
         rawQuery("SELECT id, remote_id FROM tracks WHERE album_id = ? AND is_local = 0", arrayOf(albumId.toString())).use { c ->

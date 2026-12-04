@@ -189,9 +189,9 @@ private fun HeroFooter(stats: LibraryStats?) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (stats != null) {
             val parts = listOf(
-                stats.artists.toString() to " ${trn(tr("артистов"), stats.artists)} · ",
-                stats.albums.toString() to " ${trn(tr("альбомов"), stats.albums)} · ",
-                stats.tracks.toString() to " ${trn(tr("треков"), stats.tracks)} · ",
+                stats.artists.toString() to " ${trn("артистов", stats.artists)} · ",
+                stats.albums.toString() to " ${trn("альбомов", stats.albums)} · ",
+                stats.tracks.toString() to " ${trn("треков", stats.tracks)} · ",
                 longDuration(stats.duration) to " · ",
                 String.format(Locale.US, "%.1f", stats.size / 1024.0 / 1024.0 / 1024.0) to " ${tr(tr("ГБ"))}",
             )

@@ -129,7 +129,7 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
                         },
                     )
                     Text(
-                        text = listOfNotNull(data.year, trn(tr("{} треков"), data.tracks.size), data.duration?.let { longDuration(it) }).joinToString(" · "),
+                        text = listOfNotNull(data.year, trn("{} треков", data.tracks.size), data.duration?.let { longDuration(it) }).joinToString(" · "),
                         color = TextFaint,
                         fontSize = 14.sp,
                         fontFamily = MonoFont,
@@ -256,10 +256,10 @@ private fun YtmArtistContent(data: YtmArtistPage) {
                     Spacer(Modifier.height(18.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                         if (data.albums.isNotEmpty()) {
-                            Stat(data.albums.size.toString(), trn(tr("альбомов"), data.albums.size))
+                            Stat(data.albums.size.toString(), trn("альбомов", data.albums.size))
                         }
                         if (data.singles.isNotEmpty()) {
-                            Stat(data.singles.size.toString(), trn(tr("синглов"), data.singles.size))
+                            Stat(data.singles.size.toString(), trn("синглов", data.singles.size))
                         }
                         if (years.isNotEmpty()) {
                             val first = years.min()

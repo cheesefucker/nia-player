@@ -505,3 +505,12 @@ ponos установлен пакетом или собран из исходн�
 ПК → телефон		PC → phone	PC → teléfono	ПК → телефон
 Откройте альбом с ПК и нажмите «Скачать на телефон» — он будет играть без сети. Там же его можно удалить с телефона.		Open an album from the PC and tap “Download to phone” — it will play offline. You can remove it from the phone there too.	Abre un álbum del PC y pulsa «Descargar al teléfono»: sonará sin conexión. Allí mismo puedes quitarlo del teléfono.	ПКдагы альбомду ачып, «Телефонго жүктөө» баскычын басыңыз — ал тармаксыз ойнойт. Ошол жерден аны телефондон өчүрсө да болот.
 Последнее скачивание: {}		Last download: {}	Última descarga: {}	Акыркы жүктөө: {}
+Удаляю…		Deleting…	Eliminando…	Өчүрүлүүдө…
+Удалить с ПК		Delete from PC	Eliminar del PC	Компьютерден өчүрүү
+Удалить отовсюду		Delete everywhere	Eliminar de todas partes	Бардык жерден өчүрүү
+на ПК		on the PC	en el PC	компьютерде
+на ПК (не подключён)		on the PC (not connected)	en el PC (no conectado)	компьютерде (туташкан эмес)
+на телефоне: {} треков	на телефоне: {} трек|на телефоне: {} трека|на телефоне: {} треков	on the phone: {} track|on the phone: {} tracks	en el teléfono: {} canción|en el teléfono: {} canciones	телефондо: {} трек
+Удалить «{}»?		Delete “{}”?	¿Eliminar «{}»?	«{}» өчүрүлсүнбү?
+Альбом есть {}. Файлы удаляются насовсем.		The album is {}. Files are deleted permanently.	El álbum está {}. Los archivos se eliminan para siempre.	Альбом {} бар. Файлдар биротоло өчүрүлөт.
+Не удалось удалить файлов: {}		Files not deleted: {}	Archivos no eliminados: {}	Өчүрүлбөгөн файлдар: {}

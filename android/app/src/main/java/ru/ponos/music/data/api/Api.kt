@@ -140,6 +140,15 @@ object Api {
         }
     }
 
+    fun deleteAlbum(id: Long) {
+        val request = Request.Builder().url(url("/api/albums/$id")).delete().build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw failure(response, "/api/albums/$id")
+            }
+        }
+    }
+
     fun sourcesStatus(): Map<String, Any?> {
         val request = Request.Builder().url(url("/api/sources/status")).get().build()
         client.newCall(request).execute().use { response ->
