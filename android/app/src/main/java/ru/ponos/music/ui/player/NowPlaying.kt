@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +69,9 @@ private const val MOBILE_SPECTRUM_COUNT = 12
 private const val MOBILE_SPECTRUM_MAX_HEIGHT = 0.5f
 private const val TOP_BUTTON_ALPHA = 0.3f
 private const val COVER_SCREEN_SHARE = 0.4f
+private const val SWIPE_SKIP_SHARE = 0.25f
+private const val SWIPE_OUT_MS = 160
+private const val SWIPE_IN_MS = 240
 
 @Composable
 fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
@@ -78,6 +82,7 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
     val base = Base
     val accent = Accent
     val drag = remember { Animatable(0f) }
+    val swipe = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
     BoxWithConstraints(
@@ -148,7 +153,37 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(side),
+                            .height(side)
+                            .pointerInput(Unit) {
+                                val width = size.width.toFloat()
+                                detectHorizontalDragGestures(
+                                    onDragEnd = {
+                                        scope.launch {
+                                            val forward = swipe.value < 0f
+                                            val far = kotlin.math.abs(swipe.value) > width * SWIPE_SKIP_SHARE
+                                            if (!far || !PlayerController.canSkip(forward)) {
+                                                swipe.animateTo(0f, tween(SWIPE_IN_MS))
+                                                return@launch
+                                            }
+                                            swipe.animateTo(if (forward) -width else width, tween(SWIPE_OUT_MS))
+                                            if (forward) {
+                                                PlayerController.next()
+                                            } else {
+                                                PlayerController.previousTrack()
+                                            }
+                                            swipe.snapTo(if (forward) width * 0.6f else -width * 0.6f)
+                                            swipe.animateTo(0f, tween(SWIPE_IN_MS))
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        scope.launch { swipe.animateTo(0f, tween(SWIPE_IN_MS)) }
+                                    },
+                                    onHorizontalDrag = { change, amount ->
+                                        change.consume()
+                                        scope.launch { swipe.snapTo(swipe.value + amount) }
+                                    },
+                                )
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         CoverImage(
@@ -159,6 +194,8 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
                                 .graphicsLayer {
                                     scaleX = scale
                                     scaleY = scale
+                                    translationX = swipe.value
+                                    alpha = 1f - (kotlin.math.abs(swipe.value) / size.width).coerceIn(0f, 1f) * 0.7f
                                 }
                                 .shadow(40.dp, RoundedCornerShape(14.dp)),
                         )

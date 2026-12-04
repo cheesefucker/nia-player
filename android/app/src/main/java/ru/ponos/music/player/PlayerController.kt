@@ -296,6 +296,27 @@ object PlayerController {
         player.seekToPreviousMediaItem()
     }
 
+    fun canSkip(forward: Boolean): Boolean {
+        if (!isReady || player.mediaItemCount == 0) {
+            return false
+        }
+        if (forward) {
+            return player.hasNextMediaItem() || player.repeatMode == Player.REPEAT_MODE_ALL
+        }
+        return player.hasPreviousMediaItem()
+    }
+
+    fun previousTrack() {
+        if (!isReady) {
+            return
+        }
+        if (player.hasPreviousMediaItem()) {
+            player.seekToPreviousMediaItem()
+        } else {
+            player.seekTo(0L)
+        }
+    }
+
     fun seekTo(ms: Long) {
         if (!isReady) {
             return
