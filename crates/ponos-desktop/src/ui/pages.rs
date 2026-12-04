@@ -1085,6 +1085,29 @@ pub struct SettingsPage {
     autostart: bool,
 }
 
+fn folder_row(ui: &mut Ui, view: &mut View, label: &str, path: &str) -> Option<String> {
+    let mut picked = None;
+    setting_row(ui, view, label, |ui, view| {
+        ui.spacing_mut().item_spacing.x = 12.0;
+        if Button::new(None, "Выбрать папку…").show(ui, view).clicked() {
+            let mut dialog = rfd::FileDialog::new();
+            if !path.is_empty() {
+                dialog = dialog.set_directory(path);
+            }
+            picked = dialog.pick_folder().map(|folder| folder.to_string_lossy().into_owned());
+        }
+        let shown = if path.is_empty() { "не выбрана" } else { path };
+        widgets::label(ui, shown, theme::mono(15.0, 400), view.palette.text);
+    });
+    picked
+}
+
+fn save_folders(view: &mut View) {
+    if let Err(error) = view.config.save() {
+        view.actions.push(Action::Toast(format!("Не удалось сохранить: {error}")));
+    }
+}
+
 fn setting_row(ui: &mut Ui, view: &mut View, label: &str, add: impl FnOnce(&mut Ui, &mut View)) {
     ui.horizontal(|ui| {
         ui.allocate_ui_with_layout(vec2(190.0, 36.0), Layout::left_to_right(Align::Center), |ui| {
@@ -1169,6 +1192,34 @@ impl SettingsPage {
         });
 
         widgets::card(ui, view, "Библиотека", |ui, view| {
+            if self.draft.use_remote {
+                widgets::muted(ui, view, "Папки с музыкой задаются на удалённом сервере.");
+                ui.add_space(12.0);
+            } else {
+                let music = view.config.music_dir.clone();
+                if let Some(folder) = folder_row(ui, view, "Папка с музыкой", &music) {
+                    self.draft.music_dir = folder.clone();
+                    view.config.music_dir = folder;
+                    save_folders(view);
+                }
+                let downloads = view.config.downloads_dir.clone();
+                if let Some(folder) = folder_row(ui, view, "Папка загрузок", &downloads) {
+                    self.draft.downloads_dir = folder.clone();
+                    view.config.downloads_dir = folder;
+                    save_folders(view);
+                }
+                if view.config.needs_restart(view.running) {
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 12.0;
+                        widgets::muted(ui, view, "Новые папки подключатся после перезапуска.");
+                        if Button::new(Some("repeat"), "Перезапустить").accent().show(ui, view).clicked() {
+                            view.actions.push(Action::Restart);
+                        }
+                    });
+                }
+                ui.add_space(12.0);
+            }
             let running = self.scan.get().is_some_and(|scan| scan.running);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
@@ -1339,22 +1390,6 @@ impl SettingsPage {
                 });
                 return;
             }
-            setting_row(ui, view, "Папка с музыкой", |ui, view| {
-                widgets::input(ui, view, &mut self.draft.music_dir, "/home/user/Music", field_width, true, false);
-                if widgets::icon_button(ui, view, "albums", 18.0, IconState::default()).on_hover_text("Выбрать").clicked()
-                    && let Some(folder) = rfd::FileDialog::new().set_directory(&self.draft.music_dir).pick_folder()
-                {
-                    self.draft.music_dir = folder.to_string_lossy().into_owned();
-                }
-            });
-            setting_row(ui, view, "Папка загрузок", |ui, view| {
-                widgets::input(ui, view, &mut self.draft.downloads_dir, "", field_width, true, false);
-                if widgets::icon_button(ui, view, "albums", 18.0, IconState::default()).on_hover_text("Выбрать").clicked()
-                    && let Some(folder) = rfd::FileDialog::new().set_directory(&self.draft.downloads_dir).pick_folder()
-                {
-                    self.draft.downloads_dir = folder.to_string_lossy().into_owned();
-                }
-            });
             setting_row(ui, view, "Порт", |ui, _| {
                 ui.add(egui::DragValue::new(&mut self.draft.port).range(1024..=65535));
             });

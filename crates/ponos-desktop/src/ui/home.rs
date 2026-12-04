@@ -9,7 +9,7 @@ use super::background::Background;
 use super::pages::{self, Pending, SearchTab};
 use super::widgets::{self, EASE_OUT, SPRING, TagKind, TrackColumns, bezier};
 use super::{Action, Route, View};
-use crate::api::{Album, Api, Fetch, SearchResult, SoulseekSearch, Track, YtmSearch, encode, format_bytes, format_long_duration};
+use crate::api::{Album, Api, Fetch, SearchResult, SoulseekCandidate, SoulseekSearch, Track, YtmSearch, encode, format_bytes, format_long_duration};
 use crate::theme::{self, alpha, mix_colors};
 
 const GAP: f32 = 12.0;
@@ -118,6 +118,7 @@ pub struct HomePage {
     soulseek_id: Option<Pending<String>>,
     soulseek: Option<Fetch<SoulseekSearch>>,
     soulseek_polled: Instant,
+    soulseek_expanded: Option<String>,
     picks: Vec<(Album, Reason)>,
     seed: u32,
     random: Option<Fetch<Vec<Track>>>,
@@ -135,6 +136,7 @@ impl HomePage {
             soulseek_id: None,
             soulseek: None,
             soulseek_polled: Instant::now(),
+            soulseek_expanded: None,
             picks: Vec::new(),
             seed: rand::random::<u32>() >> 1,
             random: None,
@@ -442,7 +444,10 @@ impl HomePage {
         let state = if search.complete { "поиск завершён" } else { "идёт поиск" };
         widgets::small(ui, view, &format!("{state} · ответов: {} · вариантов: {}", search.response_count, search.results.len()));
         ui.add_space(8.0);
+        let mut expanded = self.soulseek_expanded.clone();
         for candidate in search.results.iter().take(150) {
+            let key = format!("{}|{}", candidate.username, candidate.directory);
+            let open = expanded.as_deref() == Some(key.as_str());
             egui::Frame::new()
                 .fill(view.palette.elevated())
                 .stroke(Stroke::new(1.0, view.palette.border()))
@@ -451,7 +456,7 @@ impl HomePage {
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
-                        ui.vertical(|ui| {
+                        let details = ui.vertical(|ui| {
                             ui.set_width((ui.available_width() - 170.0).max(200.0));
                             widgets::label(ui, &candidate.name, theme::mono(15.0, 600), view.palette.text);
                             ui.horizontal_wrapped(|ui| {
@@ -479,6 +484,12 @@ impl HomePage {
                                 widgets::label(ui, &candidate.parent, theme::mono(13.0, 400), view.palette.faint());
                             }
                         });
+                        let toggle = ui
+                            .interact(details.response.rect, ui.scope_id().with(("soulseek-candidate", &key)), Sense::click())
+                            .on_hover_cursor(CursorIcon::PointingHand);
+                        if toggle.clicked() {
+                            expanded = if open { None } else { Some(key.clone()) };
+                        }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if widgets::Button::new(Some("download"), "Скачать").accent().enabled(!candidate.in_library).show(ui, view).clicked() {
                                 let body = json!({"username": candidate.username, "directory": candidate.directory, "title": candidate.name});
@@ -489,9 +500,31 @@ impl HomePage {
                             }
                         });
                     });
+                    if open {
+                        ui.add_space(10.0);
+                        soulseek_tracks(ui, view, candidate);
+                    }
                 });
             ui.add_space(4.0);
         }
+        self.soulseek_expanded = expanded;
+    }
+}
+
+fn soulseek_tracks(ui: &mut Ui, view: &View, candidate: &SoulseekCandidate) {
+    let columns = if ui.available_width() > 700.0 { 2 } else { 1 };
+    let rows = candidate.tracks.len().div_ceil(columns);
+    let font = theme::mono(14.0, 400);
+    ui.columns(columns, |cells| {
+        for (column, cell) in cells.iter_mut().enumerate() {
+            for (index, track) in candidate.tracks.iter().enumerate().skip(column * rows).take(rows) {
+                widgets::label(cell, &format!("{:>2}. {track}", index + 1), font.clone(), view.palette.muted());
+            }
+        }
+    });
+    let hidden = candidate.track_count - candidate.tracks.len() as i64;
+    if hidden > 0 {
+        widgets::label(ui, &format!("… и ещё {hidden}"), font, view.palette.faint());
     }
 }
 
