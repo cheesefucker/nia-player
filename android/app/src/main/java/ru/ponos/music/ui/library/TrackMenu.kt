@@ -36,6 +36,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.ponos.music.App
+import ru.ponos.music.SearchSource
 import ru.ponos.music.i18n.tr
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.player.PlayerController
@@ -147,6 +148,14 @@ fun MenuHeader(cover: String?, title: String, subtitle: String, meta: String?, y
     }
 }
 
+/** Opens search with the query filled in: from YouTube results it looks elsewhere (Soulseek), otherwise on YouTube. */
+fun searchLink(query: String, fromYoutube: Boolean, onDismiss: () -> Unit): MenuLinkItem {
+    return MenuLinkItem("search", tr("Найти"), query, true) {
+        onDismiss()
+        App.openSearch(query, if (fromYoutube) SearchSource.SOULSEEK else SearchSource.YOUTUBE)
+    }
+}
+
 /** Loads a collection's tracks off the main thread and acts on them; the sheet may already be gone. */
 fun withItems(load: suspend () -> List<PlayItem>, action: (List<PlayItem>) -> Unit) {
     menuScope.launch {
@@ -248,6 +257,7 @@ private fun trackLinks(item: PlayItem, onDismiss: () -> Unit): List<MenuLinkItem
             App.navigate(artist)
         })
     }
+    links.add(searchLink("${item.artist} ${item.title}".trim(), item.isYoutube, onDismiss))
     if (item.isYoutube) {
         links.add(MenuLinkItem("download", tr("Скачать в библиотеку"), null, false) {
             PlayerController.saveToLibrary(item) { }

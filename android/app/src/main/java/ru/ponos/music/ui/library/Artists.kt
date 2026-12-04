@@ -102,8 +102,13 @@ suspend fun mergedArtists(local: List<LocalDb.LocalArtist>, remote: List<Artist>
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun ArtistCard(artist: ArtistEntry, modifier: Modifier = Modifier, onClick: () -> Unit = { App.navigate(artist.nav()) }) {
-    val hasMenu = artist.localId != null || artist.remoteId != null
+fun ArtistCard(
+    artist: ArtistEntry,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit = { App.navigate(artist.nav()) },
+) {
+    val hasMenu = onLongClick == null && (artist.localId != null || artist.remoteId != null)
     var menu by remember { mutableStateOf(false) }
     if (menu) {
         ArtistMenu(artist, onDismiss = { menu = false })
@@ -111,7 +116,7 @@ fun ArtistCard(artist: ArtistEntry, modifier: Modifier = Modifier, onClick: () -
     Column(
         modifier.swipeMotion()
             .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(onClick = onClick, onLongClick = if (hasMenu) ({ menu = true }) else null),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick ?: if (hasMenu) ({ menu = true }) else null),
     ) {
         Box(
             Modifier

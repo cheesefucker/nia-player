@@ -1,6 +1,10 @@
 package ru.ponos.music.ui.library
 
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
 import ru.ponos.music.data.api.Api
@@ -8,6 +12,9 @@ import ru.ponos.music.data.local.ArtistPhotos
 import ru.ponos.music.data.sync.AlbumDownloads
 import ru.ponos.music.i18n.tr
 import ru.ponos.music.i18n.trf
+import ru.ponos.music.data.Sources
+import ru.ponos.music.data.api.YtmAlbumCard
+import ru.ponos.music.data.api.YtmArtistCard
 import ru.ponos.music.player.PlayItem
 
 @Composable
@@ -27,6 +34,7 @@ fun AlbumMenu(album: AlbumEntry, onDismiss: () -> Unit) {
             openAlbumArtist(album)
         })
     }
+    links.add(searchLink("${album.artist} ${album.title}".trim(), false, onDismiss))
     val remote = album.remoteId
     if (remote != null && !album.onPhone) {
         links.add(MenuLinkItem("download", tr("Скачать на телефон"), null, false) {
@@ -62,6 +70,7 @@ fun ArtistMenu(artist: ArtistEntry, onDismiss: () -> Unit) {
                 onDismiss()
                 App.navigate(artist.nav())
             },
+            searchLink(artist.name, false, onDismiss),
         ),
     )
 }
@@ -92,5 +101,53 @@ private fun openAlbumArtist(album: AlbumEntry) {
     val remoteArtist = App.remoteArtistsCache.value?.items?.firstOrNull { ru.ponos.music.data.db.LibraryBuilder.artistMergeKey(it.name) == key }
     if (remoteArtist != null) {
         App.navigate(NavTarget.Artist(id = remoteArtist.id, name = remoteArtist.name))
+    }
+}
+
+@Composable
+fun YtmAlbumMenu(album: YtmAlbumCard, onDismiss: () -> Unit) {
+    val meta = listOfNotNull(album.type, album.year).joinToString(" · ")
+    val load: suspend () -> List<PlayItem> = { Sources.ytmAlbum(album.browse_id).tracks.map { PlayItem.fromRemote(it) } }
+    MenuSheet(
+        onDismiss = onDismiss,
+        header = { MenuHeader(album.thumbnail, album.title, album.artist, meta, youtube = true) },
+        tiles = collectionTiles(load, onDismiss),
+        links = listOf(
+            MenuLinkItem("albums", tr("К альбому"), album.title, true) {
+                onDismiss()
+                App.navigate(NavTarget.YtmAlbum(album.browse_id, album.title, album.thumbnail))
+            },
+            searchLink("${album.artist} ${album.title}".trim(), true, onDismiss),
+            MenuLinkItem("download", tr("Скачать в библиотеку"), null, false) {
+                onDismiss()
+                downloadYtmAlbum(album)
+            },
+        ),
+    )
+}
+
+@Composable
+fun YtmArtistMenu(artist: YtmArtistCard, onDismiss: () -> Unit) {
+    val load: suspend () -> List<PlayItem> = { Sources.ytmArtist(artist.browse_id).songs.map { PlayItem.fromRemote(it) } }
+    MenuSheet(
+        onDismiss = onDismiss,
+        header = { MenuHeader(artist.thumbnail, artist.name, "YouTube Music", null, youtube = true, round = true) },
+        tiles = collectionTiles(load, onDismiss),
+        links = listOf(
+            MenuLinkItem("artists", tr("К артисту"), artist.name, true) {
+                onDismiss()
+                App.navigate(NavTarget.YtmArtist(artist.browse_id, artist.name, artist.thumbnail))
+            },
+            searchLink(artist.name, true, onDismiss),
+        ),
+    )
+}
+
+private val downloadScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+private fun downloadYtmAlbum(album: YtmAlbumCard) {
+    downloadScope.launch {
+        val page = runCatching { Sources.ytmAlbum(album.browse_id) }.getOrNull() ?: return@launch
+        ru.ponos.music.data.local.PhoneDownloads.addYoutubeAlbum(album.browse_id, page.title, page.artist, page.thumbnail, page.tracks)
     }
 }

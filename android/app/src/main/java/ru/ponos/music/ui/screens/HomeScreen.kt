@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -638,9 +639,14 @@ fun YtmSearch(query: String) {
 fun YtmArtistRow(artists: List<YtmArtistCard>) {
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         items(artists, key = { it.browse_id }) { artist ->
+            var menu by remember { mutableStateOf(false) }
+            if (menu) {
+                ru.ponos.music.ui.library.YtmArtistMenu(artist, onDismiss = { menu = false })
+            }
             ArtistCard(
                 ArtistEntry(artist.name, artist.thumbnail, 0, null, null),
                 Modifier.width(120.dp),
+                onLongClick = { menu = true },
             ) {
                 App.navigate(NavTarget.YtmArtist(artist.browse_id, artist.name, artist.thumbnail))
             }
@@ -670,10 +676,17 @@ fun LazyListScope.ytmAlbumRows(albums: List<YtmAlbumCard>, keyPrefix: String) {
 
 @Composable
 fun YtmAlbumCardView(album: YtmAlbumCard, modifier: Modifier = Modifier) {
+    var menu by remember { mutableStateOf(false) }
+    if (menu) {
+        ru.ponos.music.ui.library.YtmAlbumMenu(album, onDismiss = { menu = false })
+    }
     Column(
         modifier
             .clip(RoundedCornerShape(12.dp))
-            .clickable { App.navigate(NavTarget.YtmAlbum(album.browse_id, album.title, album.thumbnail)) },
+            .combinedClickable(
+                onClick = { App.navigate(NavTarget.YtmAlbum(album.browse_id, album.title, album.thumbnail)) },
+                onLongClick = { menu = true },
+            ),
     ) {
         Box(
             Modifier

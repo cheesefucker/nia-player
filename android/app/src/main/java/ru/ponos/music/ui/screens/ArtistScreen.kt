@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -321,6 +322,10 @@ private fun LazyListScope.discography(title: String, albums: List<AlbumEntry>, s
 
 @Composable
 private fun AlbumLine(album: AlbumEntry, showArtist: Boolean) {
+    var menu by remember { mutableStateOf(false) }
+    if (menu) {
+        ru.ponos.music.ui.library.AlbumMenu(album, onDismiss = { menu = false })
+    }
     DiscLine(
         cover = album.cover,
         title = album.title,
@@ -331,15 +336,16 @@ private fun AlbumLine(album: AlbumEntry, showArtist: Boolean) {
             if (album.duration > 0) longDuration(album.duration) else null,
         ).joinToString(" · "),
         onClick = { App.navigate(album.nav()) },
+        onLongClick = { menu = true },
     )
 }
 
 @Composable
-fun DiscLine(cover: String?, title: String, subtitle: String, onClick: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
+fun DiscLine(cover: String?, title: String, subtitle: String, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

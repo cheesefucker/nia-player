@@ -323,11 +323,16 @@ private fun LazyListScope.ytmDiscography(title: String, albums: List<YtmAlbumCar
     val shown = if (expanded) sorted else sorted.take(ALBUMS_COLLAPSED)
     for (album in shown) {
         item(key = "disc-$title-${album.browse_id}") {
+            var menu by remember { mutableStateOf(false) }
+            if (menu) {
+                ru.ponos.music.ui.library.YtmAlbumMenu(album, onDismiss = { menu = false })
+            }
             DiscLine(
                 cover = album.thumbnail,
                 title = album.title,
                 subtitle = listOfNotNull(album.year, album.type?.let { ytmTypeLabels[it] ?: it }).joinToString(" · "),
                 onClick = { App.navigate(NavTarget.YtmAlbum(album.browse_id, album.title, album.thumbnail)) },
+                onLongClick = { menu = true },
             )
         }
     }
