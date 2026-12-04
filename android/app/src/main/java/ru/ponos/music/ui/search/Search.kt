@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -245,8 +246,20 @@ fun SearchOverlay(onClose: () -> Unit) {
                 .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PIcon("search", 22.dp, Accent)
-                Spacer(Modifier.width(12.dp))
+                Box(
+                    Modifier
+                        .offset(x = (-8).dp)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            keyboard?.hide()
+                            onClose()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PIcon("back", 22.dp, Accent)
+                }
+                Spacer(Modifier.width(4.dp))
                 Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
                     if (query.isEmpty()) {
                         Text(tr("артист, альбом или трек"), color = Overlay1, fontSize = 17.sp, fontFamily = MonoFont)

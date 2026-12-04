@@ -14,6 +14,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -558,6 +560,16 @@ fun BackBar(title: String? = null, trailing: (@Composable () -> Unit)? = null) {
         )
         if (trailing != null) {
             trailing()
+        }
+    }
+}
+
+@Composable
+fun BackFrame(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        BackBar()
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            content()
         }
     }
 }

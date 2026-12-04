@@ -51,6 +51,7 @@ import ru.ponos.music.ui.components.ErrorView
 import ru.ponos.music.ui.components.LoadingView
 import ru.ponos.music.ui.components.PIcon
 import ru.ponos.music.ui.library.BackBar
+import ru.ponos.music.ui.library.BackFrame
 import ru.ponos.music.ui.library.DetailHeader
 import ru.ponos.music.ui.library.DisplayTitle
 import ru.ponos.music.ui.library.Eyebrow
@@ -85,10 +86,10 @@ fun YtmAlbumScreen(target: NavTarget.YtmAlbum) {
     val error = result?.exceptionOrNull()
     when {
         data != null -> YtmAlbumContent(target.browseId, data)
-        error != null -> Box(Modifier.statusBarsPadding()) {
+        error != null -> BackFrame {
             ErrorView(error.message ?: tr("ошибка")) { generation += 1 }
         }
-        else -> LoadingView()
+        else -> BackFrame { LoadingView() }
     }
 }
 
@@ -221,10 +222,10 @@ fun YtmArtistScreen(target: NavTarget.YtmArtist) {
     val error = result?.exceptionOrNull()
     when {
         data != null -> YtmArtistContent(data)
-        error != null -> Box(Modifier.statusBarsPadding()) {
+        error != null -> BackFrame {
             ErrorView(error.message ?: tr("ошибка")) { generation += 1 }
         }
-        else -> LoadingView()
+        else -> BackFrame { LoadingView() }
     }
 }
 

@@ -57,6 +57,7 @@ import ru.ponos.music.ui.components.PIcon
 import ru.ponos.music.ui.library.AlbumEntry
 import ru.ponos.music.ui.library.ArtistMosaic
 import ru.ponos.music.ui.library.BackBar
+import ru.ponos.music.ui.library.BackFrame
 import ru.ponos.music.ui.library.Chip
 import ru.ponos.music.ui.library.DisplayTitle
 import ru.ponos.music.ui.library.Eyebrow
@@ -114,10 +115,10 @@ fun ArtistScreen(target: NavTarget.Artist) {
                 refresh = true
                 generation += 1
             }
-            error != null -> Box(Modifier.statusBarsPadding()) {
+            error != null -> BackFrame {
                 ErrorView(error.message ?: tr("Артист не найден")) { generation += 1 }
             }
-            else -> LoadingView()
+            else -> BackFrame { LoadingView() }
         }
     }
 }

@@ -31,6 +31,8 @@ use widgets::{IconState, bezier};
 
 pub const SIDEBAR: f32 = 220.0;
 pub const PLAYER: f32 = 88.0;
+const NAV_TOP: f32 = 56.0;
+const NAV_BUTTON: f32 = 34.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Route {
@@ -86,6 +88,8 @@ pub enum Action {
     Toast(String),
     ToggleQueue,
     CloseNowPlaying,
+    Back,
+    Forward,
     Restart,
     DeleteAlbum(i64, String),
 }
@@ -419,6 +423,8 @@ impl<'a> PonosApp<'a> {
             Action::Toast(message) => self.toast(message),
             Action::ToggleQueue => self.toggle_queue(!self.shared.show_queue),
             Action::CloseNowPlaying => self.set_now_open(false),
+            Action::Back => self.go_back(),
+            Action::Forward => self.go_forward(),
             Action::DeleteAlbum(id, title) => {
                 let api = self.shared.api.clone();
                 self.deleting = Some((id, title, Fetch::spawn(ctx, move || api.delete(&format!("/api/albums/{id}")))));
@@ -1241,6 +1247,8 @@ impl PonosApp<'_> {
         let mut page_theme = None;
         let page_background = self.background.clone();
         let mut next_background = Background::None;
+        let can_back = !self.back.is_empty();
+        let can_forward = !self.forward.is_empty();
         egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(palette.base)).show(root, |ui| {
             let viewport = ui.max_rect();
             let mut parts = ViewParts {
@@ -1264,7 +1272,7 @@ impl PonosApp<'_> {
             let fade = widgets::progress(view, opened, 0.0, 0.35);
             ui.set_opacity(bezier(widgets::EASE_OUT, fade));
             let horizontal = (ui.ctx().content_rect().width() * 0.03).clamp(16.0, 56.0) as i8;
-            let margin = egui::Margin { left: horizontal, right: horizontal, top: 32, bottom: if fit { 0 } else { 56 } };
+            let margin = egui::Margin { left: horizontal, right: horizontal, top: NAV_TOP as i8, bottom: if fit { 0 } else { 56 } };
             let update_banner = updates::banner_visible(&view.config.skipped_update);
             let mut show = |ui: &mut Ui, view: &mut View| {
                 if update_banner {
@@ -1294,6 +1302,7 @@ impl PonosApp<'_> {
                     });
                 });
             }
+            nav_buttons(ui, view, viewport.left() + horizontal as f32, viewport.top() + 8.0, can_back, can_forward);
             page_theme = view.theme.clone();
             next_background = std::mem::take(&mut view.background);
             if view.repaint.get() {
@@ -1306,6 +1315,26 @@ impl PonosApp<'_> {
             self.shared.notice = None;
         }
         let _ = mix_colors;
+    }
+}
+
+fn nav_buttons(ui: &mut Ui, view: &mut View, left: f32, top: f32, can_back: bool, can_forward: bool) {
+    if !can_back && !can_forward {
+        return;
+    }
+    let size = NAV_BUTTON;
+    for (index, (icon, enabled, action, hint)) in
+        [("back", can_back, Action::Back, t("Назад")), ("forward", can_forward, Action::Forward, t("Вперёд"))].into_iter().enumerate()
+    {
+        let rect = Rect::from_min_size(pos2(left + index as f32 * (size + 6.0), top), Vec2::splat(size));
+        let sense = if enabled { Sense::click() } else { Sense::hover() };
+        let response = ui.interact(rect, ui.scope_id().with(("nav", icon)), sense);
+        ui.painter().circle_filled(rect.center(), size / 2.0, view.palette.glass());
+        let color = if enabled { None } else { Some(alpha(view.palette.muted(), 0.35)) };
+        widgets::paint_icon_button(ui, view, &response, rect, icon, 20.0, IconState { color, ..Default::default() });
+        if enabled && response.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(hint).clicked() {
+            view.actions.push(action);
+        }
     }
 }
 

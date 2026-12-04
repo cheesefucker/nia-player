@@ -43,6 +43,7 @@ import ru.ponos.music.ui.cover.rememberCoverLines
 import ru.ponos.music.ui.library.AlbumCard
 import ru.ponos.music.ui.library.AlbumEntry
 import ru.ponos.music.ui.library.BackBar
+import ru.ponos.music.ui.library.BackFrame
 import ru.ponos.music.ui.library.Chip
 import ru.ponos.music.ui.library.DetailHeader
 import ru.ponos.music.ui.library.PlayActions
@@ -91,10 +92,10 @@ fun AlbumScreen(target: NavTarget.Album) {
         val error = result?.exceptionOrNull()
         when {
             page != null -> AlbumContent(page)
-            error != null -> Box(Modifier.statusBarsPadding()) {
+            error != null -> BackFrame {
                 ErrorView(error.message ?: tr("Альбом не найден")) { generation += 1 }
             }
-            else -> LoadingView()
+            else -> BackFrame { LoadingView() }
         }
     }
 }

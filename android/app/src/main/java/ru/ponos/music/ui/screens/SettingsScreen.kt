@@ -135,6 +135,7 @@ fun SettingsScreen() {
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
+        item { ru.ponos.music.ui.library.BackBar() }
         item { PageTitle(tr("Настройки"), null) }
         item {
             SettingsCard(tr("Сервер")) {
