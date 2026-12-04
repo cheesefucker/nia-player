@@ -1,0 +1,277 @@
+use std::collections::VecDeque;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use parking_lot::{Condvar, Mutex};
+
+use crate::api::Api;
+use crate::config::{self, DesktopConfig};
+
+const CONTROL_PORT: u16 = 47651;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Signal {
+    Show,
+    Quit,
+    Toggle,
+    Next,
+    Previous,
+    Open(String),
+    Play(String),
+}
+
+impl Signal {
+    fn parse(line: &str) -> Signal {
+        let line = line.trim();
+        let (command, argument) = line.split_once(' ').unwrap_or((line, ""));
+        match command {
+            "quit" => Signal::Quit,
+            "toggle" => Signal::Toggle,
+            "next" => Signal::Next,
+            "previous" => Signal::Previous,
+            "open" => Signal::Open(argument.trim().to_string()),
+            "play" => Signal::Play(argument.trim().to_string()),
+            _ => Signal::Show,
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct Signals {
+    inner: Arc<(Mutex<VecDeque<Signal>>, Condvar, Mutex<Option<egui::Context>>)>,
+}
+
+impl Signals {
+    pub fn send(&self, signal: Signal) {
+        let (queue, condvar, ctx) = &*self.inner;
+        queue.lock().push_back(signal);
+        condvar.notify_all();
+        if let Some(ctx) = ctx.lock().as_ref() {
+            ctx.request_repaint();
+        }
+    }
+
+    pub fn attach(&self, ctx: Option<&egui::Context>) {
+        *self.inner.2.lock() = ctx.cloned();
+    }
+
+    pub fn try_take(&self) -> Option<Signal> {
+        self.inner.0.lock().pop_front()
+    }
+
+    pub fn wait(&self) -> Signal {
+        let (queue, condvar, _) = &*self.inner;
+        let mut guard = queue.lock();
+        loop {
+            if let Some(signal) = guard.pop_front() {
+                return signal;
+            }
+            condvar.wait(&mut guard);
+        }
+    }
+}
+
+pub fn send_command(command: &str) -> bool {
+    let address = SocketAddr::from(([127, 0, 0, 1], CONTROL_PORT));
+    match TcpStream::connect_timeout(&address, Duration::from_millis(300)) {
+        Ok(mut stream) => {
+            let _ = stream.write_all(format!("{command}\n").as_bytes());
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+pub fn listen_control(signals: Signals) -> bool {
+    let Ok(listener) = TcpListener::bind(("127.0.0.1", CONTROL_PORT)) else {
+        return false;
+    };
+    std::thread::Builder::new()
+        .name("control".into())
+        .spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut stream = stream;
+                let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
+                let mut buffer = [0u8; 1024];
+                let read = stream.read(&mut buffer).unwrap_or(0);
+                let line = String::from_utf8_lossy(&buffer[..read]).to_string();
+                signals.send(Signal::parse(&line));
+            }
+        })
+        .expect("control thread");
+    true
+}
+
+pub struct Backend {
+    pub base: String,
+    pub embedded: bool,
+    pub notice: Option<String>,
+}
+
+pub fn start_backend(config: &DesktopConfig) -> Backend {
+    if config.use_remote && !config.remote_url.trim().is_empty() {
+        return Backend { base: config.remote_url.trim().trim_end_matches('/').to_string(), embedded: false, notice: None };
+    }
+    let host = if config.lan_access { [0, 0, 0, 0] } else { [127, 0, 0, 1] };
+    let local = format!("http://127.0.0.1:{}", config.port);
+    let listener = match TcpListener::bind(SocketAddr::from((host, config.port))) {
+        Ok(listener) => listener,
+        Err(error) => {
+            if Api::new(&local).health() {
+                let notice = format!("Порт {} уже занят другим сервером ponos — приложение подключено к нему.", config.port);
+                return Backend { base: local, embedded: false, notice: Some(notice) };
+            }
+            let notice = format!("Не удалось запустить сервер на порту {}: {error}. Смените порт в настройках.", config.port);
+            return Backend { base: local, embedded: false, notice: Some(notice) };
+        }
+    };
+    let data = config::data_dir();
+    let _ = std::fs::create_dir_all(&data);
+    ponos_core::config::init(ponos_core::config::Settings {
+        music_dir: PathBuf::from(&config.music_dir),
+        data_dir: data.clone(),
+        downloads_dir: PathBuf::from(&config.downloads_dir),
+        frontend_dir: data.join("frontend"),
+        scan_on_startup: config.scan_on_startup,
+        musicbrainz_enabled: config.musicbrainz_enabled,
+        serve_frontend: false,
+        qbit_url: config.qbit_url.clone(),
+        qbit_username: config.qbit_username.clone(),
+        qbit_password: config.qbit_password.clone(),
+        slskd_url: config.slskd_url.clone(),
+        slskd_api_key: config.slskd_api_key.clone(),
+        ffmpeg: config::bundled("ffmpeg"),
+        yt_dlp: config::bundled("yt-dlp"),
+    });
+    let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Option<String>>();
+    std::thread::Builder::new()
+        .name("server".into())
+        .spawn(move || {
+            if let Err(error) = ponos_server::start_core() {
+                let _ = ready_tx.send(Some(format!("{error:#}")));
+                return;
+            }
+            let runtime = match tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build() {
+                Ok(runtime) => runtime,
+                Err(error) => {
+                    let _ = ready_tx.send(Some(error.to_string()));
+                    return;
+                }
+            };
+            runtime.block_on(async move {
+                if let Err(error) = listener.set_nonblocking(true) {
+                    let _ = ready_tx.send(Some(error.to_string()));
+                    return;
+                }
+                let listener = match tokio::net::TcpListener::from_std(listener) {
+                    Ok(listener) => listener,
+                    Err(error) => {
+                        let _ = ready_tx.send(Some(error.to_string()));
+                        return;
+                    }
+                };
+                let _ = ready_tx.send(None);
+                if let Err(error) = axum::serve(listener, ponos_server::router()).await {
+                    log::error!("server: {error}");
+                }
+            });
+        })
+        .expect("server thread");
+    let notice = match ready_rx.recv_timeout(Duration::from_secs(30)) {
+        Ok(None) => None,
+        Ok(Some(error)) => Some(format!("Сервер не запустился: {error}")),
+        Err(_) => Some("Сервер запускается слишком долго".to_string()),
+    };
+    Backend { base: local, embedded: true, notice }
+}
+
+pub fn set_autostart(enabled: bool) -> std::io::Result<()> {
+    let executable = std::env::current_exe()?;
+    platform_autostart(enabled, &executable)
+}
+
+pub fn autostart_enabled() -> bool {
+    platform_autostart_enabled()
+}
+
+#[cfg(target_os = "linux")]
+fn autostart_file() -> PathBuf {
+    dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("autostart").join("ponos.desktop")
+}
+
+#[cfg(target_os = "linux")]
+fn platform_autostart(enabled: bool, executable: &std::path::Path) -> std::io::Result<()> {
+    let file = autostart_file();
+    if !enabled {
+        return match std::fs::remove_file(&file) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        };
+    }
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let entry = format!(
+        "[Desktop Entry]\nType=Application\nName=ponos\nComment=ponos music\nExec=\"{}\" --hidden\nIcon=ponos\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
+        executable.display()
+    );
+    std::fs::write(file, entry)
+}
+
+#[cfg(target_os = "linux")]
+fn platform_autostart_enabled() -> bool {
+    autostart_file().exists()
+}
+
+#[cfg(windows)]
+fn platform_autostart(enabled: bool, executable: &std::path::Path) -> std::io::Result<()> {
+    let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+    let mut command = std::process::Command::new("reg");
+    if enabled {
+        let target = format!("\"{}\" --hidden", executable.display());
+        command.args(["add", key, "/v", "ponos", "/t", "REG_SZ", "/d", &target, "/f"]);
+    } else {
+        command.args(["delete", key, "/v", "ponos", "/f"]);
+    }
+    crate::player::hide_console(&mut command);
+    let status = command.status()?;
+    if status.success() || !enabled {
+        return Ok(());
+    }
+    Err(std::io::Error::other("reg add failed"))
+}
+
+#[cfg(windows)]
+fn platform_autostart_enabled() -> bool {
+    let mut command = std::process::Command::new("reg");
+    command.args(["query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "ponos"]);
+    crate::player::hide_console(&mut command);
+    command.output().map(|output| output.status.success()).unwrap_or(false)
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn platform_autostart(_enabled: bool, _executable: &std::path::Path) -> std::io::Result<()> {
+    Err(std::io::Error::other("unsupported"))
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn platform_autostart_enabled() -> bool {
+    false
+}
+
+pub fn restart() -> ! {
+    if let Ok(executable) = std::env::current_exe() {
+        let _ = std::process::Command::new(executable).arg("--restarted").spawn();
+    }
+    std::process::exit(0);
+}
+
+pub fn icon_rgba(size: u32) -> (Vec<u8>, u32, u32) {
+    let image = image::load_from_memory(include_bytes!("../assets/icon-512.png")).expect("icon");
+    let resized = image.resize_exact(size, size, image::imageops::FilterType::Lanczos3).to_rgba8();
+    let (width, height) = resized.dimensions();
+    (resized.into_raw(), width, height)
+}

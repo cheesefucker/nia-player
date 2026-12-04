@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/ponos-core", "crates/ponos-server"]
+members = ["crates/ponos-core", "crates/ponos-desktop", "crates/ponos-server"]
 
 [profile.release]
 lto = "thin"

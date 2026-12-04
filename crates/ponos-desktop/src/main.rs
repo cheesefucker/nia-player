@@ -1,0 +1,128 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod api;
+mod config;
+mod images;
+mod player;
+mod shell;
+mod theme;
+mod tray;
+mod ui;
+
+use std::time::{Duration, Instant};
+
+use api::Api;
+use config::DesktopConfig;
+use player::Player;
+use shell::{Signal, Signals};
+use ui::{Route, Shared};
+
+fn main() {
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info,lofty=error,zbus=warn,tracing=warn,winit=error")).init();
+    let arguments: Vec<String> = std::env::args().collect();
+    let hidden = arguments.iter().any(|argument| argument == "--hidden");
+    let restarted = arguments.iter().any(|argument| argument == "--restarted");
+    let command = control_command(&arguments);
+    if let Some(command) = &command {
+        if shell::send_command(command) {
+            return;
+        }
+    }
+    let signals = Signals::default();
+    let started = Instant::now();
+    loop {
+        if shell::listen_control(signals.clone()) {
+            break;
+        }
+        if !restarted && shell::send_command("show") {
+            log::info!("ponos is already running");
+            return;
+        }
+        if started.elapsed() > Duration::from_secs(10) {
+            log::warn!("control port is busy, continuing without single-instance guard");
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let (config, existed) = DesktopConfig::load();
+    if !existed {
+        let _ = config.save();
+    }
+    let backend = shell::start_backend(&config);
+    log::info!("backend {} (embedded: {})", backend.base, backend.embedded);
+    let api = Api::new(&backend.base);
+    let player = Player::new(api.clone(), config::bundled("ffmpeg"), config::data_dir().join("player.json"));
+    let tray = tray::spawn(player.clone(), signals.clone());
+    let mut visible = !(hidden || config.start_hidden) || !tray;
+    let mut shared = Shared {
+        running: config.clone(),
+        config,
+        api,
+        player: player.clone(),
+        signals: signals.clone(),
+        embedded: backend.embedded,
+        notice: backend.notice,
+        tray,
+        quit: false,
+        route: Route::Home,
+        show_queue: false,
+        size: egui::Vec2::ZERO,
+    };
+    if let Some(command) = command {
+        if let Some(route) = command.strip_prefix("open ").and_then(ui::parse_route) {
+            shared.route = route;
+        }
+    }
+    loop {
+        if visible {
+            if let Err(error) = ui::run_window(&mut shared) {
+                log::error!("window: {error}");
+                break;
+            }
+            signals.attach(None);
+            if shared.quit || !shared.tray || !shared.config.close_to_tray {
+                break;
+            }
+        }
+        while signals.try_take().is_some() {}
+        loop {
+            match signals.wait() {
+                Signal::Quit => {
+                    player.shutdown();
+                    std::process::exit(0);
+                }
+                Signal::Toggle => player.toggle(),
+                Signal::Next => player.next(),
+                Signal::Previous => player.previous(),
+                Signal::Open(route) => {
+                    if let Some(route) = ui::parse_route(&route) {
+                        shared.route = route;
+                    }
+                    break;
+                }
+                Signal::Play(_) | Signal::Show => break,
+            }
+        }
+        visible = true;
+    }
+    player.shutdown();
+    std::process::exit(0);
+}
+
+fn control_command(arguments: &[String]) -> Option<String> {
+    let value = |index: usize| arguments.get(index + 1).cloned().unwrap_or_default();
+    for (index, argument) in arguments.iter().enumerate().skip(1) {
+        let command = match argument.as_str() {
+            "--toggle" => "toggle".to_string(),
+            "--next" => "next".to_string(),
+            "--previous" => "previous".to_string(),
+            "--quit" => "quit".to_string(),
+            "--show" => "show".to_string(),
+            "--open" => format!("open {}", value(index)),
+            "--play" => format!("play {}", value(index)),
+            _ => continue,
+        };
+        return Some(command);
+    }
+    None
+}

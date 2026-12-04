@@ -1,0 +1,38 @@
+[package]
+name = "ponos-desktop"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+axum = "0.8.9"
+cpal = "0.18.2"
+dirs = "7.0.0"
+eframe = { version = "0.38.0", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+egui = "0.38.0"
+egui-phosphor = { version = "0.15.0", default-features = false, features = ["regular", "fill"] }
+env_logger = "0.11.12"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+log = "0.4.35"
+parking_lot = "0.13.0"
+ponos-core = { version = "0.1.0", path = "../ponos-core" }
+ponos-server = { version = "0.1.0", path = "../ponos-server" }
+rand = "0.10.4"
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "rustls", "multipart"] }
+rfd = "0.18.0"
+rustfft = "6.4.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tokio = { version = "1.54.1", features = ["full"] }
+urlencoding = "2.1.3"
+
+[[bin]]
+name = "ponos"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.3.8", features = ["blocking"] }
+
+[target."cfg(windows)".dependencies]
+tray-icon = "0.28.0"
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }
