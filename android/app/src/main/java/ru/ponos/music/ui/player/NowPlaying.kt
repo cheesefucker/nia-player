@@ -5,6 +5,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -377,15 +379,20 @@ fun QueuePanel(onClose: () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun QueueRow(item: PlayItem, index: Int, currentIndex: Int) {
     val active = index == currentIndex
+    var menu by remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (menu) {
+        ru.ponos.music.ui.library.TrackMenu(item, onDismiss = { menu = false }, queueIndex = index)
+    }
     Row(
         Modifier
             .fillMaxWidth()
             .graphicsLayer { alpha = if (index < currentIndex) 0.45f else 1f }
             .clip(RoundedCornerShape(8.dp))
-            .clickable { PlayerController.playAt(index) }
+            .combinedClickable(onClick = { PlayerController.playAt(index) }, onLongClick = { menu = true })
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

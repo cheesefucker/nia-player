@@ -431,7 +431,7 @@ fun sameTrack(a: PlayItem, b: PlayItem): Boolean {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TrackMenu(item: PlayItem, onDismiss: () -> Unit) {
+fun TrackMenu(item: PlayItem, onDismiss: () -> Unit, queueIndex: Int? = null) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -456,13 +456,17 @@ fun TrackMenu(item: PlayItem, onDismiss: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            MenuEntry("next", tr("Играть следующим")) {
-                PlayerController.playNext(listOf(item))
-                onDismiss()
-            }
-            MenuEntry("plus", tr("Добавить в очередь")) {
-                PlayerController.addToQueue(listOf(item))
-                onDismiss()
+            if (queueIndex != null) {
+                QueueMenuEntries(queueIndex, onDismiss)
+            } else {
+                MenuEntry("next", tr("Играть следующим")) {
+                    PlayerController.playNext(listOf(item))
+                    onDismiss()
+                }
+                MenuEntry("plus", tr("Добавить в очередь")) {
+                    PlayerController.addToQueue(listOf(item))
+                    onDismiss()
+                }
             }
             MenuEntry("radio", tr("Радио по треку")) {
                 PlayerController.startRadio(item)
@@ -489,6 +493,28 @@ fun TrackMenu(item: PlayItem, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun QueueMenuEntries(index: Int, onDismiss: () -> Unit) {
+    val current = PlayerController.state.collectAsState().value.index
+    if (index == current) {
+        return
+    }
+    MenuEntry("play", tr("Играть сейчас")) {
+        PlayerController.playAt(index)
+        onDismiss()
+    }
+    if (index != current + 1) {
+        MenuEntry("next", tr("Играть следующим")) {
+            PlayerController.moveItem(index, if (index < current) current else current + 1)
+            onDismiss()
+        }
+    }
+    MenuEntry("close", tr("Убрать из очереди")) {
+        PlayerController.removeAt(index)
+        onDismiss()
     }
 }
 
