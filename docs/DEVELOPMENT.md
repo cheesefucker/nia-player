@@ -82,9 +82,10 @@ Windows: `packaging/windows/build.sh` кросс-компилирует (mingw �
 
 Выпуск новой версии:
 
-1. Поднять `version` в `crates/ponos-desktop/Cargo.toml` (из него берётся имя архивов).
-2. `git tag v<версия> && git push origin v<версия>`.
-3. Workflow `.github/workflows/release.yml` соберёт все платформы и создаст релиз с автоматическими заметками. Теги с дефисом (`v0.2.0-beta.1`) публикуются как pre-release. Ручной запуск (Actions → release → Run workflow) собирает артефакты без релиза.
+1. Поднять `version` во всех трёх крейтах — `crates/ponos-core`, `crates/ponos-server`, `crates/ponos-desktop` (из последнего берётся имя архивов), — собрать (`cargo build -p ponos-desktop`), чтобы обновился `Cargo.lock`, и закоммитить эти четыре файла: `release <версия>`.
+2. `git tag -a v<версия> -m v<версия> && git push origin main && git push origin v<версия>`.
+3. Workflow `.github/workflows/release.yml` соберёт Windows, Linux и Android (APK получает версию из тега) и создаст релиз. Linux-задача сначала сверяет тег с версией в `crates/ponos-desktop/Cargo.toml` и падает, если они не совпадают. Заметки к релизу — блок «Download» со ссылками, разбитыми по платформам (Windows / Linux / Android), плюс автоматический список изменений GitHub. Теги с дефисом (`v0.2.0-beta.1`) публикуются как pre-release. Ручной запуск (Actions → release → Run workflow) собирает артефакты без релиза.
+4. Ход сборки: вкладка Actions или публичный API без авторизации — `curl -s https://api.github.com/repos/cheesefucker/ponos-music/actions/runs?per_page=3`; готовый релиз — `…/releases/tags/v<версия>`. Сборка занимает около 8 минут.
 
 Только Android: `git tag android-v<версия> && git push origin android-v<версия>` — собирается один APK (версия приложения берётся из тега), релиз «ponos Android <версия>» публикуется без пометки Latest, так что основным остаётся последний полный релиз.
 
