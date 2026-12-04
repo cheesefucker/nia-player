@@ -422,13 +422,17 @@ pub fn bar(ui: &mut Ui, view: &View, fraction: f32, width: f32) {
 pub struct RangeOutput {
     pub value: Option<f32>,
     pub hovered: bool,
+    pub dragging: bool,
+    pub released: bool,
 }
 
 pub fn range(ui: &mut Ui, view: &View, rect: Rect, fraction: f32, id: Id) -> RangeOutput {
     let response = ui.interact(rect.expand2(vec2(0.0, 6.0)), id, Sense::click_and_drag());
     let hovered = response.hovered() || response.dragged();
     let pointer = response.interact_pointer_pos().map(|pointer| ((pointer.x - rect.left()) / rect.width()).clamp(0.0, 1.0));
-    let value = if response.dragged() || response.clicked() || response.drag_started() { pointer } else { None };
+    let dragging = response.dragged() || response.drag_started();
+    let released = response.clicked() || response.drag_stopped();
+    let value = if dragging || released { pointer } else { None };
     let shown = value.unwrap_or(fraction).clamp(0.0, 1.0);
     let track = Rect::from_center_size(rect.center(), vec2(rect.width(), 4.0));
     let rest = if hovered { view.palette.surface2 } else { view.palette.surface1 };
@@ -438,7 +442,7 @@ pub fn range(ui: &mut Ui, view: &View, rect: Rect, fraction: f32, id: Id) -> Ran
         ui.painter().circle_filled(pos2(track.left() + track.width() * shown, track.center().y), 6.0, view.palette.accent);
     }
     let _ = response.on_hover_cursor(CursorIcon::PointingHand);
-    RangeOutput { value, hovered }
+    RangeOutput { value, hovered, dragging, released }
 }
 
 pub fn shadow(ui: &Ui, rect: Rect, radius: f32, offset: f32, blur: f32, color: Color32) {

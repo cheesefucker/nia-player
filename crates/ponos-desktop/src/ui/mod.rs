@@ -1003,15 +1003,15 @@ pub fn progress_bar(ui: &mut Ui, view: &mut View, rect: Rect, position: f64, dur
     let track = Rect::from_min_max(pos2(rect.left() + time_width + 10.0, rect.top()), pos2(rect.right() - time_width - 10.0, rect.bottom()));
     let fraction = if duration > 0.0 { (position / duration) as f32 } else { 0.0 };
     let id = ui.scope_id().with(("seek", rect.min.y as i32));
-    let response = ui.interact(track.expand2(vec2(0.0, 4.0)), id, Sense::click_and_drag());
-    let output = widgets::range(ui, view, track, drag.unwrap_or(fraction), id.with("range"));
-    let pointer = response.interact_pointer_pos().map(|pointer| ((pointer.x - track.left()) / track.width()).clamp(0.0, 1.0));
+    let output = widgets::range(ui, view, track, drag.unwrap_or(fraction), id);
     let mut next = drag;
-    if response.dragged() || response.drag_started() {
-        next = pointer;
+    if output.dragging {
+        next = output.value.or(drag);
     }
-    if (response.drag_stopped() || response.clicked()) && duration > 0.0 {
-        if let Some(fraction) = pointer.or(drag).or(output.value) {
+    if output.released {
+        if duration > 0.0
+            && let Some(fraction) = output.value.or(drag)
+        {
             player.seek(fraction as f64 * duration);
         }
         next = None;
