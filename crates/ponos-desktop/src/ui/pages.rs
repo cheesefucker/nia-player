@@ -1164,9 +1164,9 @@ impl SettingsPage {
 
     fn refresh(&mut self, ctx: &egui::Context, api: &Api) {
         let (sources_api, scan_api, mb_api) = (api.clone(), api.clone(), api.clone());
-        self.sources = Fetch::spawn(ctx, move || sources_api.get("/api/sources/status"));
-        self.scan = Fetch::spawn(ctx, move || scan_api.get("/api/library/status"));
-        self.musicbrainz = Fetch::spawn(ctx, move || mb_api.get("/api/musicbrainz/status"));
+        self.sources.reload(ctx, move || sources_api.get("/api/sources/status"));
+        self.scan.reload(ctx, move || scan_api.get("/api/library/status"));
+        self.musicbrainz.reload(ctx, move || mb_api.get("/api/musicbrainz/status"));
         self.polled = Instant::now();
     }
 
@@ -1174,7 +1174,7 @@ impl SettingsPage {
         self.draft.show_queue = view.config.show_queue;
         let busy = self.scan.get().is_some_and(|scan| scan.running) || self.musicbrainz.get().is_some_and(|mb| mb.running);
         let interval = if busy { Duration::from_secs(1) } else { Duration::from_secs(5) };
-        if self.polled.elapsed() > interval && !self.scan.is_loading() {
+        if self.polled.elapsed() > interval && !self.scan.is_busy() {
             self.refresh(ui.ctx(), view.api);
         }
         ui.ctx().request_repaint_after(interval);

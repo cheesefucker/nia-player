@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context as _, anyhow};
@@ -474,18 +475,26 @@ pub enum Remote<T> {
 
 pub struct Fetch<T> {
     slot: Arc<Mutex<Remote<T>>>,
+    busy: Arc<AtomicBool>,
 }
 
 impl<T> Clone for Fetch<T> {
     fn clone(&self) -> Self {
-        Fetch { slot: self.slot.clone() }
+        Fetch { slot: self.slot.clone(), busy: self.busy.clone() }
     }
 }
 
 impl<T: Send + 'static> Fetch<T> {
     pub fn spawn(ctx: &egui::Context, job: impl FnOnce() -> anyhow::Result<T> + Send + 'static) -> Fetch<T> {
-        let slot = Arc::new(Mutex::new(Remote::Loading));
-        let target = slot.clone();
+        let fetch = Fetch { slot: Arc::new(Mutex::new(Remote::Loading)), busy: Arc::new(AtomicBool::new(false)) };
+        fetch.reload(ctx, job);
+        fetch
+    }
+
+    pub fn reload(&self, ctx: &egui::Context, job: impl FnOnce() -> anyhow::Result<T> + Send + 'static) {
+        self.busy.store(true, Ordering::Release);
+        let target = self.slot.clone();
+        let busy = self.busy.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let result = match job() {
@@ -493,13 +502,17 @@ impl<T: Send + 'static> Fetch<T> {
                 Err(error) => Remote::Failed(format!("{error:#}")),
             };
             *target.lock() = result;
+            busy.store(false, Ordering::Release);
             ctx.request_repaint();
         });
-        Fetch { slot }
     }
 
     pub fn is_loading(&self) -> bool {
         matches!(*self.slot.lock(), Remote::Loading)
+    }
+
+    pub fn is_busy(&self) -> bool {
+        self.busy.load(Ordering::Acquire)
     }
 }
 

@@ -427,12 +427,15 @@ impl HomePage {
             return;
         };
         let complete = self.soulseek.as_ref().and_then(|fetch| fetch.get()).is_some_and(|search| search.complete);
-        let idle = self.soulseek.as_ref().is_none_or(|fetch| !fetch.is_loading());
+        let idle = self.soulseek.as_ref().is_none_or(|fetch| !fetch.is_busy());
         if !complete && idle && (self.soulseek.is_none() || self.soulseek_polled.elapsed() > Duration::from_millis(1500)) {
             let api = view.api.clone();
             let path = format!("/api/soulseek/search/{id}");
             self.soulseek_polled = Instant::now();
-            self.soulseek = Some(Fetch::spawn(ui.ctx(), move || api.get(&path)));
+            match &self.soulseek {
+                Some(fetch) => fetch.reload(ui.ctx(), move || api.get(&path)),
+                None => self.soulseek = Some(Fetch::spawn(ui.ctx(), move || api.get(&path))),
+            }
         }
         if !complete {
             ui.ctx().request_repaint_after(Duration::from_millis(500));
