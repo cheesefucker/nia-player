@@ -6,7 +6,7 @@ use serde_json::json;
 use super::background::Background;
 use super::home::HomePage;
 use super::widgets::{self, Button, CardOptions, GridOptions, IconState, TagKind, TrackColumns};
-use super::{Action, Route, Theme, View};
+use super::{Action, Collection, Route, Theme, View, menu};
 use crate::api::{
     Album, AlbumDetails, Api, Artist, ArtistDetails, ArtistExternal, ArtistTop, Download, Edition, Fetch, MbStatus, ScanStatus, SourcesStatus, Track, YtmAlbum,
     YtmAlbumCard, YtmArtist, YtmArtistCard, YtmSearch, encode, format_bytes, format_duration, format_long_duration, remote_image,
@@ -155,6 +155,19 @@ fn ytm_album_grid(ui: &mut Ui, view: &mut View, albums: &[YtmAlbumCard]) {
         if card.open {
             view.actions.push(Action::Open(Route::YtmAlbum(album.browse_id.clone())));
         }
+        ytm_album_menu(&card.response, view, album, url.as_deref());
+    });
+}
+
+pub fn ytm_album_menu(response: &egui::Response, view: &mut View, album: &YtmAlbumCard, cover: Option<&str>) {
+    let header = menu::Header { cover, title: &album.title, subtitle: &album.artist, round: false };
+    menu::show(response, view, header, |ui, view| {
+        menu::collection(ui, view, &Collection::YtmAlbum(album.browse_id.clone()));
+        menu::separator(ui, view);
+        if menu::item(ui, view, "albums", t("К альбому")) {
+            view.actions.push(Action::Open(Route::YtmAlbum(album.browse_id.clone())));
+        }
+        menu::find(ui, view, &format!("{} {}", album.artist, album.title), true);
     });
 }
 
@@ -172,6 +185,15 @@ fn ytm_artist_grid(ui: &mut Ui, view: &mut View, artists: &[YtmArtistCard]) {
         if card.open {
             view.actions.push(Action::Open(Route::YtmArtist(artist.browse_id.clone())));
         }
+        let header = menu::Header { cover: url.as_deref(), title: &artist.name, subtitle: "YouTube Music", round: true };
+        menu::show(&card.response, view, header, |ui, view| {
+            menu::collection(ui, view, &Collection::YtmArtist(artist.browse_id.clone()));
+            menu::separator(ui, view);
+            if menu::item(ui, view, "artists", t("К артисту")) {
+                view.actions.push(Action::Open(Route::YtmArtist(artist.browse_id.clone())));
+            }
+            menu::find(ui, view, &artist.name, true);
+        });
     });
 }
 

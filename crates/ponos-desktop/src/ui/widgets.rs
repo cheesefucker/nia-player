@@ -6,7 +6,7 @@ use egui::{
     Vec2, pos2, vec2,
 };
 
-use super::{Action, Route, View};
+use super::{Action, Collection, Route, View, menu};
 use crate::api::{Album, Artist, Track, format_duration};
 use crate::art::Rgb;
 use crate::i18n::{t, tf};
@@ -748,23 +748,22 @@ pub fn album_grid(ui: &mut Ui, view: &mut View, albums: &[Album], options: GridO
 }
 
 pub fn album_menu(response: &Response, view: &mut View, album: &Album) {
-    response.context_menu(|ui| {
-        if ui.button(t("Играть")).clicked() {
-            view.actions.push(Action::PlayAlbum(album.id, false));
-            ui.close();
+    let cover = album.cover();
+    let subtitle = match album.year {
+        Some(year) => format!("{} · {year}", album.artist),
+        None => album.artist.clone(),
+    };
+    let header = menu::Header { cover: cover.as_deref(), title: &album.title, subtitle: &subtitle, round: false };
+    menu::show(response, view, header, |ui, view| {
+        menu::collection(ui, view, &Collection::Album(album.id));
+        menu::separator(ui, view);
+        if menu::item(ui, view, "albums", t("К альбому")) {
+            view.actions.push(Action::Open(Route::Album(album.id)));
         }
-        if ui.button(t("Вперемешку")).clicked() {
-            view.actions.push(Action::PlayAlbum(album.id, true));
-            ui.close();
-        }
-        if ui.button(t("В очередь")).clicked() {
-            view.actions.push(Action::EnqueueAlbum(album.id));
-            ui.close();
-        }
-        if ui.button(t("Артист")).clicked() {
+        if album.artist_id > 0 && menu::item(ui, view, "artists", t("К артисту")) {
             view.actions.push(Action::Open(Route::Artist(album.artist_id)));
-            ui.close();
         }
+        menu::find(ui, view, &format!("{} {}", album.artist, album.title), false);
     });
 }
 
@@ -847,15 +846,15 @@ pub fn artist_grid(ui: &mut Ui, view: &mut View, artists: &[Artist], pop: bool) 
         if card.open {
             view.actions.push(Action::Open(Route::Artist(artist.id)));
         }
-        card.response.context_menu(|ui| {
-            if ui.button(t("Играть все треки")).clicked() {
-                view.actions.push(Action::PlayArtist(artist.id, false));
-                ui.close();
+        let subtitle = tf("{} альб.", &[&artist.album_count.unwrap_or(0)]);
+        let header = menu::Header { cover: url.as_deref(), title: &artist.name, subtitle: &subtitle, round: true };
+        menu::show(&card.response, view, header, |ui, view| {
+            menu::collection(ui, view, &Collection::Artist(artist.id));
+            menu::separator(ui, view);
+            if menu::item(ui, view, "artists", t("К артисту")) {
+                view.actions.push(Action::Open(Route::Artist(artist.id)));
             }
-            if ui.button(t("Вперемешку")).clicked() {
-                view.actions.push(Action::PlayArtist(artist.id, true));
-                ui.close();
-            }
+            menu::find(ui, view, &artist.name, false);
         });
     });
 }
@@ -977,37 +976,40 @@ pub fn track_list(ui: &mut Ui, view: &mut View, tracks: &[Track], columns: Track
 }
 
 pub fn track_menu(response: &Response, view: &mut View, track: &Track) {
-    response.context_menu(|ui| {
-        if ui.button(t("Играть следующим")).clicked() {
-            view.actions.push(Action::PlayNext(vec![track.clone()]));
-            ui.close();
-        }
-        if ui.button(t("В очередь")).clicked() {
-            view.actions.push(Action::Enqueue(vec![track.clone()]));
-            ui.close();
-        }
-        if ui.button(t("Радио по треку")).clicked() {
-            view.actions.push(Action::Radio(track.clone()));
-            ui.close();
-        }
-        if track.is_youtube() {
-            if ui.button(t("Скачать в библиотеку")).clicked() {
-                view.actions.push(Action::DownloadYoutube(track.clone()));
-                ui.close();
-            }
-        } else {
-            if track.album_id > 0 && ui.button(t("Альбом")).clicked() {
-                view.actions.push(Action::Open(Route::Album(track.album_id)));
-                ui.close();
-            }
-            if track.album_artist_id > 0 && ui.button(t("Артист")).clicked() {
-                view.actions.push(Action::Open(Route::Artist(track.album_artist_id)));
-                ui.close();
-            }
-        }
-        ui.separator();
-        ui.label(egui::RichText::new(track.quality()).small().color(view.palette.muted()));
+    let cover = track.cover();
+    let header = menu::Header { cover: cover.as_deref(), title: &track.title, subtitle: &track.artist, round: false };
+    menu::show(response, view, header, |ui, view| {
+        track_menu_body(ui, view, track, true);
     });
+}
+
+pub fn track_menu_body(ui: &mut Ui, view: &mut View, track: &Track, queue_actions: bool) {
+    if queue_actions {
+        if menu::item(ui, view, "next", t("Играть следующим")) {
+            view.actions.push(Action::PlayNext(vec![track.clone()]));
+        }
+        if menu::item(ui, view, "plus", t("В очередь")) {
+            view.actions.push(Action::Enqueue(vec![track.clone()]));
+        }
+    }
+    if menu::item(ui, view, "radio", t("Радио по треку")) {
+        view.actions.push(Action::Radio(track.clone()));
+    }
+    if track.is_youtube() && menu::item(ui, view, "download", t("Скачать в библиотеку")) {
+        view.actions.push(Action::DownloadYoutube(track.clone()));
+    }
+    menu::separator(ui, view);
+    if !track.is_youtube() {
+        if track.album_id > 0 && menu::item(ui, view, "albums", t("К альбому")) {
+            view.actions.push(Action::Open(Route::Album(track.album_id)));
+        }
+        if track.album_artist_id > 0 && menu::item(ui, view, "artists", t("К артисту")) {
+            view.actions.push(Action::Open(Route::Artist(track.album_artist_id)));
+        }
+    }
+    menu::find(ui, view, &menu::track_query(track), track.is_youtube());
+    menu::separator(ui, view);
+    menu::note(ui, view, &track.quality());
 }
 
 pub fn loading(ui: &mut Ui, view: &View, text: &str) {

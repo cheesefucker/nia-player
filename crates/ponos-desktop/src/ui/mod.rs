@@ -1,6 +1,7 @@
 mod background;
 mod glitch;
 mod home;
+mod menu;
 mod now;
 mod pages;
 mod spectrum;
@@ -82,7 +83,6 @@ pub enum Action {
     Radio(Track),
     DownloadYoutube(Track),
     PlayAlbum(i64, bool),
-    EnqueueAlbum(i64),
     PlayArtist(i64, bool),
     Background(Job),
     Toast(String),
@@ -92,6 +92,23 @@ pub enum Action {
     Forward,
     Restart,
     DeleteAlbum(i64, String),
+    PlayCollection(Collection, Mode),
+}
+
+#[derive(Debug, Clone)]
+pub enum Collection {
+    Album(i64),
+    Artist(i64),
+    YtmAlbum(String),
+    YtmArtist(String),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Mode {
+    Play,
+    Shuffle,
+    Next,
+    Queue,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -405,11 +422,6 @@ impl<'a> PonosApp<'a> {
                 }
                 Ok(())
             }),
-            Action::EnqueueAlbum(id) => self.run_player_job(ctx, move |api, player| {
-                let details: AlbumDetails = api.get(&format!("/api/albums/{id}"))?;
-                player.enqueue(details.tracks);
-                Ok(())
-            }),
             Action::PlayArtist(id, shuffle) => self.run_player_job(ctx, move |api, player| {
                 let tracks: Vec<Track> = api.get(&format!("/api/artists/{id}/tracks"))?;
                 if shuffle {
@@ -423,6 +435,24 @@ impl<'a> PonosApp<'a> {
             Action::Toast(message) => self.toast(message),
             Action::ToggleQueue => self.toggle_queue(!self.shared.show_queue),
             Action::CloseNowPlaying => self.set_now_open(false),
+            Action::PlayCollection(source, mode) => self.run_player_job(ctx, move |api, player| {
+                let tracks: Vec<Track> = match &source {
+                    Collection::Album(id) => api.get::<AlbumDetails>(&format!("/api/albums/{id}"))?.tracks,
+                    Collection::Artist(id) => api.get(&format!("/api/artists/{id}/tracks"))?,
+                    Collection::YtmAlbum(id) => api.get::<crate::api::YtmAlbum>(&format!("/api/ytm/album/{id}"))?.tracks,
+                    Collection::YtmArtist(id) => api.get::<crate::api::YtmArtist>(&format!("/api/ytm/artist/{id}"))?.songs,
+                };
+                if tracks.is_empty() {
+                    anyhow::bail!("{}", t("Нет треков"));
+                }
+                match mode {
+                    Mode::Play => player.play_tracks(tracks, 0),
+                    Mode::Shuffle => player.play_shuffled(tracks),
+                    Mode::Next => player.play_next(tracks),
+                    Mode::Queue => player.enqueue(tracks),
+                }
+                Ok(())
+            }),
             Action::Back => self.go_back(),
             Action::Forward => self.go_forward(),
             Action::DeleteAlbum(id, title) => {
@@ -1099,21 +1129,29 @@ fn queue_item(ui: &mut Ui, view: &mut View, track: &Track, position: usize, inde
     if response.clicked() && !removed {
         player.jump(position);
     }
-    response.context_menu(|ui| {
-        if ui.button(t("Играть следующим")).clicked() {
-            if let Some(current) = index {
-                let target = if position > current { current + 1 } else { current };
-                player.move_track(position, target);
+    let cover = track.cover();
+    let header = menu::Header { cover: cover.as_deref(), title: &track.title, subtitle: &track.artist, round: false };
+    menu::show(&response, view, header, |ui, view| {
+        if !current {
+            if menu::item(ui, view, "play", t("Играть")) {
+                player.jump(position);
             }
-            ui.close();
+            let next = index.is_some_and(|current| position == current + 1);
+            if !next && menu::item(ui, view, "next", t("Играть следующим")) {
+                if let Some(current) = index {
+                    let target = if position > current { current + 1 } else { current };
+                    player.move_track(position, target);
+                }
+            }
+            if menu::item(ui, view, "close", t("Убрать из очереди")) {
+                player.remove(position);
+            }
+            menu::separator(ui, view);
         }
-        if ui.button(t("Убрать из очереди")).clicked() {
-            player.remove(position);
-            ui.close();
-        }
-        if ui.button(t("Очистить следующие")).clicked() {
+        widgets::track_menu_body(ui, view, track, false);
+        menu::separator(ui, view);
+        if menu::item(ui, view, "trash", t("Очистить следующие")) {
             player.clear_upcoming();
-            ui.close();
         }
     });
 }

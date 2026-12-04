@@ -112,7 +112,6 @@ key	ru	en	es	ky
 Пауза		Pause	Pausa	Тыным
 Играть / пауза		Play / pause	Reproducir / pausa	Ойнотуу / тыным
 Играть всё		Play all	Reproducir todo	Баарын ойнотуу
-Играть все треки		Play all tracks	Reproducir todas las canciones	Бардык тректерди ойнотуу
 Вперемешку		Shuffle	Aleatorio	Аралаш
 Перемешать		Shuffle	Aleatorio	Аралаштыруу
 Следующим		Play next	A continuación	Кийинки
@@ -513,3 +512,4 @@ ponos установлен пакетом или собран из исходн�
 Удалить «{}»?		Delete “{}”?	¿Eliminar «{}»?	«{}» өчүрүлсүнбү?
 Альбом есть {}. Файлы удаляются насовсем.		The album is {}. Files are deleted permanently.	El álbum está {}. Los archivos se eliminan para siempre.	Альбом {} бар. Файлдар биротоло өчүрүлөт.
 Не удалось удалить файлов: {}		Files not deleted: {}	Archivos no eliminados: {}	Өчүрүлбөгөн файлдар: {}
+Нет треков		No tracks	Sin canciones	Тректер жок

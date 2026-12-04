@@ -2,7 +2,7 @@ use egui::{Color32, CornerRadius, CursorIcon, Mesh, Pos2, Rect, Sense, Ui, Vec2,
 
 use super::glitch::GlitchText;
 use super::widgets::{self, EASE_OUT, IconState, bezier};
-use super::{Action, Route, View};
+use super::{Action, Route, View, menu};
 use crate::api::{AlbumDetails, Fetch, Track};
 use crate::art::{self, BANDS, LayerKind};
 use crate::i18n::t;
@@ -251,6 +251,16 @@ pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &
         if queue_response.clicked() {
             view.actions.push(Action::ToggleQueue);
         }
+        let more = queue.translate(vec2(-44.0, 0.0));
+        let more_response = ui.interact(more, ui.scope_id().with("np-more"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text(t("Ещё"));
+        widgets::paint_icon_button(ui, view, &more_response, more, "more", 22.0, IconState { color: Some(header_color), ..Default::default() });
+        let track_cover = track.cover();
+        egui::Popup::menu(&more_response).show(|ui| {
+            let header = menu::Header { cover: track_cover.as_deref(), title: &track.title, subtitle: &track.artist, round: false };
+            menu::content(ui, view, header, |ui, view| {
+                widgets::track_menu_body(ui, view, track, false);
+            });
+        });
 
         let intro = bezier(EASE_OUT, widgets::progress(view, opened, 0.05, 0.6));
         let paused = ui.ctx().animate_bool_with_time(ui.scope_id().with("np-paused"), !view.playing, 0.5);
