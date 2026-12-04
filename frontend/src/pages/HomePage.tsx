@@ -12,6 +12,7 @@ import type { SearchTab } from '../components/SearchResults'
 import { readHistory } from '../history'
 import { usePlayer } from '../player/PlayerContext'
 import { useFetch } from '../useFetch'
+import { t, tf, tn } from '../i18n'
 
 const GAP = 12
 const TARGET_TILE = 200
@@ -26,8 +27,8 @@ interface Pick {
 }
 
 const REASON_LABELS: Record<Reason, string> = {
-  played: 'слушал',
-  related: 'похожее',
+  played: t('слушал'),
+  related: t('похожее'),
   random: '',
 }
 
@@ -117,7 +118,7 @@ export function HomePage() {
           <input
             ref={inputRef}
             className="home-search__input"
-            placeholder="артист, альбом или трек"
+            placeholder={t('артист, альбом или трек')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -127,13 +128,13 @@ export function HomePage() {
             }}
           />
           {query && (
-            <button className="home-search__clear" onClick={() => setQuery('')} aria-label="Очистить">
+            <button className="home-search__clear" onClick={() => setQuery('')} aria-label={t('Очистить')}>
               ×
             </button>
           )}
           <span className="home-search__tabs">
             <button className={tab === 'library' ? 'is-active' : ''} onClick={() => setTab('library')}>
-              Библиотека
+              {t('Библиотека')}
             </button>
             <button className={tab === 'ytm' ? 'is-active' : ''} onClick={() => setTab('ytm')}>
               YouTube
@@ -147,12 +148,12 @@ export function HomePage() {
           <div className="home-hero__footer">
             {stats.data && (
               <span className="home-stats">
-                <b>{stats.data.artists}</b> артистов · <b>{stats.data.albums}</b> альбомов · <b>{stats.data.tracks}</b> треков ·{' '}
-                <b>{formatLongDuration(stats.data.duration)}</b> · <b>{(stats.data.size / 1024 ** 3).toFixed(1)}</b> ГБ
+                <b>{stats.data.artists}</b> {tn('артистов', stats.data.artists)} · <b>{stats.data.albums}</b> {tn('альбомов', stats.data.albums)} · <b>{stats.data.tracks}</b> {tn('треков', stats.data.tracks)} ·{' '}
+                <b>{formatLongDuration(stats.data.duration)}</b> · <b>{(stats.data.size / 1024 ** 3).toFixed(1)}</b> {t('ГБ')}
               </span>
             )}
             <button className="home-random" onClick={playRandom}>
-              <Icon name="dice" size={18} /> микс
+              <Icon name="dice" size={18} /> {t('микс')}
             </button>
           </div>
         )}
@@ -162,7 +163,7 @@ export function HomePage() {
 
       {!trimmed && albums.data?.length === 0 && (
         <p className="muted">
-          Библиотека пустая. Проверь папку с музыкой в <Link to="/settings">настройках</Link>.
+          {t('Библиотека пустая. Проверь папку с музыкой в ')}<Link to="/settings">{t('настройках')}</Link>.
         </p>
       )}
     </div>
@@ -246,11 +247,11 @@ function TileWall({ picks }: { picks: Pick[] }) {
               <span className="tile__artist">{album.artist}</span>
               {(kind === 'wide' || kind === 'tall' || kind === 'big') && (
                 <span className="tile__meta">
-                  {[album.year, `${album.track_count} тр.`, formatLongDuration(album.duration)].filter(Boolean).join(' · ')}
+                  {[album.year, tf('{} тр.', album.track_count), formatLongDuration(album.duration)].filter(Boolean).join(' · ')}
                 </span>
               )}
             </span>
-            <button className="tile__play" onClick={(event) => play(event, album)} aria-label="Играть">
+            <button className="tile__play" onClick={(event) => play(event, album)} aria-label={t('Играть')}>
               <Icon name="play" size={kind === 'big' ? 26 : 18} />
             </button>
           </Link>

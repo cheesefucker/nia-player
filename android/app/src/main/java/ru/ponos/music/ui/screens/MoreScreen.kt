@@ -28,15 +28,16 @@ import ru.ponos.music.ui.theme.Elevated
 import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
+import ru.ponos.music.i18n.tr
 
 @Composable
 fun MoreScreen() {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        PageTitle("Ещё", null)
-        MoreRow("sync", "Синхронизация", "Библиотека ПК на телефон и обратно") {
+        PageTitle(tr("Ещё"), null)
+        MoreRow("sync", tr("Синхронизация"), tr("Библиотека ПК на телефон и обратно")) {
             App.navigate(NavTarget.Sync)
         }
-        MoreRow("settings", "Настройки", "Сервер, качество, внешний вид, Soulseek") {
+        MoreRow("settings", tr("Настройки"), tr("Сервер, качество, внешний вид, Soulseek")) {
             App.navigate(NavTarget.Settings)
         }
     }

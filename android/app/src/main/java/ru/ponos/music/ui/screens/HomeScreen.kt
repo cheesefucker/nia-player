@@ -95,11 +95,25 @@ import ru.ponos.music.ui.theme.TextPrimary
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
+import ru.ponos.music.i18n.trn
 
 private const val TILE_GAP = 12
 private const val MOBILE_TARGET_TILE = 120
 
-private enum class Reason(val label: String) { PLAYED("слушал"), RELATED("похожее"), RANDOM("") }
+private enum class Reason {
+    PLAYED,
+    RELATED,
+    RANDOM;
+
+    val label: String
+        get() = when (this) {
+            PLAYED -> tr("слушал")
+            RELATED -> tr("похожее")
+            RANDOM -> ""
+        }
+}
 
 private class Pick(val album: AlbumEntry, val reason: Reason)
 
@@ -135,7 +149,7 @@ fun HomeScreen() {
             val picks = remember(list) { recommend(list) }
             if (picks.isEmpty()) {
                 Text(
-                    "Библиотека пустая. Подключи сервер в настройках или положи музыку в папку Music.",
+                    tr("Библиотека пустая. Подключи сервер в настройках или положи музыку в папку Music."),
                     color = TextFaint,
                     fontFamily = MonoFont,
                     fontSize = 14.sp,
@@ -175,11 +189,11 @@ private fun HeroFooter(stats: LibraryStats?) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (stats != null) {
             val parts = listOf(
-                stats.artists.toString() to " артистов · ",
-                stats.albums.toString() to " альбомов · ",
-                stats.tracks.toString() to " треков · ",
+                stats.artists.toString() to " ${trn(tr("артистов"), stats.artists)} · ",
+                stats.albums.toString() to " ${trn(tr("альбомов"), stats.albums)} · ",
+                stats.tracks.toString() to " ${trn(tr("треков"), stats.tracks)} · ",
                 longDuration(stats.duration) to " · ",
-                String.format(Locale.US, "%.1f", stats.size / 1024.0 / 1024.0 / 1024.0) to " ГБ",
+                String.format(Locale.US, "%.1f", stats.size / 1024.0 / 1024.0 / 1024.0) to " ${tr(tr("ГБ"))}",
             )
             Text(
                 text = androidx.compose.ui.text.buildAnnotatedString {
@@ -205,7 +219,7 @@ private fun HeroFooter(stats: LibraryStats?) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PIcon("dice", 18.dp, Accent)
-            Text("микс", color = Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
+            Text(tr("микс"), color = Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
         }
     }
 }
@@ -428,7 +442,7 @@ private fun Tile(pick: Pick, placement: Placement, modifier: Modifier) {
 }
 
 private fun tileMeta(album: AlbumEntry): String {
-    return listOfNotNull(album.year?.toString(), "${album.trackCount} тр.", longDuration(album.duration)).joinToString(" · ")
+    return listOfNotNull(album.year?.toString(), trf("{} тр.", album.trackCount), longDuration(album.duration)).joinToString(" · ")
 }
 
 @Composable
@@ -496,10 +510,10 @@ fun LibrarySearch(query: String, albums: List<AlbumEntry>, onYoutube: () -> Unit
         val data = results
         if (data != null) {
             if (data.artists.isEmpty() && data.albums.isEmpty() && data.tracks.isEmpty()) {
-                item { Hint("В библиотеке ничего нет — можно поискать в YouTube Music.") }
+                item { Hint(tr("В библиотеке ничего нет — можно поискать в YouTube Music.")) }
             }
             if (data.artists.isNotEmpty()) {
-                item(key = "artists-title") { SectionTitle("Артисты") }
+                item(key = "artists-title") { SectionTitle(tr("Артисты")) }
                 item(key = "artists") {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(data.artists, key = { it.key }) { artist ->
@@ -509,20 +523,20 @@ fun LibrarySearch(query: String, albums: List<AlbumEntry>, onYoutube: () -> Unit
                 }
             }
             if (data.albums.isNotEmpty()) {
-                item(key = "albums-title") { SectionTitle("Альбомы") }
+                item(key = "albums-title") { SectionTitle(tr("Альбомы")) }
                 albumRows(data.albums, "search-albums")
             }
             if (data.tracks.isNotEmpty()) {
-                item(key = "tracks-title") { SectionTitle("Треки") }
+                item(key = "tracks-title") { SectionTitle(tr("Треки")) }
                 trackItems(data.tracks, showCover = true, showAlbum = true, numbers = false, keyPrefix = "search")
             }
         }
         if (query.length >= 3) {
             item(key = "ytm-hint") {
                 Row(Modifier.padding(16.dp)) {
-                    Text("Нет нужного? ", color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
+                    Text(tr("Нет нужного? "), color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
                     Text(
-                        "Поищи в YouTube Music",
+                        tr("Поищи в YouTube Music"),
                         color = Accent,
                         fontSize = 13.sp,
                         fontFamily = MonoFont,
@@ -600,19 +614,19 @@ fun YtmSearch(query: String) {
         val result = state
         val data = result?.getOrNull()
         when {
-            result == null -> item { Hint(if (query.length < 2) "Введи артиста, альбом или трек." else "Ищу в YouTube Music…") }
-            data == null -> item { Hint(result.exceptionOrNull()?.message ?: "ошибка") }
+            result == null -> item { Hint(if (query.length < 2) tr("Введи артиста, альбом или трек.") else tr("Ищу в YouTube Music…")) }
+            data == null -> item { Hint(result.exceptionOrNull()?.message ?: tr("ошибка")) }
             else -> {
                 if (data.artists.isNotEmpty()) {
-                    item(key = "yt-artists-title") { SectionTitle("Артисты") }
+                    item(key = "yt-artists-title") { SectionTitle(tr("Артисты")) }
                     item(key = "yt-artists") { YtmArtistRow(data.artists) }
                 }
                 if (data.albums.isNotEmpty()) {
-                    item(key = "yt-albums-title") { SectionTitle("Альбомы и синглы") }
+                    item(key = "yt-albums-title") { SectionTitle(tr("Альбомы и синглы")) }
                     ytmAlbumRows(data.albums, "yt-albums")
                 }
                 if (data.songs.isNotEmpty()) {
-                    item(key = "yt-songs-title") { SectionTitle("Треки") }
+                    item(key = "yt-songs-title") { SectionTitle(tr("Треки")) }
                     trackItems(data.songs.map { PlayItem.fromRemote(it) }, showCover = true, showAlbum = true, numbers = false, keyPrefix = "yt")
                 }
             }

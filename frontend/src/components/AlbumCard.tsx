@@ -7,6 +7,7 @@ import { Icon } from './Icon'
 import { popDelay } from '../popDelay'
 import { MiniCover } from './MiniCover'
 import { markTouched } from '../touched'
+import { t, tf } from '../i18n'
 
 export function AlbumCard({ album, showArtist = true, style, stylized = false }: { album: Album; showArtist?: boolean; style?: React.CSSProperties; stylized?: boolean }) {
   const { playTracks } = usePlayer()
@@ -27,8 +28,8 @@ export function AlbumCard({ album, showArtist = true, style, stylized = false }:
       <div className="album-card__art">
         <Cover albumId={album.id} version={album.cover_v} hasCover={album.has_cover} title={album.title} />
         <MiniCover src={album.has_cover ? coverUrl(album.id, album.cover_v) : null} native={stylized} />
-        {(album.edition_count ?? 1) > 1 && <span className="album-card__badge">{album.edition_count} изд.</span>}
-        <button className="album-card__play" onClick={play} aria-label="Играть">
+        {(album.edition_count ?? 1) > 1 && <span className="album-card__badge">{tf('{} изд.', album.edition_count)}</span>}
+        <button className="album-card__play" onClick={play} aria-label={t('Играть')}>
           <Icon name="play" size={22} />
         </button>
       </div>

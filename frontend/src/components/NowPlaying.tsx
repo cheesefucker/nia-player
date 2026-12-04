@@ -11,6 +11,7 @@ import { Controls, ProgressBar } from './PlayerControls'
 import { SpectrumBars } from './SpectrumBars'
 import { TitleBand } from './TitleBand'
 import { TrackMeta } from './TrackMeta'
+import { t } from '../i18n'
 
 const UP_NEXT_LIMIT = 30
 const MOBILE_WIDTH = 760
@@ -123,7 +124,7 @@ export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose:
   const remaining = queue.length - index - 1
 
   return (
-    <div className={`now-playing ${closing ? 'is-closing' : ''}`} role="dialog" aria-label="Сейчас играет">
+    <div className={`now-playing ${closing ? 'is-closing' : ''}`} role="dialog" aria-label={t('Сейчас играет')}>
       <AlbumWall text={current.album} />
       <SpectrumBars
         colors={lines?.colors ?? []}
@@ -139,10 +140,10 @@ export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose:
       </div>
 
       <div className="now-playing__header">
-        <button className="icon-button" onClick={onClose} aria-label="Свернуть" title="Свернуть (Esc)">
+        <button className="icon-button" onClick={onClose} aria-label={t('Свернуть')} title={t('Свернуть (Esc)')}>
           <Icon name="down" size={26} />
         </button>
-        <button className="icon-button now-playing__queue-button" onClick={onOpenQueue} aria-label="Информация и очередь" title="Информация и очередь">
+        <button className="icon-button now-playing__queue-button" onClick={onOpenQueue} aria-label={t('Информация и очередь')} title={t('Информация и очередь')}>
           <Icon name="queue" />
         </button>
       </div>
@@ -162,15 +163,15 @@ export function NowPlaying({ onClose, onOpenQueue, closing = false }: { onClose:
 
           <section className="up-next">
             <div className="up-next__header">
-              <h3>Далее</h3>
+              <h3>{t('Далее')}</h3>
               {remaining > 0 && (
                 <button className="link-button" onClick={onOpenQueue}>
-                  Вся очередь · {remaining}
+                  {t('Вся очередь')} · {remaining}
                 </button>
               )}
             </div>
             {upNext.length === 0 ? (
-              <p className="muted small">Очередь закончилась. Включи радио по треку, чтобы продолжить.</p>
+              <p className="muted small">{t('Очередь закончилась. Включи радио по треку, чтобы продолжить.')}</p>
             ) : (
               <div className="up-next__list">
                 {upNext.map((track, i) => (

@@ -6,6 +6,7 @@ import { ArtistMosaic } from '../components/ArtistMosaic'
 import { ArtistArt } from '../components/ArtistArt'
 import { markTouched } from '../touched'
 import { useFetch } from '../useFetch'
+import { t, tf } from '../i18n'
 
 export function ArtistsPage() {
   const artists = useFetch(api.artists, [])
@@ -30,9 +31,9 @@ export function ArtistsPage() {
       <ArtistMosaic covers={mosaic} />
       <div className="section-header">
         <h1>
-          Артисты {artists.data && <span className="count">{visible.length}</span>}
+          {t('Артисты')} {artists.data && <span className="count">{visible.length}</span>}
         </h1>
-        <input className="input input--small" placeholder="Фильтр" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <input className="input input--small" placeholder={t('Фильтр')} value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
       <div className="album-grid album-grid--pop">
         {visible.map((artist) => (
@@ -41,7 +42,7 @@ export function ArtistsPage() {
               <ArtistArt id={artist.id} name={artist.name} hasPhoto={artist.has_photo} coverAlbumId={artist.cover_album_id} coverVersion={artist.cover_v} stylized />
             </div>
             <div className="album-card__title">{artist.name}</div>
-            <div className="album-card__sub">{artist.album_count} альб.</div>
+            <div className="album-card__sub">{tf('{} альб.', artist.album_count)}</div>
           </Link>
         ))}
       </div>

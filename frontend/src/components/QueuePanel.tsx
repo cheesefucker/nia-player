@@ -3,14 +3,15 @@ import { usePlayer } from '../player/PlayerContext'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
 import { TrackMeta } from './TrackMeta'
+import { t } from '../i18n'
 
 export function QueuePanel({ onClose, closing = false }: { onClose: () => void; closing?: boolean }) {
   const { queue, index, playAt, removeAt } = usePlayer()
   return (
     <aside className={`queue-panel ${closing ? 'is-closing' : ''}`}>
       <div className="queue-panel__header">
-        <h3>Очередь · {queue.length}</h3>
-        <button className="icon-button" onClick={onClose} aria-label="Закрыть">
+        <h3>{t('Очередь')} · {queue.length}</h3>
+        <button className="icon-button" onClick={onClose} aria-label={t('Закрыть')}>
           <Icon name="close" />
         </button>
       </div>
@@ -40,7 +41,7 @@ export function QueuePanel({ onClose, closing = false }: { onClose: () => void; 
                   e.stopPropagation()
                   removeAt(i)
                 }}
-                aria-label="Убрать"
+                aria-label={t('Убрать')}
               >
                 <Icon name="close" size={16} />
               </button>

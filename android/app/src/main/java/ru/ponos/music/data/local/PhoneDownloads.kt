@@ -22,6 +22,8 @@ import ru.ponos.music.data.db.LocalDb
 import ru.ponos.music.data.scan.CoverExtractor
 import ru.ponos.music.data.scan.LocalScanner
 import java.io.File
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
 
 @Serializable
 data class PhoneJob(
@@ -209,7 +211,7 @@ object PhoneDownloads {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "job ${job.id} failed", e)
-            patch(job.id) { it.copy(status = "error", error = e.message ?: "ошибка", speed = null, note = null) }
+            patch(job.id) { it.copy(status = "error", error = e.message ?: tr("ошибка"), speed = null, note = null) }
         } finally {
             mutex.withLock {
                 running.remove(job.id)
@@ -219,7 +221,7 @@ object PhoneDownloads {
     }
 
     private suspend fun downloadYoutube(job: PhoneJob) {
-        val video = job.videoId ?: throw IllegalStateException("нет id видео")
+        val video = job.videoId ?: throw IllegalStateException(tr("нет id видео"))
         val audio = LocalYoutube.resolve(video)
         val raw = File(context.cacheDir, "yt-$video.raw")
         try {
@@ -229,7 +231,7 @@ object PhoneDownloads {
         } catch (e: HttpStatusException) {
             LocalYoutube.invalidate(video)
             raw.delete()
-            throw IllegalStateException("YouTube ответил ${e.code}")
+            throw IllegalStateException(trf("YouTube ответил {}", e.code))
         }
         patch(job.id) { it.copy(status = "importing", progress = 1.0, speed = null) }
         val audioFile = finalizeYoutube(raw, video, audio.extension)
@@ -287,7 +289,7 @@ object PhoneDownloads {
                     if (response.code != 200 && response.code != 206) {
                         throw HttpStatusException(response.code)
                     }
-                    val body = response.body ?: throw IllegalStateException("пустой ответ")
+                    val body = response.body ?: throw IllegalStateException(tr("пустой ответ"))
                     if (response.code == 206) {
                         val range = response.header("Content-Range").orEmpty()
                         val whole = range.substringAfterLast('/', "").toLongOrNull()
@@ -315,7 +317,7 @@ object PhoneDownloads {
                     }
                 }
                 if (written == before) {
-                    throw IllegalStateException("YouTube оборвал загрузку")
+                    throw IllegalStateException(tr("YouTube оборвал загрузку"))
                 }
             }
         }
@@ -378,11 +380,11 @@ object PhoneDownloads {
     }
 
     private suspend fun downloadSoulseek(job: PhoneJob) {
-        val user = job.username ?: throw IllegalStateException("нет пира")
-        val directory = job.directory ?: throw IllegalStateException("нет папки")
-        patch(job.id) { it.copy(note = "подключаюсь к Soulseek…") }
+        val user = job.username ?: throw IllegalStateException(tr("нет пира"))
+        val directory = job.directory ?: throw IllegalStateException(tr("нет папки"))
+        patch(job.id) { it.copy(note = tr("подключаюсь к Soulseek…")) }
         LocalSoulseek.connect()
-        patch(job.id) { it.copy(note = "открываю папку у $user…") }
+        patch(job.id) { it.copy(note = trf("открываю папку у {}…", user)) }
         val listing = LocalSoulseek.folderFiles(user, directory) ?: job.files.orEmpty()
         val wanted = listing
             .filter { it.extension in LocalSoulseek.AUDIO_EXTENSIONS || (it.extension in LocalSoulseek.EXTRA_EXTENSIONS && it.size <= LocalSoulseek.MAX_EXTRA_SIZE) }
@@ -390,7 +392,7 @@ object PhoneDownloads {
             .sortedBy { it.filename.lowercase() }
         val audioCount = wanted.count { it.extension in LocalSoulseek.AUDIO_EXTENSIONS }
         if (audioCount == 0) {
-            throw IllegalStateException("в папке нет аудиофайлов")
+            throw IllegalStateException(tr("в папке нет аудиофайлов"))
         }
         val folder = File(File(context.filesDir, "soulseek"), job.id.toString())
         folder.mkdirs()
@@ -401,7 +403,7 @@ object PhoneDownloads {
         var lastBytes = 0L
         var lastTime = System.currentTimeMillis()
         var speed = 0.0
-        patch(job.id) { it.copy(size = total, note = "жду очередь у $user…") }
+        patch(job.id) { it.copy(size = total, note = trf("жду очередь у {}…", user)) }
         for ((position, file) in wanted.withIndex()) {
             val target = File(folder, file.baseName)
             if (target.exists() && target.length() == file.size) {
@@ -418,9 +420,9 @@ object PhoneDownloads {
                         lastTime = now
                     }
                     val note = when {
-                        place != null && received == 0L -> "в очереди у $user: место $place"
-                        received == 0L -> "жду отдачу у $user · файл ${position + 1} из ${wanted.size}"
-                        else -> "файл ${position + 1} из ${wanted.size}"
+                        place != null && received == 0L -> trf("в очереди у {}: место {}", user, place)
+                        received == 0L -> trf("жду отдачу у {} · файл {} из {}", user, position + 1, wanted.size)
+                        else -> trf("файл {} из {}", position + 1, wanted.size)
                     }
                     patch(job.id) { it.copy(progress = if (total > 0) done.toDouble() / total else 0.0, speed = speed, note = note) }
                 }
@@ -433,7 +435,7 @@ object PhoneDownloads {
                 if (file.extension in LocalSoulseek.AUDIO_EXTENSIONS) {
                     audioFailed += 1
                     if (audioFailed == audioCount) {
-                        throw IllegalStateException(lastError ?: "ничего не скачалось")
+                        throw IllegalStateException(lastError ?: tr("ничего не скачалось"))
                     }
                 }
             }
@@ -442,14 +444,14 @@ object PhoneDownloads {
         importFolder(folder, directory.split('\\').lastOrNull { it.isNotBlank() })
         folder.deleteRecursively()
         if (audioFailed > 0) {
-            patch(job.id) { it.copy(error = "не скачалось $audioFailed из $audioCount: ${lastError.orEmpty()}") }
+            patch(job.id) { it.copy(error = trf("не скачалось {} из {}: {}", audioFailed, audioCount, lastError.orEmpty())) }
         }
     }
 
     private fun importFolder(folder: File, nameHint: String? = null) {
         val items = LocalScanner.scanFolder(context, folder, nameHint)
         if (items.isEmpty()) {
-            throw IllegalStateException("в раздаче нет аудиофайлов")
+            throw IllegalStateException(tr("в раздаче нет аудиофайлов"))
         }
         val imported = items.map { it.copy(source = null, albumDir = null) }
         val result = App.db.importTracks(imported) { }

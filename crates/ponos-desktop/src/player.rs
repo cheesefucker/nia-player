@@ -162,7 +162,7 @@ impl Player {
 
     fn open_stream(&self) -> anyhow::Result<cpal::Stream> {
         let host = cpal::default_host();
-        let device = host.default_output_device().ok_or_else(|| anyhow::anyhow!("нет устройства вывода звука"))?;
+        let device = host.default_output_device().ok_or_else(|| anyhow::anyhow!(crate::i18n::t("нет устройства вывода звука")))?;
         let supported = device.default_output_config()?;
         let format = supported.sample_format();
         let config: cpal::StreamConfig = supported.into();
@@ -173,7 +173,7 @@ impl Player {
             cpal::SampleFormat::I16 => self.build::<i16>(&device, &config)?,
             cpal::SampleFormat::I32 => self.build::<i32>(&device, &config)?,
             cpal::SampleFormat::U16 => self.build::<u16>(&device, &config)?,
-            other => anyhow::bail!("формат вывода {other} не поддерживается"),
+            other => anyhow::bail!(crate::i18n::tf("формат вывода {} не поддерживается", &[&other])),
         };
         stream.play()?;
         Ok(stream)
@@ -333,7 +333,7 @@ impl Player {
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
-                self.fail(generation, format!("не удалось запустить ffmpeg ({}): {error}", self.inner.ffmpeg));
+                self.fail(generation, crate::i18n::tf("не удалось запустить ffmpeg ({}): {}", &[&self.inner.ffmpeg, &error]));
                 return;
             }
         };

@@ -1,0 +1,462 @@
+key	ru	en	es	ky
+Главная		Home	Inicio	Башкы бет
+Альбомы		Albums	Álbumes	Альбомдор
+Артисты		Artists	Artistas	Аткаруучулар
+Загрузки		Downloads	Descargas	Жүктөөлөр
+Настройки		Settings	Ajustes	Жөндөөлөр
+Ещё		More	Más	Дагы
+Библиотека		Library	Biblioteca	Китепкана
+Треки		Tracks	Canciones	Тректер
+Альбом		Album	Álbum	Альбом
+Артист		Artist	Artista	Аткаруучу
+Сингл		Single	Sencillo	Сингл
+Синглы и EP		Singles and EPs	Sencillos y EP	Синглдар жана EP
+Альбомы и синглы		Albums and singles	Álbumes y sencillos	Альбомдор жана синглдар
+Эфир		Broadcast	Emisión	Эфир
+Другое		Other	Otro	Башка
+лайв		live	en vivo	жандуу
+ремиксы		remixes	remixes	ремикстер
+сборник		compilation	recopilatorio	жыйнак
+микстейп		mixtape	mixtape	микстейп
+саундтрек		soundtrack	banda sonora	саундтрек
+демо		demo	demo	демо
+Год		Year	Año	Жыл
+Название		Title	Título	Аталышы
+НАЗВАНИЕ		TITLE	TÍTULO	АТАЛЫШЫ
+Новые		Newest	Nuevos	Жаңылар
+Фильтр		Filter	Filtrar	Чыпка
+Поиск		Search	Buscar	Издөө
+Найти		Find	Buscar	Табуу
+Ок		OK	Aceptar	Макул
+Отмена		Cancel	Cancelar	Жокко чыгаруу
+Сохранить		Save	Guardar	Сактоо
+Удалить		Delete	Eliminar	Өчүрүү
+Да, удалить		Yes, delete	Sí, eliminar	Ооба, өчүрүү
+Закрыть		Close	Cerrar	Жабуу
+Убрать		Remove	Quitar	Алып салуу
+Скрыть		Hide	Ocultar	Жашыруу
+Очистить		Clear	Borrar	Тазалоо
+Свернуть		Show less	Mostrar menos	Жыйыштыруу
+Показать все {}		Show all {}	Mostrar los {}	Баарын көрсөтүү ({})
+Все		All	Todo	Баары
+Читать дальше		Read more	Leer más	Толугураак окуу
+Обновить		Refresh	Actualizar	Жаңыртуу
+Обновляю…		Refreshing…	Actualizando…	Жаңыртып жатам…
+Повторить		Retry	Reintentar	Кайра аракет кылуу
+Загрузка…		Loading…	Cargando…	Жүктөлүүдө…
+Ошибка		Error	Error	Ката
+ошибка		error	error	ката
+Ошибка: {}		Error: {}	Error: {}	Ката: {}
+Ошибки ({})		Errors ({})	Errores ({})	Каталар ({})
+Ошибки: {}		Errors: {}	Errores: {}	Каталар: {}
+Ошибок: {}		Errors: {}	Errores: {}	Каталар: {}
+Добавлено		Added	Añadido	Кошулду
+Готово		Done	Listo	Даяр
+Активные		Active	Activas	Активдүү
+Проверяю…		Checking…	Comprobando…	Текшерип жатам…
+Проверка…		Checking…	Comprobando…	Текшерилүүдө…
+Выполняется…		Working…	En curso…	Аткарылууда…
+Ищу…		Searching…	Buscando…	Издеп жатам…
+Ищу… {}%		Searching… {}%	Buscando… {}%	Издеп жатам… {}%
+{} ч {} мин		{} h {} min	{} h {} min	{} саат {} мүн
+{} мин		{} min	{} min	{} мүн
+{} Б		{} B	{} B	{} Б
+Б		B	B	Б
+КБ		KB	KB	КБ
+МБ		MB	MB	МБ
+ГБ		GB	GB	ГБ
+ТБ		TB	TB	ТБ
+{}/с		{}/s	{}/s	{}/сек
+%.1f млн		%.1fM	%.1f M	%.1f млн
+%.0f тыс.		%.0fK	%.0f mil	%.0f миң
+{}-бит		{}-bit	{} bits	{}-бит
+{} кбит/с		{} kbps	{} kbps	{} кбит/сек
+{} Гц		{} Hz	{} Hz	{} Гц
+{} тр.		{} tr.	{} canc.	{} тр.
+{} изд.		{} ed.	{} ed.	{} бас.
+{} альб.		{} alb.	{} álb.	{} альб.
+артистов	артист|артиста|артистов	artist|artists	artista|artistas	аткаруучу
+альбомов	альбом|альбома|альбомов	album|albums	álbum|álbumes	альбом
+треков	трек|трека|треков	track|tracks	canción|canciones	трек
+синглов	сингл|сингла|синглов	single|singles	sencillo|sencillos	сингл
+{} треков	{} трек|{} трека|{} треков	{} track|{} tracks	{} canción|{} canciones	{} трек
+{} треков уже в библиотеке		{} tracks already in the library	{} canciones ya en la biblioteca	{} трек китепканада бар
+музыки		of music	de música	музыка
+годы		years	años	жылдар
+с {}		since {}	desde {}	{} жылдан бери
+с {} по {}		{}–{}	{}–{}	{}–{}
+род. {}		born {}	nació en {}	{} жылы туулган
+Диск {}		Disc {}	Disco {}	Диск {}
+Издания:		Editions:	Ediciones:	Басылыштар:
+Ещё от {}		More by {}	Más de {}	{} аткаруучусунун дагы
+Все альбомы		All albums	Todos los álbumes	Бардык альбомдор
+Участвует в		Appears on	Aparece en	Катышкан
+Популярные треки		Popular tracks	Canciones populares	Популярдуу тректер
+Популярное		Popular	Populares	Популярдуу
+Похожие артисты		Similar artists	Artistas similares	Окшош аткаруучулар
+Нет в библиотеке		Not in the library	No está en la biblioteca	Китепканада жок
+по данным MusicBrainz		according to MusicBrainz	según MusicBrainz	MusicBrainz маалыматы боюнча
+Об артисте		About	Sobre el artista	Аткаруучу жөнүндө
+обновлено {}		updated {}	actualizado {}	жаңыртылды: {}
+Обновить из MusicBrainz и Википедии		Refresh from MusicBrainz and Wikipedia	Actualizar desde MusicBrainz y Wikipedia	MusicBrainz жана Википедиядан жаңыртуу
+только что		just now	ahora mismo	жаңы эле
+{} мин назад		{} min ago	hace {} min	{} мүн мурун
+{} ч назад		{} h ago	hace {} h	{} саат мурун
+{} дн назад		{} days ago	hace {} días	{} күн мурун
+{} слушателей в месяц		{} monthly listeners	{} oyentes mensuales	айына {} угуучу
+Сайт		Website	Sitio web	Сайт
+Википедия		Wikipedia	Wikipedia	Википедия
+Яндекс Музыка		Yandex Music	Yandex Music	Яндекс Музыка
+Артист не найден		Artist not found	Artista no encontrado	Аткаруучу табылган жок
+Альбом не найден		Album not found	Álbum no encontrado	Альбом табылган жок
+Играть		Play	Reproducir	Ойнотуу
+Пауза		Pause	Pausa	Тыным
+Играть / пауза		Play / pause	Reproducir / pausa	Ойнотуу / тыным
+Играть всё		Play all	Reproducir todo	Баарын ойнотуу
+Играть все треки		Play all tracks	Reproducir todas las canciones	Бардык тректерди ойнотуу
+Вперемешку		Shuffle	Aleatorio	Аралаш
+Перемешать		Shuffle	Aleatorio	Аралаштыруу
+Следующим		Play next	A continuación	Кийинки
+Играть следующим		Play next	Reproducir a continuación	Кийинкиси ойносун
+В очередь		Add to queue	A la cola	Кезекке
+Добавить в очередь		Add to queue	Añadir a la cola	Кезекке кошуу
+Убрать из очереди		Remove from queue	Quitar de la cola	Кезектен алып салуу
+Очистить следующие		Clear upcoming	Vaciar las siguientes	Кийинкилерди тазалоо
+Очередь		Queue	Cola	Кезек
+Очередь · {}		Queue · {}	Cola · {}	Кезек · {}
+Вся очередь		Whole queue	Toda la cola	Бүт кезек
+Далее		Up next	A continuación	Кийинкилер
+Очередь закончилась. Включи радио по треку, чтобы продолжить.		The queue is over. Start track radio to keep listening.	La cola ha terminado. Pon la radio de la canción para seguir escuchando.	Кезек бүттү. Улантуу үчүн трек боюнча радиону күйгүз.
+Добавлено в очередь: {}		Added to queue: {}	Añadido a la cola: {}	Кезекке кошулду: {}
+Будет играть следующим		Will play next	Sonará a continuación	Кийинки болуп ойнойт
+Сейчас играет		Now playing	Reproduciendo	Азыр ойноп жатат
+Свернуть (Esc)		Minimize (Esc)	Minimizar (Esc)	Кичирейтүү (Esc)
+Информация и очередь		Info and queue	Información y cola	Маалымат жана кезек
+Следующий трек		Next track	Siguiente canción	Кийинки трек
+Предыдущий трек		Previous track	Canción anterior	Мурунку трек
+Вперёд		Next	Siguiente	Алдыга
+Назад		Previous	Anterior	Артка
+Повтор		Repeat	Repetir	Кайталоо
+Громкость		Volume	Volumen	Үн катуулугу
+Позиция		Position	Posición	Орун
+Качество		Quality	Calidad	Сапат
+Оригинал		Original	Original	Түп нуска
+Радио		Radio	Radio	Радио
+Радио по треку		Track radio	Radio de la canción	Трек боюнча радио
+Радио артиста		Artist radio	Radio del artista	Аткаруучунун радиосу
+Радио: {}		Radio: {}	Radio: {}	Радио: {}
+Собираю радио…		Building radio…	Preparando la radio…	Радио түзүлүүдө…
+YouTube Music ничего не предложил		YouTube Music suggested nothing	YouTube Music no sugirió nada	YouTube Music эч нерсе сунуштаган жок
+Скачать		Download	Descargar	Жүктөп алуу
+Скачать в библиотеку		Download to library	Descargar a la biblioteca	Китепканага жүктөп алуу
+Скачать в библиотеку (YouTube, Opus)		Download to library (YouTube, Opus)	Descargar a la biblioteca (YouTube, Opus)	Китепканага жүктөп алуу (YouTube, Opus)
+Качается в библиотеку		Downloading to library	Descargando a la biblioteca	Китепканага жүктөлүүдө
+С телефона		From phone	Del teléfono	Телефондон
+С ПК		From computer	Del ordenador	Компьютерден
+К альбому		Go to album	Ir al álbum	Альбомго өтүү
+К артисту		Go to artist	Ir al artista	Аткаруучуга өтүү
+слушал		played	escuchado	угулган
+похожее		similar	similar	окшош
+СЛУШАЛ		PLAYED	ESCUCHADO	УГУЛГАН
+ПОХОЖЕЕ		SIMILAR	SIMILAR	ОКШОШ
+микс		mix	mezcla	аралаш
+артист, альбом или трек		artist, album or track	artista, álbum o canción	аткаруучу, альбом же трек
+Библиотека пустая. Проверь папку с музыкой в настройках.		The library is empty. Check the music folder in Settings.	La biblioteca está vacía. Revisa la carpeta de música en Ajustes.	Китепкана бош. Жөндөөлөрдөн музыка папкасын текшер.
+Библиотека пустая. Проверь папку с музыкой в 		The library is empty. Check the music folder in 	La biblioteca está vacía. Revisa la carpeta de música en 	Китепкана бош. Музыка папкасын текшер: 
+настройках		Settings	Ajustes	жөндөөлөр
+Библиотека пустая. Подключи сервер в настройках или положи музыку в папку Music.		The library is empty. Connect a server in Settings or put music into the Music folder.	La biblioteca está vacía. Conecta un servidor en Ajustes o pon música en la carpeta Music.	Китепкана бош. Жөндөөлөрдөн серверди туташтыр же музыканы Music папкасына сал.
+В библиотеке ничего нет — можно поискать в YouTube Music или скачать ниже.		Nothing in the library — search YouTube Music or download below.	No hay nada en la biblioteca: busca en YouTube Music o descarga abajo.	Китепканада эч нерсе жок — YouTube Music'тен издеп же төмөндөн жүктөп ал.
+В библиотеке ничего нет — можно поискать в YouTube Music.		Nothing in the library — try searching YouTube Music.	No hay nada en la biblioteca: prueba a buscar en YouTube Music.	Китепканада эч нерсе жок — YouTube Music'тен издеп көр.
+Нет нужного? 		Not there? 	¿No está? 	Керектүүсү жокпу? 
+Поищи в YouTube Music		Search YouTube Music	Busca en YouTube Music	YouTube Music'тен изде
+ — там вся дискография артистов.		 — it has artists' full discographies.	: ahí está la discografía completa de los artistas.	 — анда аткаруучулардын толук дискографиясы бар.
+Найти в YouTube Music		Find on YouTube Music	Buscar en YouTube Music	YouTube Music'тен табуу
+Ищу в YouTube Music…		Searching YouTube Music…	Buscando en YouTube Music…	YouTube Music'тен издеп жатам…
+Загружаю из YouTube Music…		Loading from YouTube Music…	Cargando desde YouTube Music…	YouTube Music'тен жүктөп жатам…
+Введи артиста, альбом или трек.		Type an artist, album or track.	Escribe un artista, álbum o canción.	Аткаруучуну, альбомду же тректи жаз.
+Отпусти для поиска		Release to search	Suelta para buscar	Издөө үчүн коё бер
+Тяни любую страницу вниз, чтобы открыть поиск.		Pull any page down to open search.	Desliza cualquier página hacia abajo para abrir la búsqueda.	Издөөнү ачуу үчүн каалаган баракты ылдый тарт.
+Поиск по сети Soulseek занимает до минуты.		A Soulseek search takes up to a minute.	Buscar en Soulseek tarda hasta un minuto.	Soulseek тармагында издөө бир мүнөткө чейин созулат.
+Искать в Soulseek		Search Soulseek	Buscar en Soulseek	Soulseek'тен издөө
+Ищу в Soulseek…		Searching Soulseek…	Buscando en Soulseek…	Soulseek'тен издеп жатам…
+Запускаю поиск…		Starting the search…	Iniciando la búsqueda…	Издөө башталууда…
+поиск завершён		search finished	búsqueda terminada	издөө бүттү
+идёт поиск		searching	buscando	изделүүдө
+{} · ответов: {} · вариантов: {}		{} · responses: {} · results: {}	{} · respuestas: {} · resultados: {}	{} · жооп: {} · вариант: {}
+Введи артиста и альбом — ищу папки у пользователей Soulseek.		Type an artist and album — I'll look for folders shared on Soulseek.	Escribe artista y álbum: buscaré carpetas compartidas en Soulseek.	Аткаруучуну жана альбомду жаз — Soulseek колдонуучуларынан папкаларды издейм.
+Нашлось {} папок · ответили {}		Found {} folders · {} users answered	{} carpetas encontradas · respondieron {}	{} папка табылды · {} колдонуучу жооп берди
+Ищу… нашлось {} папок · ответили {}		Searching… found {} folders · {} users answered	Buscando… {} carpetas encontradas · respondieron {}	Издеп жатам… {} папка табылды · {} колдонуучу жооп берди
+свободный слот		free slot	hueco libre	бош орун
+слот свободен		slot free	hueco libre	орун бош
+очередь		queued	en cola	кезекте
+очередь {}		queue {}	cola {}	кезек {}
+уже в библиотеке		already in library	ya en la biblioteca	китепканада бар
+уже есть		already have	ya la tienes	бар
+… и ещё {}		… and {} more	… y {} más	… жана дагы {}
+Загрузка из Soulseek добавлена		Soulseek download added	Descarga de Soulseek añadida	Soulseek'тен жүктөө кошулду
+В загрузках		In downloads	En descargas	Жүктөөлөрдө
+Нет в Soulseek? 		Not on Soulseek? 	¿No está en Soulseek? 	Soulseek'те жокпу? 
+Поищи на RuTracker		Search RuTracker	Busca en RuTracker	RuTracker'ден изде
+ и вставь magnet-ссылку в 		 and paste the magnet link into 	 y pega el enlace magnet en 	 жана magnet-шилтемени бул жерге кой: 
+Загрузках		Downloads	Descargas	Жүктөөлөр
+Удалить альбом из библиотеки вместе с файлами на диске? Это нельзя отменить.		Delete the album from the library together with its files on disk? This cannot be undone.	¿Eliminar el álbum de la biblioteca junto con sus archivos del disco? No se puede deshacer.	Альбомду дисктеги файлдары менен кошо китепканадан өчүрөсүңбү? Муну артка кайтаруу мүмкүн эмес.
+Альбом «{}» удалён		Album “{}” deleted	Álbum «{}» eliminado	«{}» альбому өчүрүлдү
+Скачать альбом		Download album	Descargar álbum	Альбомду жүктөп алуу
+Альбом добавлен в загрузки		Album added to downloads	Álbum añadido a descargas	Альбом жүктөөлөргө кошулду
+Качаю… {}%		Downloading… {}%	Descargando… {}%	Жүктөп жатам… {}%
+Скачан		Downloaded	Descargado	Жүктөлдү
+Докачать		Download the rest	Descargar lo que falta	Калганын жүктөө
+Весь альбом уже есть в библиотеке		The whole album is already in the library	El álbum completo ya está en la biblioteca	Бүт альбом китепканада бар
+В библиотеке {} из {}		{} of {} in the library	{} de {} en la biblioteca	Китепканада {}/{}
+С YouTube качество Opus ~130 кбит/с. Lossless лучше искать в Soulseek или на RuTracker.		YouTube gives Opus at about 130 kbps. For lossless, look on Soulseek or RuTracker.	YouTube da Opus a unos 130 kbps. Para lossless, busca en Soulseek o RuTracker.	YouTube'дан сапат — Opus ~130 кбит/сек. Lossless'ти Soulseek же RuTracker'ден изде.
+В очереди		Queued	En cola	Кезекте
+Качается		Downloading	Descargando	Жүктөлүүдө
+Качается · {}		Downloading · {}	Descargando · {}	Жүктөлүүдө · {}
+Готово · {}		Done · {}	Listo · {}	Даяр · {}
+Импорт		Importing	Importando	Импорттоо
+В библиотеке		In library	En la biblioteca	Китепканада
+Торрент		Torrent	Torrent	Торрент
+Торренты		Torrents	Torrents	Торренттер
+Добавить с RuTracker		Add from RuTracker	Añadir desde RuTracker	RuTracker'ден кошуу
+Найди раздачу в браузере и вставь magnet-ссылку, перетащи сюда .torrent или на телефоне нажми «Поделиться» → ponos music.		Find a release in your browser and paste its magnet link, drop a .torrent file here, or on the phone tap Share → ponos music.	Busca la publicación en el navegador y pega el enlace magnet, arrastra aquí un .torrent o, en el teléfono, pulsa Compartir → ponos music.	Браузерден тараткычты таап, magnet-шилтемесин кой, .torrent файлын бул жерге сүйрө же телефондо «Бөлүшүү» → ponos music бас.
+Торрент добавлен		Torrent added	Torrent añadido	Торрент кошулду
+Пока ничего не качали.		Nothing downloaded yet.	Todavía no has descargado nada.	Азырынча эч нерсе жүктөлгөн жок.
+ещё {}		{} left	quedan {}	дагы {}
+получаю метаданные…		fetching metadata…	obteniendo metadatos…	метамаалыматтар алынууда…
+Убрать из списка (файлы останутся)		Remove from the list (files stay)	Quitar de la lista (los archivos se quedan)	Тизмеден алып салуу (файлдар калат)
+Отменить и удалить скачанное		Cancel and delete what was downloaded	Cancelar y borrar lo descargado	Жокко чыгарып, жүктөлгөндү өчүрүү
+Добавлено из «Поделиться»		Added from Share	Añadido desde Compartir	«Бөлүшүү» аркылуу кошулду
+В том, чем поделились, нет magnet-ссылки или .torrent		What was shared has no magnet link or .torrent	Lo compartido no tiene enlace magnet ni .torrent	Бөлүшүлгөн нерседе magnet-шилтеме же .torrent жок
+Торрент-движок недоступен: {}		Torrent engine unavailable: {}	Motor de torrents no disponible: {}	Торрент кыймылдаткычы жеткиликсиз: {}
+Качаю на телефон		Downloading to phone	Descargando al teléfono	Телефонго жүктөп жатам
+Качаю на телефон · {}		Downloading to phone · {}	Descargando al teléfono · {}	Телефонго жүктөп жатам · {}
+Качаю на телефон: {}		Downloading to phone: {}	Descargando al teléfono: {}	Телефонго жүктөп жатам: {}
+Внешний вид		Appearance	Apariencia	Сырткы көрүнүш
+Стилизованные обложки		Stylized covers	Portadas estilizadas	Стилдештирилген мукабалар
+Векторные версии на главной, в альбомах и артистах. Оригинал — при наведении.		Vector versions on Home, albums and artists. Hover to see the original.	Versiones vectoriales en Inicio, álbumes y artistas. Pasa el ratón para ver la original.	Башкы бетте, альбомдордо жана аткаруучуларда вектордук версиялар. Түп нускасы — курсор алып барганда.
+Векторные версии на главной, в альбомах и артистах.		Vector versions on Home, albums and artists.	Versiones vectoriales en Inicio, álbumes y artistas.	Башкы бетте, альбомдордо жана аткаруучуларда вектордук версиялар.
+Цвета по обложке		Colors from cover	Colores de la portada	Мукабадан түстөр
+Интерфейс подстраивается под обложку играющего альбома.		The interface takes its colors from the playing album's cover.	La interfaz toma los colores de la portada del álbum que suena.	Интерфейс ойноп жаткан альбомдун мукабасына ылайыкташат.
+Язык		Language	Idioma	Тил
+Как в системе		System default	Como el sistema	Системадагыдай
+Папки с музыкой задаются на удалённом сервере.		Music folders are set on the remote server.	Las carpetas de música se configuran en el servidor remoto.	Музыка папкалары алыскы серверде коюлат.
+Папка с музыкой		Music folder	Carpeta de música	Музыка папкасы
+Папка загрузок		Downloads folder	Carpeta de descargas	Жүктөөлөр папкасы
+Выбрать папку…		Choose folder…	Elegir carpeta…	Папка тандоо…
+не выбрана		not chosen	sin elegir	тандалган жок
+Новые папки подключатся после перезапуска.		The new folders will be used after a restart.	Las nuevas carpetas se usarán tras reiniciar.	Жаңы папкалар кайра иштеткенден кийин туташат.
+Перезапустить		Restart	Reiniciar	Кайра иштетүү
+Пересканировать		Rescan	Volver a escanear	Кайра сканерлөө
+Полное		Full	Completo	Толук
+Полное пересканирование		Full rescan	Reescaneo completo	Толук кайра сканерлөө
+Сканирование запущено		Scan started	Escaneo iniciado	Сканерлөө башталды
+Полное сканирование запущено		Full scan started	Escaneo completo iniciado	Толук сканерлөө башталды
+Сканирую… {} / {} папок		Scanning… {} / {} folders	Escaneando… {} / {} carpetas	Сканерлеп жатам… {} / {} папка
+Последний скан: {} · добавлено {}, обновлено {}, удалено {}		Last scan: {} · added {}, updated {}, removed {}	Último escaneo: {} · añadidas {}, actualizadas {}, eliminadas {}	Акыркы сканерлөө: {} · кошулду {}, жаңыртылды {}, өчүрүлдү {}
+Сверка альбомов с открытой музыкальной базой: канонические имена артистов, точный состав совместных релизов и группировка изданий. В MusicBrainz отправляются только названия альбомов и имена артистов.		Matches albums against the open music database: canonical artist names, exact credits of joint releases and grouping of editions. Only album titles and artist names are sent to MusicBrainz.	Compara los álbumes con la base de datos musical abierta: nombres canónicos de artistas, créditos exactos de lanzamientos conjuntos y agrupación de ediciones. A MusicBrainz solo se envían títulos de álbumes y nombres de artistas.	Альбомдорду ачык музыкалык база менен салыштыруу: аткаруучулардын канондук аттары, биргелешкен релиздердин так курамы жана басылыштарды топтоо. MusicBrainz'ке альбомдордун аталыштары жана аткаруучулардын аттары гана жөнөтүлөт.
+Сверка альбомов с открытой музыкальной базой: канонические имена артистов, состав совместных релизов и группировка изданий.		Matches albums against the open music database: canonical artist names, credits of joint releases and grouping of editions.	Compara los álbumes con la base de datos musical abierta: nombres canónicos de artistas, créditos de lanzamientos conjuntos y agrupación de ediciones.	Альбомдорду ачык музыкалык база менен салыштыруу: аткаруучулардын канондук аттары, биргелешкен релиздердин курамы жана басылыштарды топтоо.
+Сверяю… {} из {}		Matching… {} of {}	Comparando… {} de {}	Салыштырып жатам… {}/{}
+Сверено {} из {} альбомов, найдено в базе {}		Matched {} of {} albums, {} found in the database	Comparados {} de {} álbumes, {} encontrados en la base	{}/{} альбом салыштырылды, базада {} табылды
+Сверено {} из {} альбомов, найдено {}		Matched {} of {} albums, {} found	Comparados {} de {} álbumes, {} encontrados	{}/{} альбом салыштырылды, {} табылды
+Сверить новые		Match new	Comparar nuevos	Жаңыларды салыштыруу
+Перепроверить ненайденные		Recheck not found	Revisar los no encontrados	Табылбагандарды кайра текшерүү
+Сверка MusicBrainz запущена		MusicBrainz matching started	Comparación con MusicBrainz iniciada	MusicBrainz менен салыштыруу башталды
+Сопоставлять альбомы с базой MusicBrainz		Match albums with the MusicBrainz database	Comparar los álbumes con la base de MusicBrainz	Альбомдорду MusicBrainz базасы менен салыштыруу
+slskd недоступен: {}		slskd unavailable: {}	slskd no disponible: {}	slskd жеткиликсиз: {}
+Подключён как 		Connected as 	Conectado como 	Туташкан аккаунт: 
+Подключён как {}		Connected as {}	Conectado como {}	Туташкан аккаунт: {}
+Подключаюсь как {}…		Connecting as {}…	Conectando como {}…	{} катары туташып жатам…
+Не подключён		Not connected	No conectado	Туташкан жок
+Не подключён (ник {})		Not connected (nickname {})	No conectado (usuario {})	Туташкан жок (ник {})
+Ник {} · подключается при поиске		Nickname {} · connects when you search	Usuario {} · se conecta al buscar	Ник {} · издегенде туташат
+Искать музыку		Search music	Buscar música	Музыка издөө
+Сменить аккаунт		Switch account	Cambiar de cuenta	Аккаунтту алмаштыруу
+Отключить		Disconnect	Desconectar	Ажыратуу
+Soulseek отключён		Soulseek disconnected	Soulseek desconectado	Soulseek ажыратылды
+Аккаунт Soulseek создаётся при первом входе: придумайте ник и пароль.		A Soulseek account is created on first login: make up a nickname and password.	La cuenta de Soulseek se crea al entrar por primera vez: inventa un usuario y una contraseña.	Soulseek аккаунту биринчи киргенде түзүлөт: ник жана сырсөз ойлоп тап.
+Отдельная регистрация не нужна: если такого ника ещё нет в Soulseek, аккаунт создастся при первом входе с этим паролем. Не используй пароль от других сервисов. Пароль хранится только на этом компе, в конфиге slskd.		No separate sign-up needed: if the nickname is free on Soulseek, the account is created on first login with this password. Don't reuse a password from other services. It is stored only on this computer, in the slskd config.	No hace falta registrarse: si el usuario no existe en Soulseek, la cuenta se crea al entrar por primera vez con esta contraseña. No uses una contraseña de otros servicios. Se guarda solo en este ordenador, en la configuración de slskd.	Өзүнчө каттоо керек эмес: мындай ник Soulseek'те жок болсо, аккаунт ушул сырсөз менен биринчи киргенде түзүлөт. Башка кызматтардын сырсөзүн колдонбо. Сырсөз ушул компьютерде гана, slskd конфигинде сакталат.
+Регистрация не нужна: если ника ещё нет в Soulseek, аккаунт создастся при первом входе. Пароль хранится только на сервере, в конфиге slskd.		No sign-up needed: if the nickname is free on Soulseek, the account is created on first login. The password is stored only on the server, in the slskd config.	No hace falta registrarse: si el usuario no existe en Soulseek, la cuenta se crea al entrar por primera vez. La contraseña se guarda solo en el servidor, en la configuración de slskd.	Каттоо керек эмес: ник Soulseek'те жок болсо, аккаунт биринчи киргенде түзүлөт. Сырсөз серверде гана, slskd конфигинде сакталат.
+ник		nickname	usuario	ник
+пароль		password	contraseña	сырсөз
+Ник		Nickname	Usuario	Ник
+Пароль		Password	Contraseña	Сырсөз
+Подключиться		Connect	Conectar	Туташуу
+Подключить		Connect	Conectar	Туташтыруу
+Подключаюсь…		Connecting…	Conectando…	Туташып жатам…
+Подключение к Soulseek…		Connecting to Soulseek…	Conectando a Soulseek…	Soulseek'ке туташуу…
+Проверить вход		Test login	Probar el acceso	Кирүүнү текшерүү
+Свой ник		My own nickname	Usuario propio	Өз ник
+Soulseek на телефоне		Soulseek on the phone	Soulseek en el teléfono	Телефондогу Soulseek
+Без ПК поиск и загрузка из Soulseek идут прямо с телефона под отдельным ником, чтобы не выбивать slskd на ПК. Ник придуман автоматически, аккаунт создаётся при первом входе.		Without the computer, Soulseek search and downloads run right on the phone under a separate nickname, so the computer's slskd isn't kicked off. The nickname is generated automatically; the account is created on first login.	Sin el ordenador, la búsqueda y las descargas de Soulseek van directamente desde el teléfono con otro usuario, para no desconectar slskd en el ordenador. El usuario se genera solo y la cuenta se crea al entrar por primera vez.	Компьютерсиз Soulseek'тен издөө жана жүктөө компьютердеги slskd'ни чыгарып салбаш үчүн түз телефондон өзүнчө ник менен жүрөт. Ник автоматтык түрдө ойлонуп табылган, аккаунт биринчи киргенде түзүлөт.
+Движок 		Engine 	Motor 	Кыймылдаткыч 
+Сервер		Server	Servidor	Сервер
+Сервер: {}		Server: {}	Servidor: {}	Сервер: {}
+Сейчас: {} ({})		Now: {} ({})	Ahora: {} ({})	Азыр: {} ({})
+встроенный		built-in	integrado	ичине орнотулган
+внешний		external	externo	тышкы
+Встроенный сервер		Built-in server	Servidor integrado	Ичине орнотулган сервер
+Удалённый сервер		Remote server	Servidor remoto	Алыскы сервер
+Адрес сервера		Server address	Dirección del servidor	Сервердин дареги
+Порт		Port	Puerto	Порт
+Доступ из локальной сети		Local network access	Acceso desde la red local	Жергиликтүү тармактан кирүү
+Для телефона и других устройств		For the phone and other devices	Para el teléfono y otros dispositivos	Телефон жана башка түзмөктөр үчүн
+Сканировать при запуске		Scan on startup	Escanear al iniciar	Иштеткенде сканерлөө
+Приложение		App	Aplicación	Колдонмо
+Сворачивать в трей		Minimize to tray	Minimizar a la bandeja	Трейге жыйыштыруу
+Закрытие окна не останавливает музыку		Closing the window doesn't stop the music	Cerrar la ventana no detiene la música	Терезени жапканда музыка токтобойт
+Запускать свёрнутым		Start minimized	Iniciar minimizado	Жыйыштырылган абалда иштетүү
+Запускать вместе с системой		Start with the system	Iniciar con el sistema	Система менен кошо иштетүү
+Автозапуск: {}		Autostart: {}	Inicio automático: {}	Автоиштетүү: {}
+Настройки сохранены		Settings saved	Ajustes guardados	Жөндөөлөр сакталды
+Не удалось сохранить: {}		Couldn't save: {}	No se pudo guardar: {}	Сакталган жок: {}
+Изменения сервера применятся после перезапуска.		Server changes apply after a restart.	Los cambios del servidor se aplicarán tras reiniciar.	Сервердин өзгөрүүлөрү кайра иштеткенден кийин колдонулат.
+потребуется перезапуск		restart required	requiere reiniciar	кайра иштетүү керек
+сервер недоступен		server unavailable	servidor no disponible	сервер жеткиликсиз
+сканирую…		scanning…	escaneando…	сканерлеп жатам…
+Сервер недоступен		Server unavailable	Servidor no disponible	Сервер жеткиликсиз
+Сервер доступен		Server is reachable	Servidor disponible	Сервер жеткиликтүү
+Качество потока		Streaming quality	Calidad de streaming	Агымдын сапаты
+Для треков, которые играют с сервера. Файлы на телефоне всегда в оригинале.		For tracks played from the server. Files on the phone are always original.	Para canciones que suenan desde el servidor. Los archivos del teléfono siempre van en original.	Серверден ойногон тректер үчүн. Телефондогу файлдар дайыма түп нускада.
+Библиотека на сервере		Server library	Biblioteca del servidor	Сервердеги китепкана
+Синхронизация		Sync	Sincronización	Шайкештирүү
+Библиотека ПК на телефон и обратно		Computer library to the phone and back	Biblioteca del ordenador al teléfono y viceversa	Компьютердин китепканасы телефонго жана тескерисинче
+Сервер, качество, внешний вид, Soulseek		Server, quality, appearance, Soulseek	Servidor, calidad, apariencia, Soulseek	Сервер, сапат, сырткы көрүнүш, Soulseek
+Адрес ПК с ponos: в домашней сети — http://IP:8765, снаружи — адрес Tailscale.		Address of the computer running ponos: at home http://IP:8765, outside the Tailscale address.	Dirección del ordenador con ponos: en casa http://IP:8765, fuera la dirección de Tailscale.	ponos иштеген компьютердин дареги: үй тармагында — http://IP:8765, сырттан — Tailscale дареги.
+Проверить		Test	Probar	Текшерүү
+Найти в сети		Find on network	Buscar en la red	Тармактан табуу
+В сети {} сервер не найден. ПК включён и в той же Wi-Fi сети?		No server found on {}. Is the computer on and on the same Wi-Fi?	No se encontró ningún servidor en {}. ¿El ordenador está encendido y en la misma Wi-Fi?	{} тармагында сервер табылган жок. Компьютер күйүкпү жана ошол эле Wi-Fi'дабы?
+(нет Wi-Fi)		(no Wi-Fi)	(sin Wi-Fi)	(Wi-Fi жок)
+Найден сервер, адрес сохранён:		Server found, address saved:	Servidor encontrado, dirección guardada:	Сервер табылды, дарек сакталды:
+Найдены серверы, выбери:		Servers found, pick one:	Servidores encontrados, elige uno:	Серверлер табылды, бирин танда:
+Автоматически		Automatically	Automáticamente	Автоматтык түрдө
+Получать обновления библиотеки ПК при запуске приложения.		Fetch computer library updates when the app starts.	Recibir novedades de la biblioteca del ordenador al abrir la app.	Колдонмо ачылганда компьютердин китепканасынын жаңыртууларын алуу.
+Открыть синхронизацию		Open sync	Abrir sincronización	Шайкештирүүнү ачуу
+Библиотека телефона		Phone library	Biblioteca del teléfono	Телефондун китепканасы
+Музыка берётся из папки Music прямо на месте, без копирования. Новые файлы добавляются при запуске приложения.		Music is read in place from the Music folder, without copying. New files are added when the app starts.	La música se lee directamente de la carpeta Music, sin copiarla. Los archivos nuevos se añaden al abrir la app.	Музыка Music папкасынан көчүрүлбөй түз окулат. Жаңы файлдар колдонмо ачылганда кошулат.
+Чтобы читать .cue (альбомы одним файлом) и обложки из папок, дай приложению доступ ко всем файлам.		To read .cue (single-file albums) and folder covers, give the app access to all files.	Para leer .cue (álbumes en un solo archivo) y portadas de carpetas, da a la app acceso a todos los archivos.	.cue (бир файлдагы альбомдор) жана папкалардагы мукабаларды окуу үчүн колдонмого бардык файлдарга уруксат бер.
+Дать доступ к файлам		Allow file access	Permitir acceso a archivos	Файлдарга уруксат берүү
+Пересканировать Music		Rescan Music	Volver a escanear Music	Music'ти кайра сканерлөө
+Импорт из папки		Import from folder	Importar desde carpeta	Папкадан импорттоо
+Импорт музыки		Importing music	Importando música	Музыка импорттоо
+Импорт завершён		Import finished	Importación terminada	Импорт бүттү
+Добавлено: {}, обновлено: {}		Added: {}, updated: {}	Añadidas: {}, actualizadas: {}	Кошулду: {}, жаңыртылды: {}
+Музыкальных файлов не найдено		No music files found	No se encontraron archivos de música	Музыкалык файлдар табылган жок
+Сканирую Music…		Scanning Music…	Escaneando Music…	Music'ти сканерлеп жатам…
+Папок: {}, треков прочитано: {}, удалено: {}		Folders: {}, tracks read: {}, removed: {}	Carpetas: {}, canciones leídas: {}, eliminadas: {}	Папкалар: {}, окулган тректер: {}, өчүрүлдү: {}
+ещё не было		never	nunca	азырынча болгон жок
+С ПК получено: {} новых, {} обновлённых треков, {} обложек.		From the computer: {} new and {} updated tracks, {} covers.	Del ordenador: {} canciones nuevas, {} actualizadas, {} portadas.	Компьютерден алынды: {} жаңы, {} жаңыртылган трек, {} мукаба.
+На ПК отправлено: {}		Sent to the computer: {}	Enviadas al ordenador: {}	Компьютерге жөнөтүлдү: {}
+Запуск сканирования библиотеки на ПК…		Starting a library scan on the computer…	Iniciando el escaneo de la biblioteca en el ordenador…	Компьютерде китепкананы сканерлөө башталууда…
+Сканирование запущено на ПК.		Scan started on the computer.	Escaneo iniciado en el ordenador.	Компьютерде сканерлөө башталды.
+Библиотека ПК		Computer library	Biblioteca del ordenador	Компьютердин китепканасы
+Скачать библиотеку ПК на телефон		Download the computer library to the phone	Descargar la biblioteca del ordenador al teléfono	Компьютердин китепканасын телефонго жүктөп алуу
+Отправить треки с телефона на ПК		Send tracks from the phone to the computer	Enviar canciones del teléfono al ordenador	Тректерди телефондон компьютерге жөнөтүү
+Сканировать библиотеку на ПК		Scan the library on the computer	Escanear la biblioteca en el ordenador	Компьютерде китепкананы сканерлөө
+Последняя загрузка: {}\nПоследняя отправка: {}		Last download: {}\nLast upload: {}	Última descarga: {}\nÚltimo envío: {}	Акыркы жүктөө: {}\nАкыркы жөнөтүү: {}
+ponos music как приложение		ponos music as an app	ponos music como aplicación	ponos music колдонмо катары
+Иконка на рабочем столе, без адресной строки		An icon on the home screen, no address bar	Un icono en la pantalla de inicio, sin barra de direcciones	Иш столунда сөлөкөт, дарек сабы жок
+Установить		Install	Instalar	Орнотуу
+Установить приложение		Install app	Instalar aplicación	Колдонмону орнотуу
+Установлено — ищи иконку ponos music на рабочем столе		Installed — look for the ponos music icon on your home screen	Instalada: busca el icono de ponos music en la pantalla de inicio	Орнотулду — иш столунан ponos music сөлөкөтүн изде
+Установка отменена		Installation cancelled	Instalación cancelada	Орнотуу жокко чыгарылды
+ponos music уже открыт как приложение.		ponos music is already open as an app.	ponos music ya está abierto como aplicación.	ponos music колдонмо катары ачык турат.
+Кнопка установки появляется, когда ponos music открыт в Chrome по адресу {}.		The install button appears when ponos music is open in Chrome at {}.	El botón de instalación aparece cuando ponos music está abierto en Chrome en {}.	Орнотуу баскычы ponos music Chrome'до {} дарегинде ачык турганда пайда болот.
+Если её нет: меню Chrome «⋮» → «Установить приложение». На Xiaomi/Poco, если иконка не появилась: Настройки → Приложения → Chrome → Другие разрешения → «Ярлыки на рабочем столе» → Разрешить.		If it isn't there: Chrome menu ⋮ → Install app. On Xiaomi/Poco, if the icon doesn't appear: Settings → Apps → Chrome → Other permissions → Home screen shortcuts → Allow.	Si no aparece: menú de Chrome ⋮ → Instalar aplicación. En Xiaomi/Poco, si el icono no aparece: Ajustes → Aplicaciones → Chrome → Otros permisos → Accesos directos en la pantalla de inicio → Permitir.	Эгер жок болсо: Chrome менюсу «⋮» → «Колдонмону орнотуу». Xiaomi/Poco'до сөлөкөт пайда болбосо: Жөндөөлөр → Колдонмолор → Chrome → Башка уруксаттар → «Иш столундагы энбелгилер» → Уруксат берүү.
+Открыть ponos		Open ponos	Abrir ponos	ponos'ту ачуу
+Выход		Quit	Salir	Чыгуу
+нет устройства вывода звука		no audio output device	no hay dispositivo de salida de audio	үн чыгаруучу түзмөк жок
+формат вывода {} не поддерживается		output format {} is not supported	el formato de salida {} no es compatible	{} чыгаруу форматы колдоого алынбайт
+не удалось запустить ffmpeg ({}): {}		couldn't start ffmpeg ({}): {}	no se pudo iniciar ffmpeg ({}): {}	ffmpeg иштетилген жок ({}): {}
+Порт {} уже занят другим сервером ponos — приложение подключено к нему.		Port {} is already used by another ponos server — the app is connected to it.	El puerto {} ya lo usa otro servidor ponos: la app está conectada a él.	{} порту башка ponos сервери тарабынан колдонулууда — колдонмо ага туташты.
+Не удалось запустить сервер на порту {}: {}. Смените порт в настройках.		Couldn't start the server on port {}: {}. Change the port in Settings.	No se pudo iniciar el servidor en el puerto {}: {}. Cambia el puerto en Ajustes.	Серверди {} портунда иштетүү мүмкүн болгон жок: {}. Жөндөөлөрдөн портту алмаштыр.
+Сервер не запустился: {}		The server didn't start: {}	El servidor no arrancó: {}	Сервер иштеген жок: {}
+Сервер запускается слишком долго		The server is taking too long to start	El servidor tarda demasiado en arrancar	Сервер өтө узак иштетилүүдө
+Сервер недоступен — открой альбом через поиск без ПК		Server unavailable — open the album through search without the computer	Servidor no disponible: abre el álbum desde la búsqueda sin ordenador	Сервер жеткиликсиз — альбомду компьютерсиз издөө аркылуу ач
+Сервер недоступен — открой артиста через поиск без ПК		Server unavailable — open the artist through search without the computer	Servidor no disponible: abre el artista desde la búsqueda sin ordenador	Сервер жеткиликсиз — аткаруучуну компьютерсиз издөө аркылуу ач
+Некорректный адрес: {}{}		Invalid address: {}{}	Dirección no válida: {}{}	Туура эмес дарек: {}{}
+нет источника файла		no file source	no hay origen del archivo	файлдын булагы жок
+не удалось открыть файл		couldn't open the file	no se pudo abrir el archivo	файл ачылган жок
+{}: файл не найден		{}: file not found	{}: archivo no encontrado	{}: файл табылган жок
+не YouTube-трек		not a YouTube track	no es una canción de YouTube	YouTube трек эмес
+трек не найден на YouTube		track not found on YouTube	canción no encontrada en YouTube	трек YouTube'дан табылган жок
+нет аудиопотока		no audio stream	no hay flujo de audio	аудио агым жок
+YouTube просит капчу		YouTube asks for a captcha	YouTube pide un captcha	YouTube капча сурап жатат
+нет id видео		no video id	falta el id del vídeo	видеонун id'си жок
+YouTube ответил {}		YouTube answered {}	YouTube respondió {}	YouTube {} деп жооп берди
+пустой ответ		empty response	respuesta vacía	бош жооп
+YouTube оборвал загрузку		YouTube cut off the download	YouTube cortó la descarga	YouTube жүктөөнү үзүп салды
+нет пира		no peer	sin par	пир жок
+нет папки		no folder	sin carpeta	папка жок
+подключаюсь к Soulseek…		connecting to Soulseek…	conectando a Soulseek…	Soulseek'ке туташып жатам…
+открываю папку у {}…		opening {}'s folder…	abriendo la carpeta de {}…	{} колдонуучусунун папкасын ачып жатам…
+жду очередь у {}…		waiting in {}'s queue…	esperando en la cola de {}…	{} колдонуучусунун кезегин күтүп жатам…
+в очереди у {}: место {}		in {}'s queue: position {}	en la cola de {}: puesto {}	{} колдонуучусунун кезегинде: {}-орун
+жду отдачу у {} · файл {} из {}		waiting for {} to send · file {} of {}	esperando a que {} envíe · archivo {} de {}	{} жөнөтүүсүн күтүп жатам · файл {}/{}
+файл {} из {}		file {} of {}	archivo {} de {}	файл {}/{}
+ничего не скачалось		nothing was downloaded	no se descargó nada	эч нерсе жүктөлгөн жок
+не скачалось {} из {}: {}		{} of {} failed to download: {}	fallaron {} de {}: {}	{}/{} жүктөлгөн жок: {}
+Не скачалось {} из {}: {}		{} of {} failed to download: {}	Fallaron {} de {}: {}	{}/{} жүктөлгөн жок: {}
+в раздаче нет аудиофайлов		the torrent has no audio files	el torrent no tiene archivos de audio	тараткычта аудиофайлдар жок
+нет magnet-ссылки		no magnet link	no hay enlace magnet	magnet-шилтеме жок
+не удалось получить метаданные торрента		couldn't get the torrent metadata	no se pudieron obtener los metadatos del torrent	торренттин метамаалыматтары алынган жок
+нет соединения с Soulseek		no connection to Soulseek	sin conexión con Soulseek	Soulseek менен байланыш жок
+не удалось войти в Soulseek		couldn't log in to Soulseek	no se pudo entrar en Soulseek	Soulseek'ке кирүү мүмкүн болгон жок
+поиск устарел		the search has expired	la búsqueda ha caducado	издөө эскирди
+загрузка зависла		the download stalled	la descarga se atascó	жүктөө токтоп калды
+{} так и не начал отдачу		{} never started sending	{} nunca empezó a enviar	{} жөнөтүүнү баштаган жок
+сервер Soulseek закрыл соединение		the Soulseek server closed the connection	el servidor de Soulseek cerró la conexión	Soulseek сервери байланышты жапты
+соединение с Soulseek потеряно		lost the connection to Soulseek	se perdió la conexión con Soulseek	Soulseek менен байланыш үзүлдү
+ник вошёл с другого устройства		the nickname logged in from another device	el usuario entró desde otro dispositivo	ник башка түзмөктөн кирди
+Этот ник вошёл в Soulseek с другого устройства		This nickname logged in to Soulseek from another device	Este usuario entró en Soulseek desde otro dispositivo	Бул ник Soulseek'ке башка түзмөктөн кирди
+неверный пароль для этого ника		wrong password for this nickname	contraseña incorrecta para este usuario	бул ник үчүн сырсөз туура эмес
+недопустимый ник		invalid nickname	usuario no válido	жараксыз ник
+сервер Soulseek переполнен		the Soulseek server is full	el servidor de Soulseek está lleno	Soulseek сервери толуп калды
+сервер Soulseek принимает только привилегированных		the Soulseek server only accepts privileged users	el servidor de Soulseek solo acepta usuarios privilegiados	Soulseek сервери артыкчылыктуу колдонуучуларды гана кабыл алат
+Soulseek отказал во входе: {}		Soulseek refused the login: {}	Soulseek rechazó el acceso: {}	Soulseek кирүүгө уруксат берген жок: {}
+{} сейчас не в сети		{} is offline now	{} no está conectado ahora	{} азыр тармакта эмес
+не удалось подключиться к {}		couldn't connect to {}	no se pudo conectar con {}	{} менен туташуу мүмкүн болгон жок
+{} не смог отдать файл		{} couldn't send the file	{} no pudo enviar el archivo	{} файлды жөнөтө алган жок
+{} отказал: {}		{} refused: {}	{} lo rechazó: {}	{} баш тартты: {}
+без причины		no reason given	sin motivo	себепсиз
+Soulseek не подключён		Soulseek is not connected	Soulseek no está conectado	Soulseek туташкан жок
+{} обрывает отдачу		{} keeps dropping the transfer	{} corta el envío	{} жөнөтүүнү үзүп жатат
+MusicBrainz перегружен (503): {}		MusicBrainz is overloaded (503): {}	MusicBrainz está saturado (503): {}	MusicBrainz ашыкча жүктөлгөн (503): {}
+не нашёл magnet-ссылку		no magnet link found	no se encontró ningún enlace magnet	magnet-шилтеме табылган жок
+файл слишком большой для .torrent		the file is too large for a .torrent	el archivo es demasiado grande para un .torrent	файл .torrent үчүн өтө чоң
+слишком короткий запрос		the query is too short	la búsqueda es demasiado corta	суроо өтө кыска
+нужен трек		a track is required	hace falta una canción	трек керек
+не нашёл этот трек в YouTube Music		couldn't find this track on YouTube Music	no encontré esta canción en YouTube Music	бул трек YouTube Music'тен табылган жок
+файл слишком большой		the file is too large	el archivo es demasiado grande	файл өтө чоң
+неизвестный		unknown	desconocido	белгисиз
+неизвестная		unknown	desconocido	белгисиз
+формат {} не поддерживается		format {} is not supported	el formato {} no es compatible	{} форматы колдоого алынбайт
+каталог вне музыкальной библиотеки		the folder is outside the music library	la carpeta está fuera de la biblioteca musical	папка музыкалык китепкананын сыртында
+MusicBrainz перегружен (503)		MusicBrainz is overloaded (503)	MusicBrainz está saturado (503)	MusicBrainz ашыкча жүктөлгөн (503)
+торрент-движок не запустился: {}		the torrent engine didn't start: {}	el motor de torrents no arrancó: {}	торрент кыймылдаткычы иштеген жок: {}
+торрент-движок не ответил		the torrent engine didn't respond	el motor de torrents no respondió	торрент кыймылдаткычы жооп берген жок
+неверный хэш торрента: {}		invalid torrent hash: {}	hash de torrent no válido: {}	торренттин хэши туура эмес: {}
+встроенный движок (librqbit)		built-in engine (librqbit)	motor integrado (librqbit)	ичине орнотулган кыймылдаткыч (librqbit)
+Soulseek не подключён — подключи его в Настройках		Soulseek is not connected — connect it in Settings	Soulseek no está conectado: conéctalo en Ajustes	Soulseek туташкан жок — аны Жөндөөлөрдөн туташтыр
+не найден конфиг slskd: {}		slskd config not found: {}	no se encontró la configuración de slskd: {}	slskd конфиги табылган жок: {}
+slskd не подхватил новые настройки		slskd didn't pick up the new settings	slskd no aplicó los nuevos ajustes	slskd жаңы жөндөөлөрдү кабыл алган жок
+нужны ник и пароль		nickname and password are required	hacen falta usuario y contraseña	ник жана сырсөз керек
+ник слишком длинный (максимум 30 символов)		the nickname is too long (30 characters max)	el usuario es demasiado largo (máximo 30 caracteres)	ник өтө узун (эң көп 30 белги)
+не удалось войти: неверный пароль для этого ника или сервер Soulseek недоступен		couldn't log in: wrong password for this nickname, or the Soulseek server is unavailable	no se pudo entrar: contraseña incorrecta para este usuario o el servidor de Soulseek no está disponible	кирүү мүмкүн болгон жок: бул ник үчүн сырсөз туура эмес же Soulseek сервери жеткиликсиз
+не удалось открыть папку у {}: {}		couldn't open {}'s folder: {}	no se pudo abrir la carpeta de {}: {}	{} колдонуучусунун папкасы ачылган жок: {}
+в папке нет аудиофайлов		the folder has no audio files	la carpeta no tiene archivos de audio	папкада аудиофайлдар жок
+загрузки пропали из slskd		the downloads disappeared from slskd	las descargas desaparecieron de slskd	жүктөөлөр slskd'ден жоголду
+не скачалось {} из {} треков (пользователь отклонил или отвалился)		{} of {} tracks failed to download (the user declined or went offline)	fallaron {} de {} canciones (el usuario las rechazó o se desconectó)	{}/{} трек жүктөлгөн жок (колдонуучу баш тартты же байланыш үзүлдү)
+не нашёл скачанную папку на диске		couldn't find the downloaded folder on disk	no encontré la carpeta descargada en el disco	жүктөлгөн папка дисктен табылган жок
+импорт не удался: {}		import failed: {}	la importación falló: {}	импорт ишке ашкан жок: {}
+это не magnet-ссылка		this is not a magnet link	esto no es un enlace magnet	бул magnet-шилтеме эмес
+в magnet-ссылке нет btih-хэша		the magnet link has no btih hash	el enlace magnet no tiene hash btih	magnet-шилтемеде btih-хэш жок
+неверный хэш в magnet-ссылке		invalid hash in the magnet link	hash no válido en el enlace magnet	magnet-шилтемедеги хэш туура эмес
+не удалось прочитать .torrent: {}		couldn't read the .torrent: {}	no se pudo leer el .torrent: {}	.torrent окулган жок: {}
+торрент пропал из торрент-движка		the torrent disappeared from the torrent engine	el torrent desapareció del motor de torrents	торрент торрент кыймылдаткычынан жоголду
+ошибка торрента: {}		torrent error: {}	error del torrent: {}	торрент катасы: {}
+не удалось определить папку торрента		couldn't determine the torrent folder	no se pudo determinar la carpeta del torrent	торренттин папкасы аныкталган жок
+yt-dlp не создал файл		yt-dlp didn't create a file	yt-dlp no creó ningún archivo	yt-dlp файл түзгөн жок
+в альбоме нет доступных треков		the album has no available tracks	el álbum no tiene canciones disponibles	альбомдо жеткиликтүү тректер жок
+не скачался ни один трек		no track was downloaded	no se descargó ninguna canción	бир да трек жүктөлгөн жок
+не скачались: {}		failed to download: {}	no se descargaron: {}	жүктөлбөй калгандар: {}
+прервано перезапуском сервера, нажми ещё раз		interrupted by a server restart, press again	interrumpido por un reinicio del servidor, pulsa otra vez	сервер кайра иштетилгенде үзүлдү, дагы бир жолу бас

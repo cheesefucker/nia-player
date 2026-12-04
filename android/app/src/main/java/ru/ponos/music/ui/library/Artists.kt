@@ -42,6 +42,7 @@ import ru.ponos.music.ui.components.MiniCover
 import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
+import ru.ponos.music.i18n.trf
 
 data class ArtistEntry(
     val name: String,
@@ -131,7 +132,7 @@ fun ArtistCard(artist: ArtistEntry, modifier: Modifier = Modifier, onClick: () -
         )
         if (artist.albumCount > 0) {
             Text(
-                text = "${artist.albumCount} альб.",
+                text = trf("{} альб.", artist.albumCount),
                 color = TextFaint,
                 fontSize = 13.sp,
                 fontFamily = MonoFont,

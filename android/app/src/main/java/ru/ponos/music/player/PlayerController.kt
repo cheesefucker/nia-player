@@ -28,6 +28,7 @@ import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.Track
 import java.io.File
+import ru.ponos.music.i18n.tr
 
 data class PlaybackState(
     val items: List<PlayItem> = emptyList(),
@@ -407,7 +408,7 @@ object PlayerController {
             } catch (e: Exception) {
                 Log.w(TAG, "Радио не собралось", e)
                 withContext(Dispatchers.Main) {
-                    emit { it.copy(radioLoading = false, radioError = e.message ?: "ошибка") }
+                    emit { it.copy(radioLoading = false, radioError = e.message ?: tr("ошибка")) }
                     main.postDelayed({ emit { s -> s.copy(radioError = null) } }, 4000L)
                 }
             }
@@ -417,7 +418,7 @@ object PlayerController {
     fun saveToLibrary(item: PlayItem, onResult: (String?) -> Unit) {
         val video = item.videoId
         if (video == null) {
-            onResult("не YouTube-трек")
+            onResult(tr("не YouTube-трек"))
             return
         }
         io.launch {
@@ -425,7 +426,7 @@ object PlayerController {
                 ru.ponos.music.data.local.PhoneDownloads.addYoutube(video, item.title, item.artist, item.album, item.thumbnail, item.duration)
                 null
             } catch (e: Exception) {
-                e.message ?: "ошибка"
+                e.message ?: tr("ошибка")
             }
             withContext(Dispatchers.Main) {
                 onResult(error)
@@ -475,7 +476,7 @@ object PlayerController {
 
     private fun applyRadio(seed: PlayItem, tracks: List<PlayItem>) {
         if (tracks.isEmpty()) {
-            emit { it.copy(radioLoading = false, radioError = "YouTube Music ничего не предложил") }
+            emit { it.copy(radioLoading = false, radioError = tr("YouTube Music ничего не предложил")) }
             main.postDelayed({ emit { s -> s.copy(radioError = null) } }, 4000L)
             return
         }

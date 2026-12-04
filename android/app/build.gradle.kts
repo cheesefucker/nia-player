@@ -30,6 +30,12 @@ android {
         }
     }
 
+    sourceSets {
+        getByName("main") {
+            resources.srcDir("../../i18n")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true

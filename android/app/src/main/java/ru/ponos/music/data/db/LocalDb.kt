@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import java.io.File
 import ru.ponos.music.data.scan.CoverExtractor
+import ru.ponos.music.i18n.tr
 
 class LocalDb(context: Context) :
     android.database.sqlite.SQLiteOpenHelper(context.applicationContext, "ponos_local.db", null, DB_VERSION) {
@@ -351,7 +352,7 @@ class LocalDb(context: Context) :
                 try {
                     val file = item.sourceFile
                     val uri = item.sourceUri
-                    if (file == null && uri == null) throw Exception("нет источника файла")
+                    if (file == null && uri == null) throw Exception(tr("нет источника файла"))
                     val ext = if (file != null) {
                         extensionFromName(file.name)
                     } else {
@@ -381,9 +382,9 @@ class LocalDb(context: Context) :
                         if (file != null) {
                             sourceInput = file.inputStream()
                         } else {
-                            if (uri == null) throw Exception("нет источника файла")
+                            if (uri == null) throw Exception(tr("нет источника файла"))
                             val stream = appContext.contentResolver.openInputStream(uri)
-                            if (stream == null) throw Exception("не удалось открыть файл")
+                            if (stream == null) throw Exception(tr("не удалось открыть файл"))
                             sourceInput = stream
                         }
                         if (!sharedImage) {

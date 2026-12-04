@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, formatBytes, formatLongDuration } from '../api'
 import type { SoulseekCandidate, SoulseekSearch } from '../api'
 import { Icon } from './Icon'
+import { t, tf } from '../i18n'
 
 const RUTRACKER_SEARCH = 'https://rutracker.org/forum/tracker.php?nm='
 const POLL_MS = 1500
@@ -91,11 +92,13 @@ export function RemoteSearch({ query }: { query: string }) {
 
       <p className="muted small">
         {query.length < MIN_QUERY
-          ? 'Введи артиста и альбом — ищу папки у пользователей Soulseek.'
+          ? t('Введи артиста и альбом — ищу папки у пользователей Soulseek.')
           : search
-            ? `${search.complete ? 'Нашлось' : 'Ищу… нашлось'} ${search.results.length} папок · ответили ${search.response_count}`
+            ? search.complete
+              ? tf('Нашлось {} папок · ответили {}', search.results.length, search.response_count)
+              : tf('Ищу… нашлось {} папок · ответили {}', search.results.length, search.response_count)
             : running || !error
-              ? 'Ищу в Soulseek…'
+              ? t('Ищу в Soulseek…')
               : ''}
       </p>
 
@@ -109,18 +112,18 @@ export function RemoteSearch({ query }: { query: string }) {
                 <div className="candidate__title">{candidate.name}</div>
                 <div className="candidate__sub">
                   {candidate.parent && <span>{candidate.parent} · </span>}
-                  {candidate.track_count} тр. · {formatBytes(candidate.size)}
+                  {tf('{} тр.', candidate.track_count)} · {formatBytes(candidate.size)}
                   {candidate.duration > 0 && ` · ${formatLongDuration(candidate.duration)}`}
                 </div>
                 <div className="candidate__tags">
                   <span className={`tag ${['flac', 'wav', 'ape', 'wv', 'alac', 'aiff'].includes(candidate.format) ? 'tag--accent' : ''}`}>
                     {quality(candidate)}
                   </span>
-                  {candidate.in_library && <span className="tag tag--accent">уже в библиотеке</span>}
+                  {candidate.in_library && <span className="tag tag--accent">{t('уже в библиотеке')}</span>}
                   <span className={`tag ${candidate.free_slot ? '' : 'tag--dim'}`}>
-                    {candidate.free_slot ? 'слот свободен' : `очередь ${candidate.queue_length}`}
+                    {candidate.free_slot ? t('слот свободен') : tf('очередь {}', candidate.queue_length)}
                   </span>
-                  <span className="tag tag--dim">{formatBytes(candidate.upload_speed)}/с</span>
+                  <span className="tag tag--dim">{tf('{}/с', formatBytes(candidate.upload_speed))}</span>
                   <span className="tag tag--dim">{candidate.username}</span>
                 </div>
                 {expanded === key && (
@@ -132,18 +135,18 @@ export function RemoteSearch({ query }: { query: string }) {
                 )}
               </div>
               <button className={`button ${isQueued ? '' : 'button--accent'}`} disabled={isQueued} onClick={() => download(candidate)}>
-                {isQueued ? <><Icon name="check" /> В загрузках</> : <><Icon name="download" /> Скачать</>}
+                {isQueued ? <><Icon name="check" /> {t('В загрузках')}</> : <><Icon name="download" /> {t('Скачать')}</>}
               </button>
             </div>
           )
         })}
       </div>
       <p className="muted small">
-        Нет в Soulseek?{' '}
+        {t('Нет в Soulseek? ')}
         <a href={RUTRACKER_SEARCH + encodeURIComponent(query)} target="_blank" rel="noreferrer">
-          Поищи на RuTracker ↗
+          {t('Поищи на RuTracker')} ↗
         </a>{' '}
-        и вставь magnet-ссылку в <Link to="/downloads">Загрузках</Link>.
+        {t(' и вставь magnet-ссылку в ')}<Link to="/downloads">{t('Загрузках')}</Link>.
       </p>
     </section>
   )

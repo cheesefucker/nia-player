@@ -54,6 +54,9 @@ import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
 import java.util.Locale
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
+import ru.ponos.music.i18n.trn
 
 private class AlbumPage(
     val title: String,
@@ -87,7 +90,7 @@ fun AlbumScreen(target: NavTarget.Album) {
         when {
             page != null -> AlbumContent(page)
             error != null -> Box(Modifier.statusBarsPadding()) {
-                ErrorView(error.message ?: "Альбом не найден") { generation += 1 }
+                ErrorView(error.message ?: tr("Альбом не найден")) { generation += 1 }
             }
             else -> LoadingView()
         }
@@ -102,7 +105,7 @@ private fun AlbumContent(page: AlbumPage) {
         item(key = "bar") { BackBar() }
         item(key = "header") {
             DetailHeader(
-                eyebrow = "Альбом",
+                eyebrow = tr("Альбом"),
                 title = page.title,
                 cover = page.cover,
                 meta = { AlbumMeta(page) },
@@ -130,7 +133,7 @@ private fun AlbumContent(page: AlbumPage) {
         trackItems(page.items, keyPrefix = "album")
         if (page.more.isNotEmpty()) {
             item(key = "more-title") {
-                SectionTitle("Ещё от ${page.moreArtist.orEmpty()}")
+                SectionTitle(trf("Ещё от {}", page.moreArtist.orEmpty()))
             }
             item(key = "more") {
                 LazyRow(
@@ -151,7 +154,7 @@ private fun AlbumContent(page: AlbumPage) {
 private fun AlbumMeta(page: AlbumPage) {
     val parts = listOfNotNull(
         page.year?.toString(),
-        "${page.items.size} ${plural(page.items.size, "трек", "трека", "треков")}",
+        trn(tr("{} треков"), page.items.size),
         longDuration(page.duration),
         page.items.mapNotNull { it.format?.uppercase(Locale.ROOT) }.distinct().joinToString(", ").ifBlank { null },
     )
@@ -184,7 +187,7 @@ private fun AlbumMeta(page: AlbumPage) {
 fun longDuration(seconds: Double): String {
     val hours = (seconds / 3600).toInt()
     val minutes = Math.round((seconds % 3600) / 60).toInt()
-    return if (hours > 0) "$hours ч $minutes мин" else "$minutes мин"
+    return if (hours > 0) trf("{} ч {} мин", hours, minutes) else trf("{} мин", minutes)
 }
 
 private fun editionLabel(edition: Edition): String {
@@ -198,7 +201,7 @@ private fun editionLabel(edition: Edition): String {
     if (depth != null && depth > 16) {
         parts.add("$depth/${Math.round((edition.sample_rate ?: 44100) / 1000.0)}")
     }
-    parts.add("${edition.track_count} тр.")
+    parts.add(trf("{} тр.", edition.track_count))
     return parts.joinToString(" · ")
 }
 

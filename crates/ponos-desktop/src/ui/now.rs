@@ -4,6 +4,7 @@ use super::widgets::{self, EASE_OUT, IconState, bezier};
 use super::{Action, Route, View};
 use crate::api::{AlbumDetails, Fetch, Track};
 use crate::art::{self, BANDS, LayerKind};
+use crate::i18n::t;
 use crate::player::Player;
 use crate::theme::{self, alpha, mix_colors};
 use crate::vector::text_padding;
@@ -226,13 +227,13 @@ pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &
         let horizontal = (rect.width() * 0.03).clamp(16.0, 40.0);
         let down = Rect::from_min_size(pos2(rect.left() + horizontal, rect.top() + 16.0), Vec2::splat(36.0));
         let header_color = alpha(view.palette.text, 0.4);
-        let down_response = ui.interact(down, ui.scope_id().with("np-down"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text("Свернуть (Esc)");
+        let down_response = ui.interact(down, ui.scope_id().with("np-down"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text(t("Свернуть (Esc)"));
         widgets::paint_icon_button(ui, view, &down_response, down, "down", 26.0, IconState { color: Some(header_color), ..Default::default() });
         if down_response.clicked() {
             view.actions.push(Action::CloseNowPlaying);
         }
         let queue = Rect::from_min_size(pos2(rect.right() - horizontal - 36.0, rect.top() + 16.0), Vec2::splat(36.0));
-        let queue_response = ui.interact(queue, ui.scope_id().with("np-queue"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text("Информация и очередь");
+        let queue_response = ui.interact(queue, ui.scope_id().with("np-queue"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text(t("Информация и очередь"));
         widgets::paint_icon_button(ui, view, &queue_response, queue, "queue", 22.0, IconState { color: Some(header_color), ..Default::default() });
         if queue_response.clicked() {
             view.actions.push(Action::ToggleQueue);
@@ -367,7 +368,7 @@ pub fn track_meta(ui: &mut Ui, view: &mut View, state: &mut MetaState) {
     ui.painter().rect_filled(Rect::from_min_max(top, pos2(top.x + 2.0, y)), CornerRadius::ZERO, palette.accent);
     let mut bx = top.x + width - 44.0;
     let radio = Rect::from_min_size(pos2(bx, top.y), Vec2::splat(44.0));
-    let radio_response = ui.interact(radio, ui.scope_id().with("meta-radio"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text("Радио по треку");
+    let radio_response = ui.interact(radio, ui.scope_id().with("meta-radio"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text(t("Радио по треку"));
     ui.painter().circle_filled(radio.center(), 22.0, alpha(palette.text, 0.08));
     widgets::paint_icon_button(ui, view, &radio_response, radio, "radio", 20.0, IconState { color: Some(palette.text), ..Default::default() });
     if radio_response.clicked() {
@@ -376,7 +377,7 @@ pub fn track_meta(ui: &mut Ui, view: &mut View, state: &mut MetaState) {
     if youtube {
         bx -= 48.0;
         let save = Rect::from_min_size(pos2(bx, top.y), Vec2::splat(44.0));
-        let save_response = ui.interact(save, ui.scope_id().with("meta-save"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text("Скачать в библиотеку");
+        let save_response = ui.interact(save, ui.scope_id().with("meta-save"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text(t("Скачать в библиотеку"));
         ui.painter().circle_filled(save.center(), 22.0, alpha(palette.text, 0.08));
         widgets::paint_icon_button(ui, view, &save_response, save, "download", 20.0, IconState { color: Some(palette.text), ..Default::default() });
         if save_response.clicked() {

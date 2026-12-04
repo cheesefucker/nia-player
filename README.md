@@ -19,7 +19,7 @@
   <img src="docs/screenshots/phone-album.jpg" width="20%" alt="Album page on a phone">
 </p>
 
-> The app interface is currently in Russian only.
+> The app speaks English, Russian, Spanish and Kyrgyz. It follows your system language; you can change it in **Settings → Appearance → Language**.
 
 ## What it does
 

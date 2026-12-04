@@ -121,10 +121,10 @@ pub fn start_backend(config: &DesktopConfig) -> Backend {
         Ok(listener) => listener,
         Err(error) => {
             if Api::new(&local).health() {
-                let notice = format!("Порт {} уже занят другим сервером ponos — приложение подключено к нему.", config.port);
+                let notice = crate::i18n::tf("Порт {} уже занят другим сервером ponos — приложение подключено к нему.", &[&config.port]);
                 return Backend { base: local, embedded: false, notice: Some(notice) };
             }
-            let notice = format!("Не удалось запустить сервер на порту {}: {error}. Смените порт в настройках.", config.port);
+            let notice = crate::i18n::tf("Не удалось запустить сервер на порту {}: {}. Смените порт в настройках.", &[&config.port, &error]);
             return Backend { base: local, embedded: false, notice: Some(notice) };
         }
     };
@@ -190,8 +190,8 @@ pub fn start_backend(config: &DesktopConfig) -> Backend {
         .expect("server thread");
     let notice = match ready_rx.recv_timeout(Duration::from_secs(30)) {
         Ok(None) => None,
-        Ok(Some(error)) => Some(format!("Сервер не запустился: {error}")),
-        Err(_) => Some("Сервер запускается слишком долго".to_string()),
+        Ok(Some(error)) => Some(crate::i18n::tf("Сервер не запустился: {}", &[&error])),
+        Err(_) => Some(crate::i18n::t("Сервер запускается слишком долго").to_string()),
     };
     Backend { base: local, embedded: true, notice }
 }

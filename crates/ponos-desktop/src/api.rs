@@ -429,7 +429,7 @@ impl Api {
             Value::Null => status.to_string(),
             other => other.to_string(),
         };
-        Err(anyhow!(detail))
+        Err(anyhow!(crate::i18n::tm(&detail)))
     }
 
     pub fn get<T: DeserializeOwned>(&self, path: &str) -> anyhow::Result<T> {
@@ -550,16 +550,16 @@ pub fn format_long_duration(seconds: f64) -> String {
     let hours = (seconds / 3600.0).floor() as i64;
     let minutes = ((seconds % 3600.0) / 60.0).round() as i64;
     if hours > 0 {
-        return format!("{hours} ч {minutes} мин");
+        return crate::i18n::tf("{} ч {} мин", &[&hours, &minutes]);
     }
-    format!("{minutes} мин")
+    crate::i18n::tf("{} мин", &[&minutes])
 }
 
 pub fn format_bytes(bytes: Option<f64>) -> String {
     let Some(mut size) = bytes.filter(|bytes| *bytes > 0.0) else {
-        return "0 Б".into();
+        return crate::i18n::tf("{} Б", &[&0]);
     };
-    let units = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
+    let units = [crate::i18n::t("Б"), crate::i18n::t("КБ"), crate::i18n::t("МБ"), crate::i18n::t("ГБ"), crate::i18n::t("ТБ")];
     let mut unit = 0;
     while size >= 1024.0 && unit < units.len() - 1 {
         size /= 1024.0;

@@ -91,6 +91,7 @@ import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.PonosTheme
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
+import ru.ponos.music.i18n.tr
 
 class MainActivity : ComponentActivity() {
 
@@ -167,7 +168,7 @@ class MainActivity : ComponentActivity() {
                 null
             }
             if (bytes == null) {
-                ru.ponos.music.ui.screens.DownloadsInbox.message.value = "В том, чем поделились, нет magnet-ссылки или .torrent" to true
+                ru.ponos.music.ui.screens.DownloadsInbox.message.value = tr("В том, чем поделились, нет magnet-ссылки или .torrent") to true
                 return
             }
             ru.ponos.music.ui.screens.DownloadsInbox.addTorrent(stream.lastPathSegment ?: "shared.torrent", bytes)
@@ -308,6 +309,7 @@ class MainActivity : ComponentActivity() {
                 App.refreshRemoteArtists()
             }
             "settings" -> App.navigate(NavTarget.Settings)
+            "lang" -> AppSettings.language = intent.getStringExtra("code").orEmpty()
             "back" -> App.pop()
             "album" -> App.db.localAlbums().firstOrNull { album -> album.title.contains(intent.getStringExtra("q").orEmpty(), ignoreCase = true) }?.let {
                 App.navigate(NavTarget.Album(id = it.id, title = it.title, artist = it.artist, cover = it.coverPath, local = true))
@@ -703,12 +705,12 @@ private fun Modifier.detailSwipe(swipe: DetailSwipe): Modifier =
 
 private class NavEntry(val target: NavTarget, val label: String, val icon: String)
 
-private val navEntries = listOf(
-    NavEntry(NavTarget.Home, "Главная", "home"),
-    NavEntry(NavTarget.Artists, "Артисты", "artists"),
-    NavEntry(NavTarget.Albums, "Альбомы", "albums"),
-    NavEntry(NavTarget.Downloads, "Загрузки", "download"),
-    NavEntry(NavTarget.More, "Ещё", "more"),
+private val navEntries get() = listOf(
+    NavEntry(NavTarget.Home, tr("Главная"), "home"),
+    NavEntry(NavTarget.Artists, tr("Артисты"), "artists"),
+    NavEntry(NavTarget.Albums, tr("Альбомы"), "albums"),
+    NavEntry(NavTarget.Downloads, tr("Загрузки"), "download"),
+    NavEntry(NavTarget.More, tr("Ещё"), "more"),
 )
 
 @Composable

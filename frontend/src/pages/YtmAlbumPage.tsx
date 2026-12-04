@@ -9,6 +9,7 @@ import { usePlayer } from '../player/PlayerContext'
 import { TYPE_LABELS } from '../components/Ytm'
 import { THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useFetch } from '../useFetch'
+import { t, tf, tn, tm } from '../i18n'
 
 function useAlbumDownload(browseId: string): [Download | null, () => void] {
   const [download, setDownload] = useState<Download | null>(null)
@@ -53,7 +54,7 @@ export function YtmAlbumPage() {
     return <div className="page notice notice--error">{album.error}</div>
   }
   if (!album.data) {
-    return <div className="page muted">Загружаю из YouTube Music…</div>
+    return <div className="page muted">{t('Загружаю из YouTube Music…')}</div>
   }
   const data = album.data
   const allLocal = data.tracks.length > 0 && data.local_count === data.tracks.length
@@ -69,13 +70,13 @@ export function YtmAlbumPage() {
     }
   }
 
-  let downloadLabel = 'Скачать альбом'
+  let downloadLabel = t('Скачать альбом')
   if (downloading) {
-    downloadLabel = `Качаю… ${Math.round((download.progress ?? 0) * 100)}%`
+    downloadLabel = tf('Качаю… {}%', Math.round((download.progress ?? 0) * 100))
   } else if (download?.status === 'done') {
-    downloadLabel = 'Скачан'
+    downloadLabel = t('Скачан')
   } else if (download?.status === 'error') {
-    downloadLabel = 'Докачать'
+    downloadLabel = t('Докачать')
   }
 
   return (
@@ -83,7 +84,7 @@ export function YtmAlbumPage() {
       <header className="detail-header">
         <Cover src={remoteImage(data.thumbnail)} title={data.title} className="detail-header__cover" />
         <div className="detail-header__meta">
-          <span className="eyebrow">{(data.type && TYPE_LABELS[data.type]) || data.type || 'Альбом'} · YouTube Music</span>
+          <span className="eyebrow">{(data.type && TYPE_LABELS[data.type]) || data.type || t('Альбом')} · YouTube Music</span>
           <h1>{data.title}</h1>
           <p>
             {data.artist_browse_id ? (
@@ -91,17 +92,17 @@ export function YtmAlbumPage() {
             ) : (
               <span className="strong-link">{data.artist}</span>
             )}
-            {data.year ? ` · ${data.year}` : ''} · {data.tracks.length} треков
+            {data.year ? ` · ${data.year}` : ''} · {tn('{} треков', data.tracks.length)}
             {data.duration ? ` · ${formatLongDuration(data.duration)}` : ''}
           </p>
           {data.local_count > 0 && (
             <p className="ytm-local">
-              <Icon name="check" size={16} /> {allLocal ? 'Весь альбом уже есть в библиотеке' : `В библиотеке ${data.local_count} из ${data.tracks.length}`}
+              <Icon name="check" size={16} /> {allLocal ? t('Весь альбом уже есть в библиотеке') : tf('В библиотеке {} из {}', data.local_count, data.tracks.length)}
             </p>
           )}
           <div className="actions">
             <button className="button button--accent" onClick={() => playTracks(data.tracks)}>
-              <Icon name="play" /> Играть
+              <Icon name="play" /> {t('Играть')}
             </button>
             {!allLocal && (
               <button
@@ -113,7 +114,7 @@ export function YtmAlbumPage() {
               </button>
             )}
             <button className="button" onClick={() => addToQueue(data.tracks)}>
-              <Icon name="plus" /> В очередь
+              <Icon name="plus" /> {t('В очередь')}
             </button>
           </div>
           {downloading && (
@@ -121,11 +122,11 @@ export function YtmAlbumPage() {
               <div className="bar__fill" style={{ width: `${Math.round((download.progress ?? 0) * 100)}%` }} />
             </div>
           )}
-          {download?.status === 'error' && download.error && <p className="notice notice--error">{download.error}</p>}
+          {download?.status === 'error' && download.error && <p className="notice notice--error">{tm(download.error)}</p>}
           {error && <p className="notice notice--error">{error}</p>}
           {!allLocal && (
             <p className="muted small">
-              С YouTube качество Opus ~130 кбит/с. Lossless лучше искать в Soulseek или на RuTracker.
+              {t('С YouTube качество Opus ~130 кбит/с. Lossless лучше искать в Soulseek или на RuTracker.')}
             </p>
           )}
         </div>

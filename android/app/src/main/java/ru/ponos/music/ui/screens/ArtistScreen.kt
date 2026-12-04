@@ -70,6 +70,10 @@ import ru.ponos.music.ui.theme.Elevated
 import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
+import ru.ponos.music.i18n.trm
+import ru.ponos.music.i18n.trn
 
 private const val POPULAR_COLLAPSED = 5
 private const val ALBUMS_COLLAPSED = 4
@@ -111,7 +115,7 @@ fun ArtistScreen(target: NavTarget.Artist) {
                 generation += 1
             }
             error != null -> Box(Modifier.statusBarsPadding()) {
-                ErrorView(error.message ?: "Артист не найден") { generation += 1 }
+                ErrorView(error.message ?: tr("Артист не найден")) { generation += 1 }
             }
             else -> LoadingView()
         }
@@ -138,7 +142,7 @@ private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
         item(key = "bar") { BackBar() }
         item(key = "hero") {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Eyebrow("Артист")
+                Eyebrow(tr("Артист"))
                 Spacer(Modifier.height(6.dp))
                 DisplayTitle(page.name, size = 40, textAlign = androidx.compose.ui.text.style.TextAlign.Start)
                 if (info != null) {
@@ -146,21 +150,21 @@ private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
                 }
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                    Stat(page.albums.size.toString(), plural(page.albums.size, "альбом", "альбома", "альбомов"))
-                    Stat(page.tracks.size.toString(), plural(page.tracks.size, "трек", "трека", "треков"))
-                    Stat(longDuration(duration), "музыки")
+                    Stat(page.albums.size.toString(), trn(tr("альбомов"), page.albums.size))
+                    Stat(page.tracks.size.toString(), trn(tr("треков"), page.tracks.size))
+                    Stat(longDuration(duration), tr("музыки"))
                     if (years.isNotEmpty()) {
                         val first = years.min()
                         val last = years.max()
-                        Stat(if (first == last) "$first" else "$first–$last", "годы")
+                        Stat(if (first == last) "$first" else "$first–$last", tr("годы"))
                     }
                 }
                 Spacer(Modifier.height(20.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PonosButton("Играть всё", "play", accent = true, enabled = page.tracks.isNotEmpty()) {
+                    PonosButton(tr("Играть всё"), "play", accent = true, enabled = page.tracks.isNotEmpty()) {
                         PlayerController.playQueue(page.tracks, 0)
                     }
-                    PonosButton("Вперемешку", "shuffle", enabled = page.tracks.isNotEmpty()) {
+                    PonosButton(tr("Вперемешку"), "shuffle", enabled = page.tracks.isNotEmpty()) {
                         PlayerController.playQueue(page.tracks.shuffled(), 0)
                     }
                 }
@@ -171,7 +175,7 @@ private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
         }
         if (popular.isNotEmpty()) {
             item(key = "popular-title") {
-                SectionTitle("Популярные треки") {
+                SectionTitle(tr("Популярные треки")) {
                     Text(popular.size.toString(), color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
                 }
             }
@@ -185,10 +189,10 @@ private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
             }
         }
         if (page.albums.isNotEmpty()) {
-            discography("Альбомы", page.albums, showArtist = false, expanded = albumsExpanded) { albumsExpanded = !albumsExpanded }
+            discography(tr("Альбомы"), page.albums, showArtist = false, expanded = albumsExpanded) { albumsExpanded = !albumsExpanded }
         }
         if (page.appearsOn.isNotEmpty()) {
-            discography("Участвует в", page.appearsOn, showArtist = true, expanded = appearsExpanded) { appearsExpanded = !appearsExpanded }
+            discography(tr("Участвует в"), page.appearsOn, showArtist = true, expanded = appearsExpanded) { appearsExpanded = !appearsExpanded }
         }
         if (info != null) {
             missing(page.name, info.releases, missingExpanded) { missingExpanded = !missingExpanded }
@@ -206,7 +210,7 @@ private fun Facts(info: ArtistExternal) {
     }
     val begin = info.begin
     if (begin != null) {
-        facts.add(if (info.type == "Person") "род. $begin" else "с $begin" + (info.end?.let { " по $it" } ?: ""))
+        facts.add(if (info.type == "Person") trf(tr("род. {}"), begin) else info.end?.let { trf(tr("с {} по {}"), begin, it) } ?: trf(tr("с {}"), begin))
     }
     if (facts.isEmpty() && info.genres.isEmpty()) {
         return
@@ -248,8 +252,8 @@ private fun About(info: ArtistExternal, onRefresh: () -> Unit) {
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Об артисте", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = DisplayFont, modifier = Modifier.weight(1f))
-            Text("Обновить", color = Accent, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.clickable(onClick = onRefresh))
+            Text(tr("Об артисте"), color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = DisplayFont, modifier = Modifier.weight(1f))
+            Text(tr("Обновить"), color = Accent, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.clickable(onClick = onRefresh))
         }
         if (bio != null) {
             val long = bio.text.length > BIO_COLLAPSED
@@ -263,7 +267,7 @@ private fun About(info: ArtistExternal, onRefresh: () -> Unit) {
             )
             if (long) {
                 Text(
-                    text = if (expanded) "Свернуть" else "Читать дальше",
+                    text = if (expanded) tr("Свернуть") else tr("Читать дальше"),
                     color = Accent,
                     fontSize = 13.sp,
                     fontFamily = MonoFont,
@@ -273,7 +277,7 @@ private fun About(info: ArtistExternal, onRefresh: () -> Unit) {
                 )
             }
         }
-        val links = info.links + listOfNotNull(bio?.url?.let { ru.ponos.music.data.api.ExternalLink("Википедия", it) })
+        val links = info.links + listOfNotNull(bio?.url?.let { ru.ponos.music.data.api.ExternalLink(tr("Википедия"), it) })
         if (links.isNotEmpty()) {
             FlowRow(
                 Modifier.padding(top = 14.dp),
@@ -281,7 +285,7 @@ private fun About(info: ArtistExternal, onRefresh: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 for (link in links.distinctBy { it.url }) {
-                    Chip(link.label, false) {
+                    Chip(trm(link.label), false) {
                         try {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
                         } catch (e: Exception) {
@@ -322,7 +326,7 @@ private fun AlbumLine(album: AlbumEntry, showArtist: Boolean) {
         subtitle = listOfNotNull(
             if (showArtist) album.artist.ifBlank { null } else null,
             album.year?.takeIf { it > 0 }?.toString(),
-            if (album.trackCount > 0) "${album.trackCount} ${plural(album.trackCount, "трек", "трека", "треков")}" else null,
+            if (album.trackCount > 0) trn(tr("{} треков"), album.trackCount) else null,
             if (album.duration > 0) longDuration(album.duration) else null,
         ).joinToString(" · "),
         onClick = { App.navigate(album.nav()) },
@@ -373,7 +377,7 @@ fun ExpandToggle(expanded: Boolean, total: Int, onToggle: () -> Unit) {
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (expanded) "Свернуть" else "Показать все $total", color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont)
+        Text(if (expanded) tr("Свернуть") else trf("Показать все {}", total), color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont)
         Spacer(Modifier.width(6.dp))
         PIcon(if (expanded) "up" else "down", 16.dp, TextFaint)
     }
@@ -385,7 +389,7 @@ private fun LazyListScope.missing(artist: String, releases: List<ExternalRelease
         return
     }
     item(key = "missing-title") {
-        SectionTitle("Нет в библиотеке") {
+        SectionTitle(tr("Нет в библиотеке")) {
             Text("MusicBrainz · ${missing.size}", color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
         }
     }
@@ -402,8 +406,8 @@ private fun LazyListScope.missing(artist: String, releases: List<ExternalRelease
     }
 }
 
-private val typeLabels = mapOf("Album" to "Альбом", "EP" to "EP", "Single" to "Сингл", "Broadcast" to "Эфир", "Other" to "Другое")
-private val secondaryLabels = mapOf("Live" to "лайв", "Remix" to "ремиксы", "Compilation" to "сборник", "Mixtape/Street" to "микстейп", "Soundtrack" to "саундтрек", "Demo" to "демо")
+private val typeLabels get() = mapOf("Album" to tr("Альбом"), "EP" to "EP", "Single" to tr("Сингл"), "Broadcast" to tr("Эфир"), "Other" to tr("Другое"))
+private val secondaryLabels get() = mapOf("Live" to tr("лайв"), "Remix" to tr("ремиксы"), "Compilation" to tr("сборник"), "Mixtape/Street" to tr("микстейп"), "Soundtrack" to tr("саундтрек"), "Demo" to tr("демо"))
 
 @Composable
 private fun MissingLine(artist: String, release: ExternalRelease) {

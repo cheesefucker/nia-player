@@ -15,6 +15,7 @@ use serde_json::json;
 
 use crate::api::{Album, AlbumDetails, Api, Artist, Fetch, ScanStatus, Stats, Track, format_duration};
 use crate::config::DesktopConfig;
+use crate::i18n::{t, tf};
 use crate::images::Images;
 use crate::player::{Player, Repeat};
 use crate::shell::{Signal, Signals};
@@ -333,7 +334,7 @@ impl<'a> PonosApp<'a> {
         std::thread::spawn(move || {
             let message = match job(&api) {
                 Ok(message) => message,
-                Err(error) => format!("Ошибка: {error:#}"),
+                Err(error) => tf("Ошибка: {}", &[&format!("{error:#}")]),
             };
             if !message.is_empty() {
                 finished.lock().push(message);
@@ -362,14 +363,14 @@ impl<'a> PonosApp<'a> {
             Action::Enqueue(tracks) => {
                 let count = tracks.len();
                 player.enqueue(tracks);
-                self.toast(format!("Добавлено в очередь: {count}"));
+                self.toast(tf("Добавлено в очередь: {}", &[&count]));
             }
             Action::PlayNext(tracks) => {
                 player.play_next(tracks);
-                self.toast("Будет играть следующим");
+                self.toast(t("Будет играть следующим"));
             }
             Action::Radio(track) => {
-                self.toast("Собираю радио…");
+                self.toast(t("Собираю радио…"));
                 self.run_player_job(ctx, move |_, player| player.start_radio(track));
             }
             Action::DownloadYoutube(track) => {
@@ -384,7 +385,7 @@ impl<'a> PonosApp<'a> {
                     ctx,
                     Box::new(move |api: &Api| {
                         let _: serde_json::Value = api.post("/api/youtube/download", Some(body))?;
-                        Ok("Качается в библиотеку".into())
+                        Ok(t("Качается в библиотеку").into())
                     }),
                 );
             }
@@ -433,8 +434,8 @@ impl<'a> PonosApp<'a> {
         {
             let (id, failed) = (*id, fetch.error());
             let message = match &failed {
-                Some(error) => format!("Ошибка: {error}"),
-                None => format!("Альбом «{title}» удалён"),
+                Some(error) => tf("Ошибка: {}", &[&error]),
+                None => tf("Альбом «{}» удалён", &[&title]),
             };
             self.deleting = None;
             self.toast(message);
@@ -587,11 +588,11 @@ impl<'a> PonosApp<'a> {
                 ui.painter().galley(pos2(image.right() + 10.0, image.center().y - galley.size().y / 2.0), galley, palette.text);
                 let section = self.entry.page.section();
                 let items = [
-                    (Route::Home, "home", "Главная"),
-                    (Route::Albums, "albums", "Альбомы"),
-                    (Route::Artists, "artists", "Артисты"),
-                    (Route::Downloads, "download", "Загрузки"),
-                    (Route::Settings, "settings", "Настройки"),
+                    (Route::Home, "home", t("Главная")),
+                    (Route::Albums, "albums", t("Альбомы")),
+                    (Route::Artists, "artists", t("Артисты")),
+                    (Route::Downloads, "download", t("Загрузки")),
+                    (Route::Settings, "settings", t("Настройки")),
                 ];
                 for (route, icon, label) in items {
                     let active = section == route && !self.now_open;
@@ -630,9 +631,9 @@ impl<'a> PonosApp<'a> {
                 let _ = time;
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                     let status = if self.library.albums.error().is_some() {
-                        Some(("сервер недоступен", DANGER))
+                        Some((t("сервер недоступен"), DANGER))
                     } else if self.scan_running {
-                        Some(("сканирую…", palette.accent))
+                        Some((t("сканирую…"), palette.accent))
                     } else {
                         None
                     };
@@ -722,23 +723,23 @@ impl<'a> PonosApp<'a> {
                     player.set_volume(if volume > 0.0 { 0.0 } else { 1.0 });
                 }
                 x -= 8.0;
-                if bar_icon(ui, view, &mut x, y, "expand", 18.0, IconState { on: now_open, ..Default::default() }).on_hover_text("Сейчас играет").clicked() {
+                if bar_icon(ui, view, &mut x, y, "expand", 18.0, IconState { on: now_open, ..Default::default() }).on_hover_text(t("Сейчас играет")).clicked() {
                     view.actions.push(Action::Open(Route::NowPlaying));
                 }
                 x -= 8.0;
-                if bar_icon(ui, view, &mut x, y, "queue", 20.0, IconState { on: show_queue, ..Default::default() }).on_hover_text("Очередь").clicked() {
+                if bar_icon(ui, view, &mut x, y, "queue", 20.0, IconState { on: show_queue, ..Default::default() }).on_hover_text(t("Очередь")).clicked() {
                     view.actions.push(Action::ToggleQueue);
                 }
                 x -= 8.0;
                 quality_select(ui, view, &mut x, y, &quality, &player);
                 x -= 8.0;
-                if track.is_youtube() && bar_icon(ui, view, &mut x, y, "download", 20.0, IconState::default()).on_hover_text("Скачать в библиотеку (YouTube, Opus)").clicked() {
+                if track.is_youtube() && bar_icon(ui, view, &mut x, y, "download", 20.0, IconState::default()).on_hover_text(t("Скачать в библиотеку (YouTube, Opus)")).clicked() {
                     view.actions.push(Action::DownloadYoutube(track.clone()));
                 }
                 if track.is_youtube() {
                     x -= 8.0;
                 }
-                if bar_icon(ui, view, &mut x, y, "radio", 20.0, IconState::default()).on_hover_text("Радио по треку").clicked() {
+                if bar_icon(ui, view, &mut x, y, "radio", 20.0, IconState::default()).on_hover_text(t("Радио по треку")).clicked() {
                     view.actions.push(Action::Radio(track.clone()));
                 }
                 if let Some(error) = &error {
@@ -801,7 +802,7 @@ impl<'a> PonosApp<'a> {
             let view = &mut parts.view(&palette, actions);
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
             let header = Rect::from_min_size(rect.min, vec2(rect.width(), 60.0));
-            let title = widgets::galley(&child, &format!("Очередь · {}", queue.len()), theme::mono(18.7, 700), palette.text, 0.0);
+            let title = widgets::galley(&child, &format!("{} · {}", crate::i18n::t("Очередь"), queue.len()), theme::mono(18.7, 700), palette.text, 0.0);
             child.painter().galley(pos2(header.left() + 20.0, header.top() + 16.0 + 18.0 - title.size().y / 2.0), title, palette.text);
             let close = Rect::from_center_size(pos2(header.right() - 16.0 - 18.0, header.top() + 16.0 + 18.0), Vec2::splat(36.0));
             let close_response = child.interact(close, child.scope_id().with("close"), Sense::click());
@@ -835,9 +836,9 @@ impl<'a> PonosApp<'a> {
             self.toast(message);
         }
         self.toasts.retain(|(_, created)| created.elapsed() < Duration::from_secs(4));
-        let mut messages: Vec<(String, bool)> = self.toasts.iter().map(|(text, _)| (text.clone(), text.starts_with("Ошибка"))).collect();
+        let mut messages: Vec<(String, bool)> = self.toasts.iter().map(|(text, _)| (text.clone(), text.starts_with(t("Ошибка")))).collect();
         if radio {
-            messages.push(("Собираю радио…".into(), false));
+            messages.push((t("Собираю радио…").into(), false));
         }
         if messages.is_empty() {
             return;
@@ -948,13 +949,13 @@ fn bar_icon(ui: &mut Ui, view: &mut View, x: &mut f32, y: f32, icon: &str, size:
 }
 
 fn quality_select(ui: &mut Ui, view: &mut View, x: &mut f32, y: f32, quality: &str, player: &Player) {
-    let labels = [("original", "Оригинал"), ("high", "Opus 160"), ("low", "Opus 64")];
-    let selected = labels.iter().find(|(key, _)| *key == quality).map(|(_, label)| *label).unwrap_or("Оригинал");
+    let labels = [("original", t("Оригинал")), ("high", "Opus 160"), ("low", "Opus 64")];
+    let selected = labels.iter().find(|(key, _)| *key == quality).map(|(_, label)| *label).unwrap_or(t("Оригинал"));
     let galley = widgets::galley(ui, selected, theme::mono(13.0, 400), view.palette.muted(), 0.0);
     let size = galley.size() + vec2(12.0 + 18.0, 8.0) + Vec2::splat(2.0);
     let rect = Rect::from_min_max(pos2(*x - size.x, y - size.y / 2.0), pos2(*x, y + size.y / 2.0));
     *x -= size.x;
-    let response = ui.interact(rect, ui.scope_id().with("quality"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text("Качество");
+    let response = ui.interact(rect, ui.scope_id().with("quality"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text(t("Качество"));
     ui.painter().rect_stroke(rect, CornerRadius::same(6), Stroke::new(1.0, view.palette.border()), StrokeKind::Inside);
     ui.painter().galley(pos2(rect.left() + 7.0, rect.center().y - galley.size().y / 2.0), galley, view.palette.muted());
     widgets::paint_icon(ui, view, "down", pos2(rect.right() - 12.0, rect.center().y), 12.0, view.palette.muted());
@@ -1090,18 +1091,18 @@ fn queue_item(ui: &mut Ui, view: &mut View, track: &Track, position: usize, inde
         player.jump(position);
     }
     response.context_menu(|ui| {
-        if ui.button("Играть следующим").clicked() {
+        if ui.button(t("Играть следующим")).clicked() {
             if let Some(current) = index {
                 let target = if position > current { current + 1 } else { current };
                 player.move_track(position, target);
             }
             ui.close();
         }
-        if ui.button("Убрать из очереди").clicked() {
+        if ui.button(t("Убрать из очереди")).clicked() {
             player.remove(position);
             ui.close();
         }
-        if ui.button("Очистить следующие").clicked() {
+        if ui.button(t("Очистить следующие")).clicked() {
             player.clear_upcoming();
             ui.close();
         }
@@ -1211,12 +1212,12 @@ impl eframe::App for PonosApp<'_> {
                 if path.extension().is_some_and(|extension| extension == "torrent") {
                     actions.push(Action::Background(Box::new(move |api: &Api| {
                         api.upload("/api/downloads/torrent", &path)?;
-                        Ok("Добавлено".into())
+                        Ok(t("Добавлено").into())
                     })));
                 }
             }
         }
-        let radio = self.toasts.iter().any(|(text, _)| text == "Собираю радио…");
+        let radio = self.toasts.iter().any(|(text, _)| text == t("Собираю радио…"));
         for action in actions {
             self.handle(&ctx, action);
         }
@@ -1266,7 +1267,7 @@ impl PonosApp<'_> {
                     ui.horizontal(|ui| {
                         widgets::notice(ui, view, message, true);
                     });
-                    if widgets::Button::new(None, "Скрыть").padding(14.0, 6.0).show(ui, view).clicked() {
+                    if widgets::Button::new(None, t("Скрыть")).padding(14.0, 6.0).show(ui, view).clicked() {
                         dismiss = true;
                     }
                 }

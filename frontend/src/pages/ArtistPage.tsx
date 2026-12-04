@@ -10,6 +10,7 @@ import { TrackList } from '../components/TrackList'
 import { usePlayer } from '../player/PlayerContext'
 import { NEUTRAL_THEME, THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useFetch } from '../useFetch'
+import { t, tf, tn } from '../i18n'
 
 const POPULAR_COLLAPSED = 5
 const ALBUMS_COLLAPSED = 6
@@ -56,21 +57,21 @@ export function ArtistPage() {
       <ArtistMosaic covers={covers} />
       <section className="artist-hero">
         <div className="artist-hero__main">
-          <span className="eyebrow">Артист</span>
+          <span className="eyebrow">{t('Артист')}</span>
           <h1 className="artist-hero__name">{data.name}</h1>
           {info && <ArtistFacts info={info} />}
           <div className="artist-stats">
-            <Stat value={data.albums.length} label={plural(data.albums.length, 'альбом', 'альбома', 'альбомов')} />
-            <Stat value={trackCount} label={plural(trackCount, 'трек', 'трека', 'треков')} />
-            <Stat value={formatLongDuration(duration)} label="музыки" />
-            {firstYear && lastYear && <Stat value={firstYear === lastYear ? `${firstYear}` : `${firstYear}–${lastYear}`} label="годы" />}
+            <Stat value={data.albums.length} label={tn('альбомов', data.albums.length)} />
+            <Stat value={trackCount} label={tn('треков', trackCount)} />
+            <Stat value={formatLongDuration(duration)} label={t('музыки')} />
+            {firstYear && lastYear && <Stat value={firstYear === lastYear ? `${firstYear}` : `${firstYear}–${lastYear}`} label={t('годы')} />}
           </div>
           <div className="actions">
             <button className="button button--accent button--large" onClick={() => playAll(false)} disabled={!tracks.data}>
-              <Icon name="play" /> Играть всё
+              <Icon name="play" /> {t('Играть всё')}
             </button>
             <button className="button button--large" onClick={() => playAll(true)} disabled={!tracks.data}>
-              <Icon name="shuffle" /> Вперемешку
+              <Icon name="shuffle" /> {t('Вперемешку')}
             </button>
           </div>
         </div>
@@ -80,8 +81,8 @@ export function ArtistPage() {
 
       {popular.length > 0 && <PopularTracks tracks={popular} />}
 
-      {data.albums.length > 0 && <Discography title="Альбомы" albums={data.albums} />}
-      {data.appears_on.length > 0 && <Discography title="Участвует в" albums={data.appears_on} showArtist />}
+      {data.albums.length > 0 && <Discography title={t('Альбомы')} albums={data.albums} />}
+      {data.appears_on.length > 0 && <Discography title={t('Участвует в')} albums={data.appears_on} showArtist />}
       {info?.releases && <MissingReleases artist={data.name} releases={info.releases} collapsed={ALBUMS_COLLAPSED} />}
     </div>
   )
@@ -116,7 +117,7 @@ function Discography({ title, albums, showArtist = false }: { title: string; alb
                 {[
                   showArtist ? album.artist : null,
                   album.year ? `${album.year}` : null,
-                  album.track_count ? `${album.track_count} ${plural(album.track_count, 'трек', 'трека', 'треков')}` : null,
+                  album.track_count ? tn('{} треков', album.track_count) : null,
                   album.duration ? formatLongDuration(album.duration) : null,
                 ]
                   .filter(Boolean)
@@ -128,7 +129,7 @@ function Discography({ title, albums, showArtist = false }: { title: string; alb
       </div>
       {sorted.length > ALBUMS_COLLAPSED && (
         <button className="artist-panel__toggle" onClick={() => setExpanded((value) => !value)}>
-          {expanded ? 'Свернуть' : `Показать все ${sorted.length}`}
+          {expanded ? t('Свернуть') : tf('Показать все {}', sorted.length)}
           <Icon name={expanded ? 'up' : 'down'} size={16} />
         </button>
       )}
@@ -142,13 +143,13 @@ function PopularTracks({ tracks }: { tracks: Track[] }) {
   return (
     <section className="artist-panel">
       <div className="section-header">
-        <h2>Популярные треки</h2>
+        <h2>{t('Популярные треки')}</h2>
         <span className="muted small">{tracks.length}</span>
       </div>
       <TrackList tracks={shown} showAlbum showCover />
       {tracks.length > POPULAR_COLLAPSED && (
         <button className="artist-panel__toggle" onClick={() => setExpanded((value) => !value)}>
-          {expanded ? 'Свернуть' : `Показать все ${tracks.length}`}
+          {expanded ? t('Свернуть') : tf('Показать все {}', tracks.length)}
           <Icon name={expanded ? 'up' : 'down'} size={16} />
         </button>
       )}
@@ -194,16 +195,4 @@ function byPopularity(tracks: Track[], titles: string[]): Track[] {
     })
     .sort((a, b) => (ranks.get(a.key) ?? Infinity) - (ranks.get(b.key) ?? Infinity) || a.order - b.order)
     .map((entry) => entry.track)
-}
-
-function plural(count: number, one: string, few: string, many: string): string {
-  const mod10 = count % 10
-  const mod100 = count % 100
-  if (mod10 === 1 && mod100 !== 11) {
-    return one
-  }
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
-    return few
-  }
-  return many
 }

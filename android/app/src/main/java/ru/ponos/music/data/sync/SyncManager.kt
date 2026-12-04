@@ -6,6 +6,7 @@ import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.db.LocalDb
 import java.io.File
+import ru.ponos.music.i18n.trf
 
 class PullResult(
     val tracksDownloaded: Int,
@@ -127,7 +128,7 @@ object SyncManager {
             onProgress(SyncProgress("push", index + 1, toPush.size, track.title))
             val file = File(track.path)
             if (!file.exists()) {
-                errors.add("${track.title}: файл не найден")
+                errors.add(trf("{}: файл не найден", track.title))
                 continue
             }
             try {

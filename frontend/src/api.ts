@@ -1,3 +1,4 @@
+import { t, tf, tm } from './i18n'
 export interface Track {
   id: number
   source?: 'local' | 'youtube'
@@ -251,7 +252,7 @@ async function parse<T>(response: Response): Promise<T> {
     } catch {
       // body is not json
     }
-    throw new Error(message)
+    throw new Error(tm(message))
   }
   return response.json() as Promise<T>
 }
@@ -368,14 +369,14 @@ export function formatDuration(seconds: number | null | undefined): string {
 export function formatLongDuration(seconds: number): string {
   const hours = Math.floor(seconds / 3600)
   const minutes = Math.round((seconds % 3600) / 60)
-  return hours > 0 ? `${hours} ч ${minutes} мин` : `${minutes} мин`
+  return hours > 0 ? tf('{} ч {} мин', hours, minutes) : tf('{} мин', minutes)
 }
 
 export function formatBytes(bytes: number | null | undefined): string {
   if (!bytes) {
-    return '0 Б'
+    return tf('{} Б', 0)
   }
-  const units = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ']
+  const units = [t('Б'), t('КБ'), t('МБ'), t('ГБ'), t('ТБ')]
   let size = bytes
   let unit = 0
   while (size >= 1024 && unit < units.length - 1) {

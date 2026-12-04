@@ -5,6 +5,7 @@ import { MusicBrainzSettings } from '../components/MusicBrainzSettings'
 import { SoulseekSettings } from '../components/SoulseekSettings'
 import type { ScanStatus, SourcesStatus } from '../api'
 import { AppearanceSettings } from '../components/AppearanceSettings'
+import { t, tf, tm } from '../i18n'
 
 export function SettingsPage() {
   const [status, setStatus] = useState<ScanStatus | null>(null)
@@ -32,31 +33,30 @@ export function SettingsPage() {
 
   return (
     <div className="page">
-      <h1>Настройки</h1>
+      <h1>{t('Настройки')}</h1>
       <AppearanceSettings />
       <section className="card">
-        <h2>Библиотека</h2>
+        <h2>{t('Библиотека')}</h2>
         <div className="actions">
           <button className="button button--accent" disabled={status?.running} onClick={() => start(false)}>
-            Пересканировать
+            {t('Пересканировать')}
           </button>
           <button className="button" disabled={status?.running} onClick={() => start(true)}>
-            Полное пересканирование
+            {t('Полное пересканирование')}
           </button>
         </div>
         {status && (
           <div className="scan-status">
             {status.running ? (
-              <p>Сканирую… {status.processed} / {status.total} папок</p>
+              <p>{tf('Сканирую… {} / {} папок', status.processed, status.total)}</p>
             ) : status.finished_at ? (
               <p className="muted">
-                Последний скан: {new Date(status.finished_at * 1000).toLocaleString()} · добавлено {status.added}, обновлено{' '}
-                {status.updated}, удалено {status.removed}
+                {tf('Последний скан: {} · добавлено {}, обновлено {}, удалено {}', new Date(status.finished_at * 1000).toLocaleString(), status.added, status.updated, status.removed)}
               </p>
             ) : null}
             {status.errors.length > 0 && (
               <details>
-                <summary>Ошибки ({status.errors.length})</summary>
+                <summary>{tf('Ошибки ({})', status.errors.length)}</summary>
                 <pre>{status.errors.join('\n')}</pre>
               </details>
             )}
@@ -71,14 +71,14 @@ export function SettingsPage() {
       <InstallSection />
 
       <section className="card">
-        <h2>Торренты</h2>
-        {!sources && <p className="muted">Проверяю…</p>}
+        <h2>{t('Торренты')}</h2>
+        {!sources && <p className="muted">{t('Проверяю…')}</p>}
         {sources && (
           <ul className="source-list">
             <li>
               <span className={`dot ${sources.qbittorrent.ok ? 'dot--ok' : 'dot--bad'}`} />
-              Движок{' '}
-              <span className="muted">{sources.qbittorrent.ok ? sources.qbittorrent.version : sources.qbittorrent.error}</span>
+              {t('Движок ')}
+              <span className="muted">{tm(sources.qbittorrent.ok ? sources.qbittorrent.version : sources.qbittorrent.error)}</span>
             </li>
           </ul>
         )}

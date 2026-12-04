@@ -56,23 +56,23 @@ mod platform {
             let playing = self.player.is_playing();
             vec![
                 StandardItem {
-                    label: "Открыть ponos".into(), activate: Box::new(|tray: &mut Self| tray.signals.send(Signal::Show)), ..Default::default()
+                    label: crate::i18n::t("Открыть ponos").into(), activate: Box::new(|tray: &mut Self| tray.signals.send(Signal::Show)), ..Default::default()
                 }
                 .into(),
                 MenuItem::Separator,
                 StandardItem {
-                    label: if playing { "Пауза".into() } else { "Играть".into() },
+                    label: if playing { crate::i18n::t("Пауза").into() } else { crate::i18n::t("Играть").into() },
                     activate: Box::new(|tray: &mut Self| tray.player.toggle()),
                     ..Default::default()
                 }
                 .into(),
-                StandardItem { label: "Следующий трек".into(), activate: Box::new(|tray: &mut Self| tray.player.next()), ..Default::default() }.into(),
+                StandardItem { label: crate::i18n::t("Следующий трек").into(), activate: Box::new(|tray: &mut Self| tray.player.next()), ..Default::default() }.into(),
                 StandardItem {
-                    label: "Предыдущий трек".into(), activate: Box::new(|tray: &mut Self| tray.player.previous()), ..Default::default()
+                    label: crate::i18n::t("Предыдущий трек").into(), activate: Box::new(|tray: &mut Self| tray.player.previous()), ..Default::default()
                 }
                 .into(),
                 MenuItem::Separator,
-                StandardItem { label: "Выход".into(), activate: Box::new(|tray: &mut Self| tray.signals.send(Signal::Quit)), ..Default::default() }.into(),
+                StandardItem { label: crate::i18n::t("Выход").into(), activate: Box::new(|tray: &mut Self| tray.signals.send(Signal::Quit)), ..Default::default() }.into(),
             ]
         }
     }
@@ -133,11 +133,11 @@ mod platform {
             .name("tray".into())
             .spawn(move || {
                 let menu = Menu::new();
-                let open = MenuItem::new("Открыть ponos", true, None);
-                let toggle = MenuItem::new("Играть / пауза", true, None);
-                let next = MenuItem::new("Следующий трек", true, None);
-                let previous = MenuItem::new("Предыдущий трек", true, None);
-                let quit = MenuItem::new("Выход", true, None);
+                let open = MenuItem::new(crate::i18n::t("Открыть ponos"), true, None);
+                let toggle = MenuItem::new(crate::i18n::t("Играть / пауза"), true, None);
+                let next = MenuItem::new(crate::i18n::t("Следующий трек"), true, None);
+                let previous = MenuItem::new(crate::i18n::t("Предыдущий трек"), true, None);
+                let quit = MenuItem::new(crate::i18n::t("Выход"), true, None);
                 let separator = PredefinedMenuItem::separator();
                 let separator_end = PredefinedMenuItem::separator();
                 let _ = menu.append_items(&[&open, &separator, &toggle, &next, &previous, &separator_end, &quit]);

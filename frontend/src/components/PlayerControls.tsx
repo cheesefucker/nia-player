@@ -3,6 +3,7 @@ import { api, formatDuration, isYoutube } from '../api'
 import type { Track } from '../api'
 import { usePlayer, usePlayerTime } from '../player/PlayerContext'
 import { Icon } from './Icon'
+import { t, tm } from '../i18n'
 
 export function ProgressBar({ className = '' }: { className?: string }) {
   const { seek } = usePlayer()
@@ -20,7 +21,7 @@ export function ProgressBar({ className = '' }: { className?: string }) {
         value={position}
         style={{ '--fill': `${percent}%` } as React.CSSProperties}
         onChange={(e) => seek(Number(e.target.value))}
-        aria-label="Позиция"
+        aria-label={t('Позиция')}
       />
       <span className="progress__time">{formatDuration(duration)}</span>
     </div>
@@ -37,23 +38,23 @@ export function Controls({ large = false }: { large?: boolean }) {
   const { playing, toggle, next, prev, shuffle, toggleShuffle, repeat, cycleRepeat } = usePlayer()
   return (
     <div className={`controls ${large ? 'controls--large' : ''}`}>
-      <button className={`icon-button ${shuffle ? 'icon-button--on' : ''}`} onClick={toggleShuffle} aria-label="Перемешать" title="Перемешать">
+      <button className={`icon-button ${shuffle ? 'icon-button--on' : ''}`} onClick={toggleShuffle} aria-label={t('Перемешать')} title={t('Перемешать')}>
         <Icon name="shuffle" size={large ? 22 : 18} />
       </button>
-      <button className="icon-button" onClick={prev} aria-label="Назад">
+      <button className="icon-button" onClick={prev} aria-label={t('Назад')}>
         <Icon name="prev" size={large ? 30 : 22} />
       </button>
-      <button className="play-button" data-toggle-play onClick={toggle} aria-label={playing ? 'Пауза' : 'Играть'}>
+      <button className="play-button" data-toggle-play onClick={toggle} aria-label={playing ? t('Пауза') : t('Играть')}>
         <Icon name={playing ? 'pause' : 'play'} size={large ? 32 : 22} />
       </button>
-      <button className="icon-button" onClick={next} aria-label="Вперёд">
+      <button className="icon-button" onClick={next} aria-label={t('Вперёд')}>
         <Icon name="next" size={large ? 30 : 22} />
       </button>
       <button
         className={`icon-button ${repeat !== 'off' ? 'icon-button--on' : ''}`}
         onClick={cycleRepeat}
-        aria-label="Повтор"
-        title="Повтор"
+        aria-label={t('Повтор')}
+        title={t('Повтор')}
       >
         <Icon name="repeat" size={large ? 22 : 18} />
         {repeat === 'one' && <span className="badge">1</span>}
@@ -85,8 +86,8 @@ export function TrackActions({ track }: { track: Track }) {
         className={`icon-button ${radioLoading ? 'icon-button--busy' : ''}`}
         onClick={() => startRadio(track)}
         disabled={radioLoading}
-        aria-label="Радио по треку"
-        title="Радио по треку"
+        aria-label={t('Радио по треку')}
+        title={t('Радио по треку')}
       >
         <Icon name="radio" />
       </button>
@@ -95,8 +96,8 @@ export function TrackActions({ track }: { track: Track }) {
           className={`icon-button ${isSaved ? 'icon-button--on' : ''}`}
           onClick={save}
           disabled={isSaved}
-          aria-label="Скачать в библиотеку"
-          title={saveError ?? (isSaved ? 'Качается в библиотеку' : 'Скачать в библиотеку (YouTube, Opus)')}
+          aria-label={t('Скачать в библиотеку')}
+          title={saveError ? tm(saveError) : isSaved ? t('Качается в библиотеку') : t('Скачать в библиотеку (YouTube, Opus)')}
         >
           <Icon name={isSaved ? 'check' : 'download'} />
         </button>
@@ -109,7 +110,7 @@ export function VolumeControl() {
   const { volume, setVolume } = usePlayer()
   return (
     <div className="volume">
-      <button className="icon-button" onClick={() => setVolume(volume > 0 ? 0 : 1)} aria-label="Громкость">
+      <button className="icon-button" onClick={() => setVolume(volume > 0 ? 0 : 1)} aria-label={t('Громкость')}>
         <Icon name={volume > 0 ? 'volume' : 'mute'} size={18} />
       </button>
       <input
@@ -121,7 +122,7 @@ export function VolumeControl() {
         value={volume}
         style={{ '--fill': `${volume * 100}%` } as React.CSSProperties}
         onChange={(e) => setVolume(Number(e.target.value))}
-        aria-label="Громкость"
+        aria-label={t('Громкость')}
       />
     </div>
   )

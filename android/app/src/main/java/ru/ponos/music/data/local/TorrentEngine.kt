@@ -10,6 +10,7 @@ import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import ru.ponos.music.i18n.tr
 
 object TorrentEngine {
     private const val MAGNET_TIMEOUT_S = 120
@@ -79,9 +80,9 @@ object TorrentEngine {
         if (file != null) {
             return TorrentInfo.bdecode(File(file).readBytes())
         }
-        val magnet = job.magnet ?: throw IllegalStateException("нет magnet-ссылки")
+        val magnet = job.magnet ?: throw IllegalStateException(tr("нет magnet-ссылки"))
         val data = manager.fetchMagnet(magnet, MAGNET_TIMEOUT_S, root)
-            ?: throw IllegalStateException("не удалось получить метаданные торрента")
+            ?: throw IllegalStateException(tr("не удалось получить метаданные торрента"))
         return TorrentInfo.bdecode(data)
     }
 }

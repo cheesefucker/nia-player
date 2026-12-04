@@ -71,30 +71,33 @@ import ru.ponos.music.ui.theme.Overlay1
 import ru.ponos.music.ui.theme.Surface1
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
+import ru.ponos.music.i18n.trm
 
-private val statusLabels = mapOf(
-    "queued" to "В очереди",
-    "downloading" to "Качается",
-    "importing" to "Импорт",
-    "done" to "В библиотеке",
-    "error" to "Ошибка",
+private val statusLabels get() = mapOf(
+    "queued" to tr("В очереди"),
+    "downloading" to tr("Качается"),
+    "importing" to tr("Импорт"),
+    "done" to tr("В библиотеке"),
+    "error" to tr("Ошибка"),
 )
 
 private const val FINISHED_PREVIEW = 3
 
-private val sourceLabels = mapOf("torrent" to "Торрент", "soulseek" to "Soulseek", "youtube" to "YouTube")
+private val sourceLabels get() = mapOf("torrent" to tr("Торрент"), "soulseek" to "Soulseek", "youtube" to "YouTube")
 
 object DownloadsInbox {
     val message = mutableStateOf<Pair<String, Boolean>?>(null)
 
     fun addMagnet(magnet: String) {
         ru.ponos.music.data.local.PhoneDownloads.addMagnet(magnet)
-        message.value = "Качаю на телефон" to false
+        message.value = tr("Качаю на телефон") to false
     }
 
     fun addTorrent(name: String, bytes: ByteArray) {
         ru.ponos.music.data.local.PhoneDownloads.addTorrent(name, bytes)
-        message.value = "Качаю на телефон: $name" to false
+        message.value = trf("Качаю на телефон: {}", name) to false
     }
 }
 
@@ -122,23 +125,23 @@ fun DownloadsScreen() {
     val finished = entries.filter { it.item.status == "done" || it.item.status == "error" }
     val shownFinished = if (showAllFinished) finished else finished.take(FINISHED_PREVIEW)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
-        item(key = "title") { PageTitle("Загрузки", null) }
-        item(key = "torrent-title") { SectionTitle("Торрент") }
+        item(key = "title") { PageTitle(tr("Загрузки"), null) }
+        item(key = "torrent-title") { SectionTitle(tr("Торрент")) }
         item(key = "torrent") {
             TorrentPanel(message) { picker.launch("application/x-bittorrent") }
         }
         if (active.isNotEmpty()) {
-            item(key = "active-title") { SectionTitle("Качается · ${active.size}") }
+            item(key = "active-title") { SectionTitle(trf("Качается · {}", active.size)) }
             items(active, key = { it.key }) { entry ->
                 DownloadRow(entry.item, entry.note, entry.onRemove)
             }
         }
         if (finished.isNotEmpty()) {
             item(key = "done-title") {
-                SectionTitle("Готово · ${finished.size}") {
+                SectionTitle(trf("Готово · {}", finished.size)) {
                     if (finished.size > FINISHED_PREVIEW) {
                         Text(
-                            if (showAllFinished) "Свернуть" else "Все",
+                            if (showAllFinished) tr("Свернуть") else tr("Все"),
                             color = Accent,
                             fontSize = 14.sp,
                             fontFamily = MonoFont,
@@ -156,7 +159,7 @@ fun DownloadsScreen() {
         }
         if (entries.isEmpty()) {
             item(key = "empty") {
-                Text("Пока ничего не качали.", color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont, modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp))
+                Text(tr("Пока ничего не качали."), color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont, modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp))
             }
         }
     }
@@ -175,7 +178,7 @@ private fun TorrentPanel(message: Pair<String, Boolean>?, onPickFile: () -> Unit
     Column(Modifier.padding(horizontal = 16.dp)) {
         InputField(magnet, "magnet:?xt=urn:btih:…") { magnet = it }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PonosButton("Скачать", "download", accent = true, enabled = magnet.isNotBlank()) {
+            PonosButton(tr("Скачать"), "download", accent = true, enabled = magnet.isNotBlank()) {
                 DownloadsInbox.addMagnet(magnet.trim())
                 magnet = ""
             }
@@ -277,15 +280,15 @@ private fun DownloadRow(item: DownloadItem, note: String?, onRemove: () -> Unit)
                 val detail = when {
                     item.status == "downloading" && note != null && (item.speed ?: 0.0) <= 0.0 -> note
                     item.status == "downloading" -> buildString {
-                        append("$percent% · ${formatBytes(item.size ?: 0)} · ${formatBytes((item.speed ?: 0.0).toLong())}/с")
+                        append("$percent% · ${formatBytes(item.size ?: 0)} · ${trf("{}/с", formatBytes((item.speed ?: 0.0).toLong()))}")
                         val eta = item.eta
                         if (eta != null && eta > 0) {
-                            append(" · ещё ${formatDuration(eta)}")
+                            append(" · ").append(trf("ещё {}", formatDuration(eta)))
                         }
                     }
-                    item.status == "queued" && item.source == "torrent" -> "получаю метаданные…"
-                    item.status == "error" -> item.error.orEmpty()
-                    item.status == "done" -> item.error.orEmpty()
+                    item.status == "queued" && item.source == "torrent" -> tr("получаю метаданные…")
+                    item.status == "error" -> trm(item.error)
+                    item.status == "done" -> trm(item.error)
                     else -> ""
                 }
                 if (detail.isNotBlank()) {

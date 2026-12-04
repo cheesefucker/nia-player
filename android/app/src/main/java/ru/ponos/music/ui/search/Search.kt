@@ -75,6 +75,7 @@ import ru.ponos.music.ui.theme.Overlay1
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
 import kotlin.math.min
+import ru.ponos.music.i18n.tr
 
 private const val PULL_RESISTANCE = 0.5f
 private const val PULL_THRESHOLD_DP = 72f
@@ -202,7 +203,7 @@ private fun BoxScope.PullIndicator(state: PullState, threshold: Float) {
     ) {
         PIcon("search", 18.dp, if (ready) OnAccent else TextPrimary)
         Text(
-            text = if (ready) "Отпусти для поиска" else "Поиск",
+            text = if (ready) tr("Отпусти для поиска") else tr("Поиск"),
             color = if (ready) OnAccent else TextPrimary,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
@@ -248,7 +249,7 @@ fun SearchOverlay(onClose: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
                     if (query.isEmpty()) {
-                        Text("артист, альбом или трек", color = Overlay1, fontSize = 17.sp, fontFamily = MonoFont)
+                        Text(tr("артист, альбом или трек"), color = Overlay1, fontSize = 17.sp, fontFamily = MonoFont)
                     }
                     BasicTextField(
                         value = query,
@@ -288,7 +289,7 @@ fun SearchOverlay(onClose: () -> Unit) {
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                TabButton("Библиотека", source == SearchSource.LIBRARY, Modifier.weight(1f)) { App.searchSource.value = SearchSource.LIBRARY }
+                TabButton(tr("Библиотека"), source == SearchSource.LIBRARY, Modifier.weight(1f)) { App.searchSource.value = SearchSource.LIBRARY }
                 TabButton("YouTube", source == SearchSource.YOUTUBE, Modifier.weight(1f)) { App.searchSource.value = SearchSource.YOUTUBE }
                 TabButton("Soulseek", source == SearchSource.SOULSEEK, Modifier.weight(1f)) { App.searchSource.value = SearchSource.SOULSEEK }
             }
@@ -313,7 +314,7 @@ fun SearchOverlay(onClose: () -> Unit) {
                 val pageSource = sources[page]
                 if (trimmed.isEmpty()) {
                     Text(
-                        "Тяни любую страницу вниз, чтобы открыть поиск.",
+                        tr("Тяни любую страницу вниз, чтобы открыть поиск."),
                         color = TextFaint,
                         fontSize = 13.sp,
                         fontFamily = MonoFont,

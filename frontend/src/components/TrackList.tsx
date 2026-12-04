@@ -4,6 +4,7 @@ import type { Track } from '../api'
 import { usePlayer } from '../player/PlayerContext'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
+import { t, tf } from '../i18n'
 
 interface TrackListProps {
   tracks: Track[]
@@ -22,7 +23,7 @@ export function TrackList({ tracks, showAlbum = false, showCover = false, header
       {header && (
         <div className="track-list__header">
           <span>#</span>
-          <span>Название</span>
+          <span>{t('Название')}</span>
           <span className="track-list__header-time">
             <Icon name="clock" size={16} />
           </span>
@@ -33,7 +34,7 @@ export function TrackList({ tracks, showAlbum = false, showCover = false, header
         const showDisc = multiDisc && (i === 0 || (tracks[i - 1].disc_no ?? 1) !== (track.disc_no ?? 1))
         return (
           <div key={`${track.id}-${i}`}>
-            {showDisc && <div className="track-list__disc">Диск {track.disc_no ?? 1}</div>}
+            {showDisc && <div className="track-list__disc">{tf('Диск {}', track.disc_no ?? 1)}</div>}
             <div
               className={`track-row ${active ? 'track-row--active' : ''}`}
               onClick={() => playTracks(tracks, i)}
@@ -72,8 +73,8 @@ export function TrackList({ tracks, showAlbum = false, showCover = false, header
                   e.stopPropagation()
                   startRadio(track)
                 }}
-                aria-label="Радио по треку"
-                title="Радио по треку"
+                aria-label={t('Радио по треку')}
+                title={t('Радио по треку')}
               >
                 <Icon name="radio" size={18} />
               </button>
@@ -83,7 +84,7 @@ export function TrackList({ tracks, showAlbum = false, showCover = false, header
                   e.stopPropagation()
                   addToQueue([track])
                 }}
-                aria-label="В очередь"
+                aria-label={t('В очередь')}
               >
                 <Icon name="plus" size={18} />
               </button>

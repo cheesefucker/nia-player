@@ -18,6 +18,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import ru.ponos.music.App
 import ru.ponos.music.MainActivity
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
 
 class DownloadService : Service() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -32,7 +34,7 @@ class DownloadService : Service() {
         App.init(this)
         val manager = getSystemService(NotificationManager::class.java)
         if (manager.getNotificationChannel(CHANNEL) == null) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Загрузки", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Загрузки"), NotificationManager.IMPORTANCE_LOW))
         }
     }
 
@@ -70,7 +72,7 @@ class DownloadService : Service() {
         )
         val builder = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(if (active.size > 1) "Качаю на телефон · ${active.size}" else "Качаю на телефон")
+            .setContentTitle(if (active.size > 1) trf("Качаю на телефон · {}", active.size) else tr("Качаю на телефон"))
             .setContentText(current?.title.orEmpty())
             .setOngoing(true)
             .setOnlyAlertOnce(true)

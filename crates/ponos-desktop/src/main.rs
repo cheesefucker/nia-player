@@ -3,6 +3,7 @@
 mod api;
 mod art;
 mod config;
+mod i18n;
 mod images;
 #[cfg(target_os = "linux")]
 mod mpris;
@@ -64,6 +65,7 @@ fn main() {
         std::thread::sleep(Duration::from_millis(200));
     }
     let (config, existed) = DesktopConfig::load();
+    i18n::set_language(&config.language);
     if !existed {
         let _ = config.save();
     }

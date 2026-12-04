@@ -6,6 +6,7 @@ import ru.ponos.music.data.api.YtmAlbumPage
 import ru.ponos.music.data.api.YtmArtistPage
 import ru.ponos.music.data.api.YtmSearchResponse
 import ru.ponos.music.data.local.LocalYoutube
+import ru.ponos.music.i18n.tr
 
 object Sources {
 
@@ -24,7 +25,7 @@ object Sources {
             return LocalYoutube.album(id)
         }
         if (!ServerStatus.current()) {
-            throw IllegalStateException("Сервер недоступен — открой альбом через поиск без ПК")
+            throw IllegalStateException(tr("Сервер недоступен — открой альбом через поиск без ПК"))
         }
         return Api.ytmAlbum(id)
     }
@@ -34,7 +35,7 @@ object Sources {
             return LocalYoutube.artist(id)
         }
         if (!ServerStatus.current()) {
-            throw IllegalStateException("Сервер недоступен — открой артиста через поиск без ПК")
+            throw IllegalStateException(tr("Сервер недоступен — открой артиста через поиск без ПК"))
         }
         return Api.ytmArtist(id)
     }

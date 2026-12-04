@@ -20,6 +20,7 @@ import ru.ponos.music.data.api.ExternalRelease
 import ru.ponos.music.data.db.LibraryBuilder
 import java.io.File
 import java.net.URLEncoder
+import ru.ponos.music.i18n.trf
 
 object LocalArtistInfo {
     private const val TAG = "LocalArtistInfo"
@@ -266,7 +267,7 @@ object LocalArtistInfo {
         }
     }
 
-    private class RateLimited(url: String) : IllegalStateException("MusicBrainz перегружен (503): $url")
+    private class RateLimited(url: String) : IllegalStateException(trf("MusicBrainz перегружен (503): {}", url))
 
     private fun getJson(url: String): JsonElement {
         val request = Request.Builder()

@@ -3,12 +3,13 @@ import { api, coverUrl } from '../api'
 import { AlbumGrid } from '../components/AlbumCard'
 import { ArtistMosaic } from '../components/ArtistMosaic'
 import { useFetch } from '../useFetch'
+import { t } from '../i18n'
 
 const SORTS = [
-  { id: 'added', label: 'Новые' },
-  { id: 'artist', label: 'Артист' },
-  { id: 'title', label: 'Название' },
-  { id: 'year', label: 'Год' },
+  { id: 'added', label: t('Новые') },
+  { id: 'artist', label: t('Артист') },
+  { id: 'title', label: t('Название') },
+  { id: 'year', label: t('Год') },
 ]
 
 export function AlbumsPage() {
@@ -22,7 +23,7 @@ export function AlbumsPage() {
       <ArtistMosaic covers={mosaic} />
       <div className="section-header">
         <h1>
-          Альбомы {albums.data && <span className="count">{albums.data.length}</span>}
+          {t('Альбомы')} {albums.data && <span className="count">{albums.data.length}</span>}
         </h1>
         <div className="chips">
           {SORTS.map((s) => (

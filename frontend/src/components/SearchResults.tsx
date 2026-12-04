@@ -7,6 +7,7 @@ import { ArtistArt } from './ArtistArt'
 import { RemoteSearch } from './RemoteSearch'
 import { TrackList } from './TrackList'
 import { YtmSearchResults } from './YtmSearchResults'
+import { t } from '../i18n'
 
 export type SearchTab = 'library' | 'ytm' | 'soulseek'
 
@@ -50,11 +51,11 @@ export function SearchResults({ query, tab, onTab }: { query: string; tab: Searc
 
   return (
     <div className="search-results">
-      {empty && <p className="muted">В библиотеке ничего нет — можно поискать в YouTube Music или скачать ниже.</p>}
+      {empty && <p className="muted">{t('В библиотеке ничего нет — можно поискать в YouTube Music или скачать ниже.')}</p>}
 
       {result && result.artists.length > 0 && (
         <section>
-          <h2>Артисты</h2>
+          <h2>{t('Артисты')}</h2>
           <div className="shelf">
             {result.artists.map((artist) => (
               <Link key={artist.id} to={`/artists/${artist.id}`} className="album-card shelf__item">
@@ -70,25 +71,25 @@ export function SearchResults({ query, tab, onTab }: { query: string; tab: Searc
 
       {result && result.tracks.length > 0 && (
         <section>
-          <h2>Треки</h2>
+          <h2>{t('Треки')}</h2>
           <TrackList tracks={result.tracks} showAlbum showCover />
         </section>
       )}
 
       {result && result.albums.length > 0 && (
         <section>
-          <h2>Альбомы</h2>
+          <h2>{t('Альбомы')}</h2>
           <AlbumGrid albums={result.albums} />
         </section>
       )}
 
       {query.length >= 3 && (
         <p className="muted small ytm-hint">
-          Нет нужного?{' '}
+          {t('Нет нужного? ')}
           <button className="link-button" onClick={() => onTab('ytm')}>
-            Поищи в YouTube Music
+            {t('Поищи в YouTube Music')}
           </button>{' '}
-          — там вся дискография артистов.
+          {t(' — там вся дискография артистов.')}
         </p>
       )}
     </div>

@@ -3,6 +3,7 @@ import { api } from '../api'
 import type { YtmSearch } from '../api'
 import { TrackList } from './TrackList'
 import { YtmAlbumGrid, YtmArtistRow } from './Ytm'
+import { t } from '../i18n'
 
 export function YtmSearchResults({ query }: { query: string }) {
   const [result, setResult] = useState<YtmSearch | null>(null)
@@ -43,26 +44,26 @@ export function YtmSearchResults({ query }: { query: string }) {
     return <p className="notice notice--error">{error}</p>
   }
   if (!result) {
-    return <p className="muted">{loading ? 'Ищу в YouTube Music…' : 'Введи артиста, альбом или трек.'}</p>
+    return <p className="muted">{loading ? t('Ищу в YouTube Music…') : t('Введи артиста, альбом или трек.')}</p>
   }
 
   return (
     <div className={loading ? 'is-loading' : ''}>
       {result.artists.length > 0 && (
         <section>
-          <h2>Артисты</h2>
+          <h2>{t('Артисты')}</h2>
           <YtmArtistRow artists={result.artists} />
         </section>
       )}
       {result.albums.length > 0 && (
         <section>
-          <h2>Альбомы и синглы</h2>
+          <h2>{t('Альбомы и синглы')}</h2>
           <YtmAlbumGrid albums={result.albums} />
         </section>
       )}
       {result.songs.length > 0 && (
         <section>
-          <h2>Треки</h2>
+          <h2>{t('Треки')}</h2>
           <TrackList tracks={result.songs} showAlbum showCover />
         </section>
       )}

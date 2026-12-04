@@ -12,13 +12,14 @@ import { HomePage } from './pages/HomePage'
 import { SettingsPage } from './pages/SettingsPage'
 import { YtmAlbumPage } from './pages/YtmAlbumPage'
 import { YtmArtistPage } from './pages/YtmArtistPage'
+import { t } from './i18n'
 
 const NAV = [
-  { to: '/', label: 'Главная', icon: 'home' },
-  { to: '/albums', label: 'Альбомы', icon: 'albums' },
-  { to: '/artists', label: 'Артисты', icon: 'artists' },
-  { to: '/downloads', label: 'Загрузки', icon: 'download' },
-  { to: '/settings', label: 'Настройки', icon: 'settings' },
+  { to: '/', label: t('Главная'), icon: 'home' },
+  { to: '/albums', label: t('Альбомы'), icon: 'albums' },
+  { to: '/artists', label: t('Артисты'), icon: 'artists' },
+  { to: '/downloads', label: t('Загрузки'), icon: 'download' },
+  { to: '/settings', label: t('Настройки'), icon: 'settings' },
 ]
 
 export default function App() {

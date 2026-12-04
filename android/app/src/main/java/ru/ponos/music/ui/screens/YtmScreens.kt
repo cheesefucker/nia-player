@@ -64,12 +64,15 @@ import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.Surface1
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
+import ru.ponos.music.i18n.trn
 
 private const val POPULAR_COLLAPSED = 5
 private const val ALBUMS_COLLAPSED = 4
 private const val BIO_COLLAPSED = 420
 
-val ytmTypeLabels = mapOf("Album" to "Альбом", "Single" to "Сингл", "EP" to "EP")
+val ytmTypeLabels get() = mapOf("Album" to tr("Альбом"), "Single" to tr("Сингл"), "EP" to "EP")
 
 @Composable
 fun YtmAlbumScreen(target: NavTarget.YtmAlbum) {
@@ -83,7 +86,7 @@ fun YtmAlbumScreen(target: NavTarget.YtmAlbum) {
     when {
         data != null -> YtmAlbumContent(target.browseId, data)
         error != null -> Box(Modifier.statusBarsPadding()) {
-            ErrorView(error.message ?: "ошибка") { generation += 1 }
+            ErrorView(error.message ?: tr("ошибка")) { generation += 1 }
         }
         else -> LoadingView()
     }
@@ -98,16 +101,16 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
     val current = phoneAlbumState(phoneJobs.filter { it.group == browseId })
     val downloading = current != null && (current.status == "queued" || current.status == "downloading")
     val label = when {
-        downloading -> "Качаю… ${Math.round((current?.progress ?: 0.0) * 100)}%"
-        current?.status == "done" -> "Скачан"
-        current?.status == "error" -> "Докачать"
-        else -> "Скачать"
+        downloading -> trf("Качаю… {}%", Math.round((current?.progress ?: 0.0) * 100))
+        current?.status == "done" -> tr("Скачан")
+        current?.status == "error" -> tr("Докачать")
+        else -> tr("Скачать")
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item(key = "bar") { BackBar() }
         item(key = "header") {
             DetailHeader(
-                eyebrow = "${data.type?.let { ytmTypeLabels[it] ?: it } ?: "Альбом"} · YouTube Music",
+                eyebrow = "${data.type?.let { ytmTypeLabels[it] ?: it } ?: tr("Альбом")} · YouTube Music",
                 title = data.title,
                 cover = data.thumbnail,
                 meta = {
@@ -125,7 +128,7 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
                         },
                     )
                     Text(
-                        text = listOfNotNull(data.year, "${data.tracks.size} ${plural(data.tracks.size, "трек", "трека", "треков")}", data.duration?.let { longDuration(it) }).joinToString(" · "),
+                        text = listOfNotNull(data.year, trn(tr("{} треков"), data.tracks.size), data.duration?.let { longDuration(it) }).joinToString(" · "),
                         color = TextFaint,
                         fontSize = 14.sp,
                         fontFamily = MonoFont,
@@ -135,7 +138,7 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
                         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             PIcon("check", 16.dp, Accent)
                             Text(
-                                text = if (allLocal) " Весь альбом уже есть в библиотеке" else " В библиотеке ${data.local_count} из ${data.tracks.size}",
+                                text = " " + if (allLocal) tr("Весь альбом уже есть в библиотеке") else trf("В библиотеке {} из {}", data.local_count, data.tracks.size),
                                 color = Accent,
                                 fontSize = 13.sp,
                                 fontFamily = MonoFont,
@@ -167,7 +170,7 @@ private fun YtmAlbumContent(browseId: String, data: YtmAlbumPage) {
                         }
                         if (!allLocal) {
                             Text(
-                                "С YouTube качество Opus ~130 кбит/с. Lossless лучше искать в Soulseek или на RuTracker.",
+                                tr("С YouTube качество Opus ~130 кбит/с. Lossless лучше искать в Soulseek или на RuTracker."),
                                 color = TextFaint,
                                 fontSize = 12.sp,
                                 fontFamily = MonoFont,
@@ -203,7 +206,7 @@ private fun phoneAlbumState(jobs: List<ru.ponos.music.data.local.PhoneJob>): Dow
         failed.isNotEmpty() -> "error"
         else -> "done"
     }
-    val error = if (failed.isEmpty()) null else "Не скачалось ${failed.size} из ${jobs.size}: ${failed.first().error.orEmpty()}"
+    val error = if (failed.isEmpty()) null else trf("Не скачалось {} из {}: {}", failed.size, jobs.size, failed.first().error.orEmpty())
     return DownloadItem(id = 0, source = "youtube", title = "", status = status, progress = progress, error = error)
 }
 
@@ -219,7 +222,7 @@ fun YtmArtistScreen(target: NavTarget.YtmArtist) {
     when {
         data != null -> YtmArtistContent(data)
         error != null -> Box(Modifier.statusBarsPadding()) {
-            ErrorView(error.message ?: "ошибка") { generation += 1 }
+            ErrorView(error.message ?: tr("ошибка")) { generation += 1 }
         }
         else -> LoadingView()
     }
@@ -242,36 +245,36 @@ private fun YtmArtistContent(data: YtmArtistPage) {
             item(key = "bar") { BackBar() }
             item(key = "hero") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Eyebrow("Артист · YouTube Music")
+                    Eyebrow("${tr("Артист")} · YouTube Music")
                     Spacer(Modifier.height(6.dp))
                     DisplayTitle(data.name, size = 40, textAlign = TextAlign.Start)
                     val listeners = data.monthly_listeners
                     if (listeners != null) {
-                        Text("$listeners слушателей в месяц", color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 12.dp))
+                        Text(trf("{} слушателей в месяц", listeners), color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 12.dp))
                     }
                     Spacer(Modifier.height(18.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                         if (data.albums.isNotEmpty()) {
-                            Stat(data.albums.size.toString(), plural(data.albums.size, "альбом", "альбома", "альбомов"))
+                            Stat(data.albums.size.toString(), trn(tr("альбомов"), data.albums.size))
                         }
                         if (data.singles.isNotEmpty()) {
-                            Stat(data.singles.size.toString(), plural(data.singles.size, "сингл", "сингла", "синглов"))
+                            Stat(data.singles.size.toString(), trn(tr("синглов"), data.singles.size))
                         }
                         if (years.isNotEmpty()) {
                             val first = years.min()
                             val last = years.max()
-                            Stat(if (first == last) "$first" else "$first–$last", "годы")
+                            Stat(if (first == last) "$first" else "$first–$last", tr("годы"))
                         }
                     }
                     Spacer(Modifier.height(20.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PonosButton("Популярное", "play", accent = true, enabled = songs.isNotEmpty()) {
+                        PonosButton(tr("Популярное"), "play", accent = true, enabled = songs.isNotEmpty()) {
                             PlayerController.playQueue(songs, 0)
                         }
-                        PonosButton("Вперемешку", "shuffle", enabled = songs.isNotEmpty()) {
+                        PonosButton(tr("Вперемешку"), "shuffle", enabled = songs.isNotEmpty()) {
                             PlayerController.playQueue(songs.shuffled(), 0)
                         }
-                        PonosButton("Радио", "radio", enabled = songs.isNotEmpty()) {
+                        PonosButton(tr("Радио"), "radio", enabled = songs.isNotEmpty()) {
                             PlayerController.startRadio(songs.first())
                         }
                     }
@@ -283,7 +286,7 @@ private fun YtmArtistContent(data: YtmArtistPage) {
             }
             if (songs.isNotEmpty()) {
                 item(key = "songs-title") {
-                    SectionTitle("Популярные треки") {
+                    SectionTitle(tr("Популярные треки")) {
                         Text(songs.size.toString(), color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
                     }
                 }
@@ -296,10 +299,10 @@ private fun YtmArtistContent(data: YtmArtistPage) {
                     }
                 }
             }
-            ytmDiscography("Альбомы", data.albums, albumsExpanded) { albumsExpanded = !albumsExpanded }
-            ytmDiscography("Синглы и EP", data.singles, singlesExpanded) { singlesExpanded = !singlesExpanded }
+            ytmDiscography(tr("Альбомы"), data.albums, albumsExpanded) { albumsExpanded = !albumsExpanded }
+            ytmDiscography(tr("Синглы и EP"), data.singles, singlesExpanded) { singlesExpanded = !singlesExpanded }
             if (data.related.isNotEmpty()) {
-                item(key = "related-title") { SectionTitle("Похожие артисты") }
+                item(key = "related-title") { SectionTitle(tr("Похожие артисты")) }
                 item(key = "related") { YtmArtistRow(data.related) }
             }
         }
@@ -346,7 +349,7 @@ private fun YtmAbout(text: String) {
             .background(Elevated)
             .padding(16.dp),
     ) {
-        Text("Об артисте", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = DisplayFont)
+        Text(tr("Об артисте"), color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = DisplayFont)
         Text(
             text = if (long && !expanded) text.take(BIO_COLLAPSED).trimEnd() + "…" else text,
             color = TextFaint,
@@ -357,7 +360,7 @@ private fun YtmAbout(text: String) {
         )
         if (long) {
             Text(
-                text = if (expanded) "Свернуть" else "Читать дальше",
+                text = if (expanded) tr("Свернуть") else tr("Читать дальше"),
                 color = Accent,
                 fontSize = 13.sp,
                 fontFamily = MonoFont,

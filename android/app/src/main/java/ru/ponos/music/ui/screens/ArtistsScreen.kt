@@ -23,6 +23,7 @@ import ru.ponos.music.ui.components.LoadingView
 import ru.ponos.music.ui.library.ArtistCard
 import ru.ponos.music.ui.library.ArtistEntry
 import ru.ponos.music.ui.library.mergedArtists
+import ru.ponos.music.i18n.tr
 
 @Composable
 fun ArtistsScreen() {
@@ -42,7 +43,7 @@ fun ArtistsScreen() {
             Modifier.fillMaxSize(),
             contentPadding = screenPadding(),
         ) {
-            item(key = "title") { PageTitle("Артисты", if (artists != null) visible.size else null) }
+            item(key = "title") { PageTitle(tr("Артисты"), if (artists != null) visible.size else null) }
             if (artists == null) {
                 item { LoadingView(Modifier.padding(vertical = 48.dp)) }
             } else {

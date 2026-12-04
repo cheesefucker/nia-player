@@ -66,6 +66,8 @@ import ru.ponos.music.ui.theme.Overlay1
 import ru.ponos.music.ui.theme.Surface
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
 
 @Composable
 fun Eyebrow(text: String, modifier: Modifier = Modifier) {
@@ -231,16 +233,16 @@ fun MetaText(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun PlayActions(items: List<PlayItem>) {
-    PonosButton("Играть", "play", accent = true, enabled = items.isNotEmpty()) {
+    PonosButton(tr("Играть"), "play", accent = true, enabled = items.isNotEmpty()) {
         PlayerController.playQueue(items, 0)
     }
-    PonosButton("Вперемешку", "shuffle", enabled = items.isNotEmpty()) {
+    PonosButton(tr("Вперемешку"), "shuffle", enabled = items.isNotEmpty()) {
         PlayerController.playQueue(items.shuffled(), 0)
     }
-    PonosButton("Следующим", "next", enabled = items.isNotEmpty()) {
+    PonosButton(tr("Следующим"), "next", enabled = items.isNotEmpty()) {
         PlayerController.playNext(items)
     }
-    PonosButton("В очередь", "plus", enabled = items.isNotEmpty()) {
+    PonosButton(tr("В очередь"), "plus", enabled = items.isNotEmpty()) {
         PlayerController.addToQueue(items)
     }
 }
@@ -285,7 +287,7 @@ fun LazyListScope.trackItems(
         if (multiDisc && disc != previousDisc) {
             item(key = "$keyPrefix-disc-$disc-$index") {
                 Text(
-                    text = "Диск $disc",
+                    text = trf("Диск {}", disc),
                     color = TextFaint,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -452,34 +454,34 @@ fun TrackMenu(item: PlayItem, onDismiss: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            MenuEntry("next", "Играть следующим") {
+            MenuEntry("next", tr("Играть следующим")) {
                 PlayerController.playNext(listOf(item))
                 onDismiss()
             }
-            MenuEntry("plus", "Добавить в очередь") {
+            MenuEntry("plus", tr("Добавить в очередь")) {
                 PlayerController.addToQueue(listOf(item))
                 onDismiss()
             }
-            MenuEntry("radio", "Радио по треку") {
+            MenuEntry("radio", tr("Радио по треку")) {
                 PlayerController.startRadio(item)
                 onDismiss()
             }
             val album = albumNav(item)
             if (album != null) {
-                MenuEntry("albums", "К альбому") {
+                MenuEntry("albums", tr("К альбому")) {
                     onDismiss()
                     App.navigate(album)
                 }
             }
             val artist = artistNav(item)
             if (artist != null) {
-                MenuEntry("artists", "К артисту") {
+                MenuEntry("artists", tr("К артисту")) {
                     onDismiss()
                     App.navigate(artist)
                 }
             }
             if (item.isYoutube) {
-                MenuEntry("download", "Скачать в библиотеку") {
+                MenuEntry("download", tr("Скачать в библиотеку")) {
                     PlayerController.saveToLibrary(item) { }
                     onDismiss()
                 }

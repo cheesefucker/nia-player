@@ -3,22 +3,23 @@ import { Link } from 'react-router-dom'
 import type { ArtistExternal, ExternalRelease } from '../api'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
+import { t, tf } from '../i18n'
 
 const TYPE_LABELS: Record<string, string> = {
-  Album: 'Альбом',
+  Album: t('Альбом'),
   EP: 'EP',
-  Single: 'Сингл',
-  Broadcast: 'Эфир',
-  Other: 'Другое',
+  Single: t('Сингл'),
+  Broadcast: t('Эфир'),
+  Other: t('Другое'),
 }
 
 const SECONDARY_LABELS: Record<string, string> = {
-  Live: 'лайв',
-  Remix: 'ремиксы',
-  Compilation: 'сборник',
-  'Mixtape/Street': 'микстейп',
-  Soundtrack: 'саундтрек',
-  Demo: 'демо',
+  Live: t('лайв'),
+  Remix: t('ремиксы'),
+  Compilation: t('сборник'),
+  'Mixtape/Street': t('микстейп'),
+  Soundtrack: t('саундтрек'),
+  Demo: t('демо'),
 }
 
 const BIO_COLLAPSED = 420
@@ -29,7 +30,7 @@ export function ArtistFacts({ info }: { info: ArtistExternal }) {
     facts.push(info.country)
   }
   if (info.begin) {
-    facts.push(info.type === 'Person' ? `род. ${info.begin}` : `с ${info.begin}${info.end ? ` по ${info.end}` : ''}`)
+    facts.push(info.type === 'Person' ? tf('род. {}', info.begin) : info.end ? tf('с {} по {}', info.begin, info.end) : tf('с {}', info.begin))
   }
   if (facts.length === 0 && (info.genres ?? []).length === 0) {
     return null
@@ -57,16 +58,16 @@ export function ArtistAbout({ info, refreshing, onRefresh }: { info: ArtistExter
   return (
     <section className="artist-panel artist-about">
       <div className="section-header">
-        <h2>Об артисте</h2>
+        <h2>{t('Об артисте')}</h2>
         <div className="artist-about__source">
           {bio?.url && (
             <a href={bio.url} target="_blank" rel="noreferrer">
-              Википедия
+              {t('Википедия')}
             </a>
           )}
-          {info.fetched_at && <span>обновлено {ago(info.fetched_at)}</span>}
-          <button className="artist-about__refresh" onClick={onRefresh} disabled={refreshing} title="Обновить из MusicBrainz и Википедии">
-            {refreshing ? 'Обновляю…' : 'Обновить'}
+          {info.fetched_at && <span>{tf('обновлено {}', ago(info.fetched_at))}</span>}
+          <button className="artist-about__refresh" onClick={onRefresh} disabled={refreshing} title={t('Обновить из MusicBrainz и Википедии')}>
+            {refreshing ? t('Обновляю…') : t('Обновить')}
           </button>
         </div>
       </div>
@@ -75,7 +76,7 @@ export function ArtistAbout({ info, refreshing, onRefresh }: { info: ArtistExter
           {bio.text}
           {long && (
             <button className="artist-about__more" onClick={() => setExpanded((value) => !value)}>
-              {expanded ? 'Свернуть' : 'Читать дальше'}
+              {expanded ? t('Свернуть') : t('Читать дальше')}
             </button>
           )}
         </p>
@@ -96,16 +97,16 @@ export function ArtistAbout({ info, refreshing, onRefresh }: { info: ArtistExter
 function ago(timestamp: number): string {
   const minutes = Math.floor((Date.now() / 1000 - timestamp) / 60)
   if (minutes < 1) {
-    return 'только что'
+    return t('только что')
   }
   if (minutes < 60) {
-    return `${minutes} мин назад`
+    return tf('{} мин назад', minutes)
   }
   const hours = Math.floor(minutes / 60)
   if (hours < 24) {
-    return `${hours} ч назад`
+    return tf('{} ч назад', hours)
   }
-  return `${Math.floor(hours / 24)} дн назад`
+  return tf('{} дн назад', Math.floor(hours / 24))
 }
 
 export function MissingReleases({ artist, releases, collapsed }: { artist: string; releases: ExternalRelease[]; collapsed: number }) {
@@ -118,8 +119,8 @@ export function MissingReleases({ artist, releases, collapsed }: { artist: strin
   return (
     <section className="discography">
       <div className="section-header">
-        <h2>Нет в библиотеке</h2>
-        <span className="muted small">по данным MusicBrainz · {missing.length}</span>
+        <h2>{t('Нет в библиотеке')}</h2>
+        <span className="muted small">{t('по данным MusicBrainz')} · {missing.length}</span>
       </div>
       <div className="discography__list">
         {shown.map((release) => (
@@ -128,7 +129,7 @@ export function MissingReleases({ artist, releases, collapsed }: { artist: strin
       </div>
       {missing.length > collapsed && (
         <button className="artist-panel__toggle" onClick={() => setExpanded((value) => !value)}>
-          {expanded ? 'Свернуть' : `Показать все ${missing.length}`}
+          {expanded ? t('Свернуть') : tf('Показать все {}', missing.length)}
           <Icon name={expanded ? 'up' : 'down'} size={16} />
         </button>
       )}
@@ -142,7 +143,7 @@ function MissingLine({ artist, release }: { artist: string; release: ExternalRel
     .filter(Boolean)
     .join(', ')
   return (
-    <Link to={`/?${query.toString()}`} className="discography__item" title="Найти в YouTube Music">
+    <Link to={`/?${query.toString()}`} className="discography__item" title={t('Найти в YouTube Music')}>
       <Cover src={`/api/mb/cover/${release.id}`} title={release.title} className="discography__cover" />
       <div className="discography__meta">
         <strong>{release.title}</strong>

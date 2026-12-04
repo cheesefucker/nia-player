@@ -25,6 +25,7 @@ import ru.ponos.music.ui.library.LibraryData
 import ru.ponos.music.ui.theme.DisplayFont
 import ru.ponos.music.ui.theme.Overlay1
 import ru.ponos.music.ui.theme.TextPrimary
+import ru.ponos.music.i18n.tr
 
 @Composable
 fun AlbumsScreen() {
@@ -46,7 +47,7 @@ fun AlbumsScreen() {
             contentPadding = screenPadding(),
         ) {
             item(key = "title") {
-                PageTitle("Альбомы", if (albums != null) sorted.size else null)
+                PageTitle(tr("Альбомы"), if (albums != null) sorted.size else null)
             }
             if (albums == null) {
                 item { LoadingView(Modifier.padding(vertical = 48.dp)) }
@@ -76,15 +77,5 @@ fun PageTitle(title: String, count: Int?) {
         letterSpacing = (-0.6).sp,
         modifier = Modifier.swipeMotion().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 14.dp),
     )
-}
-
-fun plural(count: Int, one: String, few: String, many: String): String {
-    val mod10 = count % 10
-    val mod100 = count % 100
-    return when {
-        mod10 == 1 && mod100 != 11 -> one
-        mod10 in 2..4 && (mod100 !in 12..14) -> few
-        else -> many
-    }
 }
 

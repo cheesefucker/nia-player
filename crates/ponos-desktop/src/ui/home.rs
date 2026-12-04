@@ -10,6 +10,7 @@ use super::pages::{self, Pending, SearchTab};
 use super::widgets::{self, EASE_OUT, SPRING, TagKind, TrackColumns, bezier};
 use super::{Action, Route, View};
 use crate::api::{Album, Api, Fetch, SearchResult, SoulseekCandidate, SoulseekSearch, Track, YtmSearch, encode, format_bytes, format_long_duration};
+use crate::i18n::{t, tf, tn};
 use crate::theme::{self, alpha, mix_colors};
 
 const GAP: f32 = 12.0;
@@ -213,7 +214,7 @@ impl HomePage {
         let icon_color = mix_colors(palette.accent, palette.muted(), focus);
         widgets::paint_icon(ui, view, "search", pos2(rect.left() + 22.0 + 11.0, rect.center().y), 22.0, icon_color);
 
-        let tabs = [(SearchTab::Library, "Библиотека"), (SearchTab::Youtube, "YouTube"), (SearchTab::Soulseek, "Soulseek")];
+        let tabs = [(SearchTab::Library, t("Библиотека")), (SearchTab::Youtube, "YouTube"), (SearchTab::Soulseek, "Soulseek")];
         let font = theme::mono(14.0, 600);
         let galleys: Vec<_> = tabs.iter().map(|(tab, label)| {
             let color = if *tab == self.tab { palette.on_accent } else { palette.muted() };
@@ -260,7 +261,7 @@ impl HomePage {
         let input = Rect::from_min_max(pos2(input_left, rect.top() + 8.0), pos2(right, rect.bottom() - 8.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(input).layout(egui::Layout::left_to_right(egui::Align::Center)));
         let font = theme::mono(20.0, 400);
-        let hint = egui::RichText::new("артист, альбом или трек").font(font.clone()).color(palette.faint());
+        let hint = egui::RichText::new(t("артист, альбом или трек")).font(font.clone()).color(palette.faint());
         let edit = child.add_sized(
             input.size(),
             egui::TextEdit::singleline(&mut self.query).id(id).hint_text(hint).font(font).text_color(palette.text).frame(egui::Frame::NONE).margin(egui::Margin::ZERO).align(egui::Align2::LEFT_CENTER),
@@ -290,16 +291,16 @@ impl HomePage {
         let mut job = LayoutJob::default();
         if let Some(stats) = view.library.stats.get() {
             let size = format!("{:.1}", stats.size / 1024f64.powi(3));
-            let parts: [(String, &str); 5] = [
-                (stats.artists.to_string(), " артистов · "),
-                (stats.albums.to_string(), " альбомов · "),
-                (stats.tracks.to_string(), " треков · "),
-                (format_long_duration(stats.duration), " · "),
-                (size, " ГБ"),
+            let parts: [(String, String); 5] = [
+                (stats.artists.to_string(), format!(" {} · ", tn("артистов", stats.artists as u64))),
+                (stats.albums.to_string(), format!(" {} · ", tn("альбомов", stats.albums as u64))),
+                (stats.tracks.to_string(), format!(" {} · ", tn("треков", stats.tracks as u64))),
+                (format_long_duration(stats.duration), " · ".to_string()),
+                (size, format!(" {}", t("ГБ"))),
             ];
             for (number, text) in parts {
                 job.append(&number, 0.0, TextFormat { font_id: bold.clone(), color: palette.accent, extra_letter_spacing: 0.15, ..Default::default() });
-                job.append(text, 0.0, TextFormat { font_id: font.clone(), color: palette.muted(), extra_letter_spacing: 0.15, ..Default::default() });
+                job.append(&text, 0.0, TextFormat { font_id: font.clone(), color: palette.muted(), extra_letter_spacing: 0.15, ..Default::default() });
             }
         }
         let (rect, _) = ui.allocate_exact_size(vec2(width, 36.0), Sense::hover());
@@ -308,7 +309,7 @@ impl HomePage {
             ui.painter().galley(pos2(rect.left(), rect.center().y - galley.size().y / 2.0), galley, palette.muted());
         }
         let loading = self.random.as_ref().is_some_and(|fetch| fetch.is_loading());
-        let label = widgets::galley(ui, "микс", theme::mono(14.0, 600), palette.accent, 0.0);
+        let label = widgets::galley(ui, t("микс"), theme::mono(14.0, 600), palette.accent, 0.0);
         let button_size = vec2(14.0 + 18.0 + 8.0 + label.size().x + 14.0, label.size().y + 16.0 + 2.0);
         let button = Rect::from_min_size(pos2(rect.right() - button_size.x, rect.center().y - button_size.y / 2.0), button_size);
         let response = ui.interact(button, ui.scope_id().with("home-random"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
@@ -364,7 +365,7 @@ impl HomePage {
             return;
         };
         if albums.is_empty() {
-            widgets::muted(ui, view, "Библиотека пустая. Проверь папку с музыкой в настройках.");
+            widgets::muted(ui, view, t("Библиотека пустая. Проверь папку с музыкой в настройках."));
             return;
         }
         if self.picks.is_empty() {
@@ -408,8 +409,8 @@ impl HomePage {
         let current = self.soulseek_id.as_ref().is_some_and(|pending| pending.query == query);
         if !current {
             ui.horizontal(|ui| {
-                widgets::muted(ui, view, "Поиск по сети Soulseek занимает до минуты.");
-                if widgets::Button::new(Some("search"), "Искать в Soulseek").accent().show(ui, view).clicked() {
+                widgets::muted(ui, view, t("Поиск по сети Soulseek занимает до минуты."));
+                if widgets::Button::new(Some("search"), t("Искать в Soulseek")).accent().show(ui, view).clicked() {
                     self.start_soulseek(ui.ctx(), view);
                 }
             });
@@ -423,7 +424,7 @@ impl HomePage {
             return;
         }
         let Some(id) = pending.fetch.get() else {
-            widgets::loading(ui, view, "Запускаю поиск…");
+            widgets::loading(ui, view, t("Запускаю поиск…"));
             return;
         };
         let complete = self.soulseek.as_ref().and_then(|fetch| fetch.get()).is_some_and(|search| search.complete);
@@ -441,11 +442,11 @@ impl HomePage {
             ui.ctx().request_repaint_after(Duration::from_millis(500));
         }
         let Some(search) = self.soulseek.as_ref().and_then(|fetch| fetch.get()) else {
-            widgets::loading(ui, view, "Ищу…");
+            widgets::loading(ui, view, t("Ищу…"));
             return;
         };
-        let state = if search.complete { "поиск завершён" } else { "идёт поиск" };
-        widgets::small(ui, view, &format!("{state} · ответов: {} · вариантов: {}", search.response_count, search.results.len()));
+        let state = if search.complete { t("поиск завершён") } else { t("идёт поиск") };
+        widgets::small(ui, view, &tf("{} · ответов: {} · вариантов: {}", &[&state, &search.response_count, &search.results.len()]));
         ui.add_space(8.0);
         let mut expanded = self.soulseek_expanded.clone();
         for candidate in search.results.iter().take(150) {
@@ -474,12 +475,12 @@ impl HomePage {
                                     ui,
                                     view,
                                     &format!(
-                                        "{} · {} тр. · {} · {}{}",
+                                        "{} · {} · {} · {}{}",
                                         candidate.username,
-                                        candidate.track_count,
+                                        tf("{} тр.", &[&candidate.track_count]),
                                         format_bytes(Some(candidate.size)),
-                                        if candidate.free_slot { "свободный слот" } else { "очередь" },
-                                        if candidate.in_library { " · уже в библиотеке" } else { "" }
+                                        if candidate.free_slot { t("свободный слот") } else { t("очередь") },
+                                        if candidate.in_library { format!(" · {}", t("уже в библиотеке")) } else { String::new() }
                                     ),
                                 );
                             });
@@ -494,11 +495,11 @@ impl HomePage {
                             expanded = if open { None } else { Some(key.clone()) };
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if widgets::Button::new(Some("download"), "Скачать").accent().enabled(!candidate.in_library).show(ui, view).clicked() {
+                            if widgets::Button::new(Some("download"), t("Скачать")).accent().enabled(!candidate.in_library).show(ui, view).clicked() {
                                 let body = json!({"username": candidate.username, "directory": candidate.directory, "title": candidate.name});
                                 view.actions.push(Action::Background(Box::new(move |api: &Api| {
                                     let _: serde_json::Value = api.post("/api/soulseek/download", Some(body))?;
-                                    Ok("Загрузка из Soulseek добавлена".into())
+                                    Ok(t("Загрузка из Soulseek добавлена").into())
                                 })));
                             }
                         });
@@ -527,7 +528,7 @@ fn soulseek_tracks(ui: &mut Ui, view: &View, candidate: &SoulseekCandidate) {
     });
     let hidden = candidate.track_count - candidate.tracks.len() as i64;
     if hidden > 0 {
-        widgets::label(ui, &format!("… и ещё {hidden}"), font, view.palette.faint());
+        widgets::label(ui, &tf("… и ещё {}", &[&hidden]), font, view.palette.faint());
     }
 }
 
@@ -593,7 +594,7 @@ fn tile(ui: &mut Ui, view: &mut View, rect: Rect, placement: &Placement, album: 
     ui.painter().rect_stroke(rect, CornerRadius::same(12), Stroke::new(1.0, alpha(mix_colors(palette.accent, outline_base, hover), fade)), StrokeKind::Inside);
 
     if reason != Reason::Random {
-        let label = if reason == Reason::Played { "СЛУШАЛ" } else { "ПОХОЖЕЕ" };
+        let label = if reason == Reason::Played { t("СЛУШАЛ") } else { t("ПОХОЖЕЕ") };
         let (offset, size) = if kind == TileKind::Big { (16.0, 12.0) } else { (10.0, 11.0) };
         let galley = widgets::galley(ui, label, theme::mono(size, 700), palette.on_accent, 0.06);
         let badge = Rect::from_min_size(rect.min + Vec2::splat(offset), galley.size() + vec2(16.0, 6.0));
@@ -606,7 +607,7 @@ fn tile(ui: &mut Ui, view: &mut View, rect: Rect, placement: &Placement, album: 
         if let Some(year) = album.year {
             parts.push(year.to_string());
         }
-        parts.push(format!("{} тр.", album.track_count));
+        parts.push(tf("{} тр.", &[&album.track_count]));
         parts.push(format_long_duration(album.duration));
         parts.join(" · ")
     };
@@ -688,10 +689,10 @@ fn library_results(ui: &mut Ui, view: &mut View, fetch: &Fetch<SearchResult>, qu
         return false;
     };
     if result.artists.is_empty() && result.albums.is_empty() && result.tracks.is_empty() {
-        widgets::muted(ui, view, "В библиотеке ничего нет — можно поискать в YouTube Music или скачать ниже.");
+        widgets::muted(ui, view, t("В библиотеке ничего нет — можно поискать в YouTube Music или скачать ниже."));
     }
     if !result.artists.is_empty() {
-        widgets::h2(ui, view, "Артисты");
+        widgets::h2(ui, view, t("Артисты"));
         egui::ScrollArea::horizontal().id_salt("artist-shelf").show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 20.0;
@@ -714,11 +715,11 @@ fn library_results(ui: &mut Ui, view: &mut View, fetch: &Fetch<SearchResult>, qu
         });
     }
     if !result.tracks.is_empty() {
-        widgets::h2(ui, view, "Треки");
+        widgets::h2(ui, view, t("Треки"));
         widgets::track_list(ui, view, &result.tracks, TrackColumns { cover: true, album: true, header: false });
     }
     if !result.albums.is_empty() {
-        widgets::h2(ui, view, "Альбомы");
+        widgets::h2(ui, view, t("Альбомы"));
         widgets::album_grid(ui, view, &result.albums, widgets::GridOptions { show_artist: true, stylized: true, pop: false, remap: None });
     }
     let mut switch = false;
@@ -726,11 +727,11 @@ fn library_results(ui: &mut Ui, view: &mut View, fetch: &Fetch<SearchResult>, qu
         ui.add_space(24.0 - ui.spacing().item_spacing.y);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
-            widgets::small(ui, view, "Нет нужного? ");
-            if widgets::link(ui, "Поищи в YouTube Music", theme::mono(14.0, 400), view.palette.accent, view.palette.accent).clicked() {
+            widgets::small(ui, view, t("Нет нужного? "));
+            if widgets::link(ui, t("Поищи в YouTube Music"), theme::mono(14.0, 400), view.palette.accent, view.palette.accent).clicked() {
                 switch = true;
             }
-            widgets::small(ui, view, " — там вся дискография артистов.");
+            widgets::small(ui, view, t(" — там вся дискография артистов."));
         });
     }
     switch

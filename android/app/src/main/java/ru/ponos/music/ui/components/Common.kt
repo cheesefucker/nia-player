@@ -39,6 +39,8 @@ import coil.request.ImageRequest
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
 
 fun formatDuration(seconds: Double?): String {
     if (seconds == null || seconds <= 0) return "—"
@@ -59,8 +61,8 @@ fun formatDurationShort(seconds: Double?): String {
 }
 
 fun formatBytes(bytes: Long): String {
-    if (bytes <= 0) return "0 Б"
-    val units = arrayOf("Б", "КБ", "МБ", "ГБ", "ТБ")
+    if (bytes <= 0) return trf(tr("{} Б"), 0)
+    val units = arrayOf(tr("Б"), tr("КБ"), tr("МБ"), tr("ГБ"), tr("ТБ"))
     var value = bytes.toDouble()
     var index = 0
     while (value >= 1024 && index < units.size - 1) {
@@ -135,7 +137,7 @@ fun SectionHeader(
 @Composable
 fun LoadingView(modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Загрузка…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+        Text(tr("Загрузка…"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -153,7 +155,7 @@ fun ErrorView(message: String, modifier: Modifier = Modifier, onRetry: (() -> Un
             Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
             if (onRetry != null) {
                 Spacer(Modifier.height(16.dp))
-                androidx.compose.material3.Button(onClick = onRetry) { Text("Повторить") }
+                androidx.compose.material3.Button(onClick = onRetry) { Text(tr("Повторить")) }
             }
         }
     }
@@ -170,7 +172,7 @@ fun EmptyView(message: String, modifier: Modifier = Modifier) {
 fun SourceIcon(isLocal: Boolean, modifier: Modifier = Modifier) {
     Icon(
         imageVector = if (isLocal) Icons.Outlined.Smartphone else Icons.Outlined.DesktopWindows,
-        contentDescription = if (isLocal) "С телефона" else "С ПК",
+        contentDescription = if (isLocal) tr("С телефона") else tr("С ПК"),
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.size(16.dp),
     )
@@ -186,7 +188,7 @@ fun SourceBadges(hasLocal: Boolean, hasRemote: Boolean, modifier: Modifier = Mod
         if (hasLocal) {
             Icon(
                 imageVector = Icons.Outlined.Smartphone,
-                contentDescription = "С телефона",
+                contentDescription = tr("С телефона"),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp),
             )
@@ -194,7 +196,7 @@ fun SourceBadges(hasLocal: Boolean, hasRemote: Boolean, modifier: Modifier = Mod
         if (hasRemote) {
             Icon(
                 imageVector = Icons.Outlined.DesktopWindows,
-                contentDescription = "С ПК",
+                contentDescription = tr("С ПК"),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp),
             )
@@ -263,9 +265,9 @@ fun TrackRow(
 fun QualityBadge(format: String?, bitrate: Int?, bitDepth: Int?, sampleRate: Int?) {
     val parts = ArrayList<String>()
     if (format != null && format != "youtube") parts.add(format.uppercase())
-    if (bitDepth != null && bitDepth > 16) parts.add("${bitDepth}-бит")
-    if (bitrate != null) parts.add("${bitrate} кбит/с")
-    if (sampleRate != null && sampleRate >= 88200) parts.add("${sampleRate / 1000} Гц")
+    if (bitDepth != null && bitDepth > 16) parts.add(trf("{}-бит", bitDepth))
+    if (bitrate != null) parts.add(trf("{} кбит/с", bitrate))
+    if (sampleRate != null && sampleRate >= 88200) parts.add(trf("{} Гц", sampleRate / 1000))
     if (parts.isEmpty()) return
     Text(
         text = parts.joinToString(" · "),

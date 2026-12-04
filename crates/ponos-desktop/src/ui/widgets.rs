@@ -9,6 +9,7 @@ use egui::{
 use super::{Action, Route, View};
 use crate::api::{Album, Artist, Track, format_duration};
 use crate::art::Rgb;
+use crate::i18n::{t, tf};
 use crate::theme::{self, DANGER, alpha, mix_colors};
 
 pub const SPRING: [f32; 4] = [0.34, 1.56, 0.64, 1.0];
@@ -719,7 +720,7 @@ pub fn album_grid(ui: &mut Ui, view: &mut View, albums: &[Album], options: GridO
         } else {
             album.year.map(|year| year.to_string()).unwrap_or_default()
         };
-        let badge = album.edition_count.filter(|count| *count > 1).map(|count| format!("{count} изд."));
+        let badge = album.edition_count.filter(|count| *count > 1).map(|count| tf("{} изд.", &[&count]));
         let card = album_card(
             ui,
             view,
@@ -748,19 +749,19 @@ pub fn album_grid(ui: &mut Ui, view: &mut View, albums: &[Album], options: GridO
 
 pub fn album_menu(response: &Response, view: &mut View, album: &Album) {
     response.context_menu(|ui| {
-        if ui.button("Играть").clicked() {
+        if ui.button(t("Играть")).clicked() {
             view.actions.push(Action::PlayAlbum(album.id, false));
             ui.close();
         }
-        if ui.button("Вперемешку").clicked() {
+        if ui.button(t("Вперемешку")).clicked() {
             view.actions.push(Action::PlayAlbum(album.id, true));
             ui.close();
         }
-        if ui.button("В очередь").clicked() {
+        if ui.button(t("В очередь")).clicked() {
             view.actions.push(Action::EnqueueAlbum(album.id));
             ui.close();
         }
-        if ui.button("Артист").clicked() {
+        if ui.button(t("Артист")).clicked() {
             view.actions.push(Action::Open(Route::Artist(album.artist_id)));
             ui.close();
         }
@@ -834,7 +835,7 @@ pub fn artist_placeholder(ui: &Ui, _view: &mut View, name: &str, rect: Rect, rad
 pub fn artist_grid(ui: &mut Ui, view: &mut View, artists: &[Artist], pop: bool) {
     grid(ui, artists, 176.0, vec2(22.0, 28.0), card_height, |ui, _, artist, width| {
         let url = artist_url(view, artist);
-        let subtitle = format!("{} альб.", artist.album_count.unwrap_or(0));
+        let subtitle = tf("{} альб.", &[&artist.album_count.unwrap_or(0)]);
         let card = album_card(
             ui,
             view,
@@ -847,11 +848,11 @@ pub fn artist_grid(ui: &mut Ui, view: &mut View, artists: &[Artist], pop: bool) 
             view.actions.push(Action::Open(Route::Artist(artist.id)));
         }
         card.response.context_menu(|ui| {
-            if ui.button("Играть все треки").clicked() {
+            if ui.button(t("Играть все треки")).clicked() {
                 view.actions.push(Action::PlayArtist(artist.id, false));
                 ui.close();
             }
-            if ui.button("Вперемешку").clicked() {
+            if ui.button(t("Вперемешку")).clicked() {
                 view.actions.push(Action::PlayArtist(artist.id, true));
                 ui.close();
             }
@@ -885,7 +886,7 @@ pub fn track_list(ui: &mut Ui, view: &mut View, tracks: &[Track], columns: Track
         let font = theme::mono(13.0, 600);
         let number = galley(ui, "#", font.clone(), color, 0.12);
         ui.painter().galley(pos2(rect.left() + 16.0 + 20.0 - number.size().x / 2.0, rect.top()), number, color);
-        let title = galley(ui, "НАЗВАНИЕ", font, color, 0.12);
+        let title = galley(ui, t("НАЗВАНИЕ"), font, color, 0.12);
         ui.painter().galley(pos2(rect.left() + 16.0 + 40.0 + 14.0, rect.top()), title, color);
         paint_icon(ui, view, "clock", pos2(rect.right() - 16.0 - 8.0, rect.top() + 8.0), 16.0, color);
         ui.painter().line_segment([pos2(rect.left(), rect.bottom()), pos2(rect.right(), rect.bottom())], Stroke::new(1.0, view.palette.border()));
@@ -897,7 +898,7 @@ pub fn track_list(ui: &mut Ui, view: &mut View, tracks: &[Track], columns: Track
         let disc = track.disc_no.unwrap_or(1);
         if multi_disc && (index == 0 || tracks[index - 1].disc_no.unwrap_or(1) != disc) {
             let (rect, _) = ui.allocate_exact_size(vec2(width, 44.0), Sense::hover());
-            ui.painter().text(pos2(rect.left() + 12.0, rect.bottom() - 6.0), Align2::LEFT_BOTTOM, format!("Диск {disc}"), theme::mono(14.0, 700), view.palette.muted());
+            ui.painter().text(pos2(rect.left() + 12.0, rect.bottom() - 6.0), Align2::LEFT_BOTTOM, tf("Диск {}", &[&disc]), theme::mono(14.0, 700), view.palette.muted());
             ui.add_space(-spacing);
         }
         let (rect, response) = ui.allocate_exact_size(vec2(width, 56.0), Sense::click());
@@ -977,29 +978,29 @@ pub fn track_list(ui: &mut Ui, view: &mut View, tracks: &[Track], columns: Track
 
 pub fn track_menu(response: &Response, view: &mut View, track: &Track) {
     response.context_menu(|ui| {
-        if ui.button("Играть следующим").clicked() {
+        if ui.button(t("Играть следующим")).clicked() {
             view.actions.push(Action::PlayNext(vec![track.clone()]));
             ui.close();
         }
-        if ui.button("В очередь").clicked() {
+        if ui.button(t("В очередь")).clicked() {
             view.actions.push(Action::Enqueue(vec![track.clone()]));
             ui.close();
         }
-        if ui.button("Радио по треку").clicked() {
+        if ui.button(t("Радио по треку")).clicked() {
             view.actions.push(Action::Radio(track.clone()));
             ui.close();
         }
         if track.is_youtube() {
-            if ui.button("Скачать в библиотеку").clicked() {
+            if ui.button(t("Скачать в библиотеку")).clicked() {
                 view.actions.push(Action::DownloadYoutube(track.clone()));
                 ui.close();
             }
         } else {
-            if track.album_id > 0 && ui.button("Альбом").clicked() {
+            if track.album_id > 0 && ui.button(t("Альбом")).clicked() {
                 view.actions.push(Action::Open(Route::Album(track.album_id)));
                 ui.close();
             }
-            if track.album_artist_id > 0 && ui.button("Артист").clicked() {
+            if track.album_artist_id > 0 && ui.button(t("Артист")).clicked() {
                 view.actions.push(Action::Open(Route::Artist(track.album_artist_id)));
                 ui.close();
             }
@@ -1016,18 +1017,6 @@ pub fn loading(ui: &mut Ui, view: &View, text: &str) {
 
 pub fn error(ui: &mut Ui, view: &View, message: &str) {
     notice(ui, view, message, true);
-}
-
-pub fn plural(count: i64, one: &'static str, few: &'static str, many: &'static str) -> &'static str {
-    let mod10 = count % 10;
-    let mod100 = count % 100;
-    if mod10 == 1 && mod100 != 11 {
-        one
-    } else if (2..=4).contains(&mod10) && !(12..=14).contains(&mod100) {
-        few
-    } else {
-        many
-    }
 }
 
 pub fn paint_grid(ui: &Ui, texture: egui::TextureId, rect: Rect, angle: f32, pivot: Pos2, radius: f32, tint: Color32, cells: usize, mask: &dyn Fn(Pos2) -> f32) {

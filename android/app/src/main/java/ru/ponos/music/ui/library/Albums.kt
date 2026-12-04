@@ -49,6 +49,7 @@ import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.OnAccent
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
+import ru.ponos.music.i18n.trf
 
 data class AlbumEntry(
     val title: String,
@@ -166,7 +167,7 @@ fun AlbumCard(
             }
             if (album.editions > 1) {
                 Text(
-                    text = "${album.editions} изд.",
+                    text = trf("{} изд.", album.editions),
                     color = TextPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,

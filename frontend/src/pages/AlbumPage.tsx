@@ -12,6 +12,7 @@ import { useCoverLines } from '../coverLines'
 import { CoverRemapContext } from '../coverRemap'
 import { THEME_PRIORITY, useCoverTheme } from '../coverTheme'
 import { useFetch } from '../useFetch'
+import { t, tf, tn } from '../i18n'
 
 export function AlbumPage() {
   const { id = '' } = useParams()
@@ -24,7 +25,7 @@ export function AlbumPage() {
   const pageLines = useCoverLines(pageCover)
 
   if (album.error) {
-    return <div className="page muted">Альбом не найден</div>
+    return <div className="page muted">{t('Альбом не найден')}</div>
   }
   if (!album.data) {
     return <div className="page" />
@@ -40,7 +41,7 @@ export function AlbumPage() {
       <header className="detail-header">
         <Cover albumId={data.id} version={data.cover_v} hasCover={data.has_cover} title={data.title} className="detail-header__cover" />
         <div className="detail-header__meta">
-          <span className="eyebrow">Альбом</span>
+          <span className="eyebrow">{t('Альбом')}</span>
           <h1>{data.title}</h1>
           <p>
             {data.artists.length > 0 ? (
@@ -53,11 +54,11 @@ export function AlbumPage() {
             ) : (
               <span className="strong-link">{data.artist}</span>
             )}
-            {data.year ? ` · ${data.year}` : ''} · {data.track_count} треков · {formatLongDuration(data.duration)} · {formats}
+            {data.year ? ` · ${data.year}` : ''} · {tn('{} треков', data.track_count)} · {formatLongDuration(data.duration)} · {formats}
           </p>
           {data.editions.length > 1 && (
             <div className="editions">
-              <span className="muted small">Издания:</span>
+              <span className="muted small">{t('Издания:')}</span>
               {data.editions.map((edition) => (
                 <Link
                   key={edition.id}
@@ -72,16 +73,16 @@ export function AlbumPage() {
           )}
           <div className="actions">
             <button className="button button--accent" onClick={() => playTracks(data.tracks)}>
-              <Icon name="play" /> Играть
+              <Icon name="play" /> {t('Играть')}
             </button>
             <button className="button" onClick={() => playTracks([...data.tracks].sort(() => Math.random() - 0.5))}>
-              <Icon name="shuffle" /> Вперемешку
+              <Icon name="shuffle" /> {t('Вперемешку')}
             </button>
             <button className="button" onClick={() => playNext(data.tracks)}>
-              <Icon name="next" size={16} /> Следующим
+              <Icon name="next" size={16} /> {t('Следующим')}
             </button>
             <button className="button" onClick={() => addToQueue(data.tracks)}>
-              <Icon name="plus" /> В очередь
+              <Icon name="plus" /> {t('В очередь')}
             </button>
           </div>
         </div>
@@ -90,8 +91,8 @@ export function AlbumPage() {
       {more.length > 0 && artist.data && (
         <section className="more-section">
           <div className="section-header">
-            <h2>Ещё от {artist.data.name}</h2>
-            <Link to={`/artists/${artist.data.id}`} className="muted small">Все альбомы</Link>
+            <h2>{tf('Ещё от {}', artist.data.name)}</h2>
+            <Link to={`/artists/${artist.data.id}`} className="muted small">{t('Все альбомы')}</Link>
           </div>
           <CoverRemapContext.Provider value={pageLines?.centers ?? null}>
             <AlbumGrid albums={more} showArtist={false} />
@@ -107,7 +108,7 @@ function editionLabel(edition: Edition): string {
   if (edition.bit_depth && edition.bit_depth > 16) {
     parts.push(`${edition.bit_depth}/${Math.round((edition.sample_rate ?? 44100) / 1000)}`)
   }
-  parts.push(`${edition.track_count} тр.`)
+  parts.push(tf('{} тр.', edition.track_count))
   const suffix = edition.title.match(/[(\[]([^)\]]+)[)\]]\s*$/)
   if (suffix) {
     parts.unshift(suffix[1])

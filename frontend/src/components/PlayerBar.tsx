@@ -9,6 +9,7 @@ import { Icon } from './Icon'
 import { NowPlaying } from './NowPlaying'
 import { Controls, MiniProgress, ProgressBar, TrackActions, VolumeControl } from './PlayerControls'
 import { QueuePanel } from './QueuePanel'
+import { t, tf, tm } from '../i18n'
 
 const NOW_PLAYING_PARAM = 'np'
 const QUEUE_KEY = 'ponos.queueOpen'
@@ -71,7 +72,7 @@ export function PlayerBar() {
     <>
       <div className={`player-bar ${expanded ? 'player-bar--expanded' : ''}`}>
         <MiniProgress />
-        <div className="player-bar__track" onClick={toggleExpanded} title={expanded ? 'Свернуть' : 'Сейчас играет'}>
+        <div className="player-bar__track" onClick={toggleExpanded} title={expanded ? t('Свернуть') : t('Сейчас играет')}>
           <div className="player-bar__art">
             <Cover src={trackCover(current)} title={current.album || current.title} className="player-bar__cover" />
             <span className="player-bar__expand">
@@ -98,20 +99,20 @@ export function PlayerBar() {
             className="quality-select"
             value={quality}
             onChange={(e) => setQuality(e.target.value as typeof quality)}
-            title="Качество"
+            title={t('Качество')}
           >
-            <option value="original">Оригинал</option>
+            <option value="original">{t('Оригинал')}</option>
             <option value="high">Opus 160</option>
             <option value="low">Opus 64</option>
           </select>
-          <button className={`icon-button ${queueOpen ? 'icon-button--on' : ''}`} onClick={() => setQueueOpen((o) => !o)} aria-label="Очередь" title="Очередь">
+          <button className={`icon-button ${queueOpen ? 'icon-button--on' : ''}`} onClick={() => setQueueOpen((o) => !o)} aria-label={t('Очередь')} title={t('Очередь')}>
             <Icon name="queue" />
           </button>
           <button
             className={`icon-button ${expanded ? 'icon-button--on' : ''}`}
             onClick={toggleExpanded}
-            aria-label="Сейчас играет"
-            title="Сейчас играет"
+            aria-label={t('Сейчас играет')}
+            title={t('Сейчас играет')}
           >
             <Icon name="expand" size={18} />
           </button>
@@ -126,7 +127,7 @@ export function PlayerBar() {
               e.stopPropagation()
               toggle()
             }}
-            aria-label={playing ? 'Пауза' : 'Играть'}
+            aria-label={playing ? t('Пауза') : t('Играть')}
           >
             <Icon name={playing ? 'pause' : 'play'} size={26} />
           </button>
@@ -136,7 +137,7 @@ export function PlayerBar() {
               e.stopPropagation()
               next()
             }}
-            aria-label="Вперёд"
+            aria-label={t('Вперёд')}
           >
             <Icon name="next" size={24} />
           </button>
@@ -147,7 +148,7 @@ export function PlayerBar() {
       {queue.mounted && <QueuePanel onClose={() => setQueueOpen(false)} closing={queue.closing} />}
       {(radioLoading || radioError) && (
         <div className={`toast ${radioError ? 'toast--error' : ''}`}>
-          {radioLoading ? 'Собираю радио…' : `Радио: ${radioError}`}
+          {radioLoading ? t('Собираю радио…') : tf('Радио: {}', tm(radioError))}
         </div>
       )}
     </>

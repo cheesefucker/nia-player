@@ -3,17 +3,18 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, formatBytes, formatDuration } from '../api'
 import type { Download, SourcesStatus } from '../api'
 import { Icon } from '../components/Icon'
+import { t, tf, tm } from '../i18n'
 
 const STATUS_LABELS: Record<Download['status'], string> = {
-  queued: 'В очереди',
-  downloading: 'Качается',
-  importing: 'Импорт',
-  done: 'В библиотеке',
-  error: 'Ошибка',
+  queued: t('В очереди'),
+  downloading: t('Качается'),
+  importing: t('Импорт'),
+  done: t('В библиотеке'),
+  error: t('Ошибка'),
 }
 
 const SOURCE_LABELS: Record<Download['source'], string> = {
-  torrent: 'Торрент',
+  torrent: t('Торрент'),
   soulseek: 'Soulseek',
   youtube: 'YouTube',
 }
@@ -70,17 +71,17 @@ export function DownloadsPage() {
     handledParams.current = true
     const incoming = params.get('magnet')
     if (params.get('shared')) {
-      setMessage({ text: 'Добавлено из «Поделиться»', error: false })
+      setMessage({ text: t('Добавлено из «Поделиться»'), error: false })
     }
     const shareError = params.get('share_error')
     if (shareError) {
       setMessage({
-        text: shareError === 'no-magnet' ? 'В том, чем поделились, нет magnet-ссылки или .torrent' : shareError,
+        text: shareError === 'no-magnet' ? t('В том, чем поделились, нет magnet-ссылки или .torrent') : tm(shareError),
         error: true,
       })
     }
     if (incoming) {
-      run(() => api.addMagnet(incoming), 'Добавлено')
+      run(() => api.addMagnet(incoming), t('Добавлено'))
     }
     if (incoming || params.get('shared') || shareError) {
       setParams({}, { replace: true })
@@ -92,14 +93,14 @@ export function DownloadsPage() {
     if (!magnet.trim()) {
       return
     }
-    if (await run(() => api.addMagnet(magnet), 'Добавлено')) {
+    if (await run(() => api.addMagnet(magnet), t('Добавлено'))) {
       setMagnet('')
     }
   }
 
   const addFiles = async (files: FileList | File[]) => {
     for (const file of Array.from(files)) {
-      await run(() => api.addTorrentFile(file), 'Добавлено')
+      await run(() => api.addTorrentFile(file), t('Добавлено'))
     }
   }
 
@@ -125,17 +126,16 @@ export function DownloadsPage() {
         addFiles(e.dataTransfer.files)
       }}
     >
-      <h1>Загрузки</h1>
+      <h1>{t('Загрузки')}</h1>
 
       {sources && !sources.qbittorrent.ok && (
-        <p className="notice notice--error">Торрент-движок недоступен: {sources.qbittorrent.error}</p>
+        <p className="notice notice--error">{tf('Торрент-движок недоступен: {}', tm(sources.qbittorrent.error))}</p>
       )}
 
       <section className="card add-card">
-        <h2>Добавить с RuTracker</h2>
+        <h2>{t('Добавить с RuTracker')}</h2>
         <p className="muted">
-          Найди раздачу в браузере и вставь magnet-ссылку, перетащи сюда .torrent или на телефоне нажми «Поделиться» →
-          ponos music.
+          {t('Найди раздачу в браузере и вставь magnet-ссылку, перетащи сюда .torrent или на телефоне нажми «Поделиться» → ponos music.')}
         </p>
         <form className="add-form" onSubmit={submitMagnet}>
           <input
@@ -145,7 +145,7 @@ export function DownloadsPage() {
             onChange={(e) => setMagnet(e.target.value)}
           />
           <button className="button button--accent" type="submit">
-            <Icon name="download" /> Скачать
+            <Icon name="download" /> {t('Скачать')}
           </button>
           <button className="button" type="button" onClick={() => fileInput.current?.click()}>
             .torrent
@@ -164,7 +164,7 @@ export function DownloadsPage() {
 
       {active.length > 0 && (
         <section>
-          <h2>Активные</h2>
+          <h2>{t('Активные')}</h2>
           <div className="download-list">
             {active.map((item) => (
               <DownloadRow key={item.id} item={item} onRemove={remove} />
@@ -175,7 +175,7 @@ export function DownloadsPage() {
 
       {finished.length > 0 && (
         <section>
-          <h2>Готово</h2>
+          <h2>{t('Готово')}</h2>
           <div className="download-list">
             {finished.map((item) => (
               <DownloadRow key={item.id} item={item} onRemove={remove} onOpen={() => navigate('/albums')} />
@@ -184,7 +184,7 @@ export function DownloadsPage() {
         </section>
       )}
 
-      {items.length === 0 && <p className="muted">Пока ничего не качали.</p>}
+      {items.length === 0 && <p className="muted">{t('Пока ничего не качали.')}</p>}
     </div>
   )
 }
@@ -202,12 +202,12 @@ function DownloadRow({ item, onRemove, onOpen }: { item: Download; onRemove: (it
           <span className={`status status--${item.status}`}>{STATUS_LABELS[item.status]}</span>
           {item.status === 'downloading' && (
             <span>
-              {percent}% · {formatBytes(item.size)} · {formatBytes(item.speed)}/с
-              {item.eta ? ` · ещё ${formatDuration(item.eta)}` : ''}
+              {percent}% · {formatBytes(item.size)} · {tf('{}/с', formatBytes(item.speed))}
+              {item.eta ? ` · ${tf('ещё {}', formatDuration(item.eta))}` : ''}
             </span>
           )}
-          {item.status === 'queued' && item.source === 'torrent' && <span>получаю метаданные…</span>}
-          {item.status === 'error' && <span className="download-row__error">{item.error}</span>}
+          {item.status === 'queued' && item.source === 'torrent' && <span>{t('получаю метаданные…')}</span>}
+          {item.status === 'error' && <span className="download-row__error">{tm(item.error)}</span>}
         </div>
         {(item.status === 'downloading' || item.status === 'queued' || item.status === 'importing') && (
           <div className="bar">
@@ -218,7 +218,7 @@ function DownloadRow({ item, onRemove, onOpen }: { item: Download; onRemove: (it
       <button
         className="icon-button"
         onClick={() => onRemove(item)}
-        title={item.status === 'done' ? 'Убрать из списка (файлы останутся)' : 'Отменить и удалить скачанное'}
+        title={item.status === 'done' ? t('Убрать из списка (файлы останутся)') : t('Отменить и удалить скачанное')}
       >
         <Icon name={item.status === 'done' ? 'close' : 'trash'} size={18} />
       </button>

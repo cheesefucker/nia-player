@@ -36,6 +36,8 @@ import ru.ponos.music.data.sync.SyncProgress
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
 
 @Composable
 fun SyncScreen() {
@@ -46,7 +48,7 @@ fun SyncScreen() {
     var refreshTick by remember { mutableStateOf(0) }
 
     fun fmt(ts: Long): String =
-        if (ts <= 0) "ещё не было" else SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT).format(Date(ts))
+        if (ts <= 0) tr("ещё не было") else SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT).format(Date(ts))
 
     fun onProgress(p: SyncProgress) {
         progress = p
@@ -65,16 +67,13 @@ fun SyncScreen() {
                 AppSettings.lastPull = System.currentTimeMillis()
                 App.libraryTick.value++
                 message = buildString {
-                    append("С ПК получено: ")
-                    append(result.tracksDownloaded).append(" новых, ")
-                    append(result.tracksUpdated).append(" обновлённых треков, ")
-                    append(result.coversDownloaded).append(" обложек.")
+                    append(trf(tr("С ПК получено: {} новых, {} обновлённых треков, {} обложек."), result.tracksDownloaded, result.tracksUpdated, result.coversDownloaded))
                     if (result.errors.isNotEmpty()) {
-                        append("\nОшибок: ").append(result.errors.size)
+                        append("\n").append(trf(tr("Ошибок: {}"), result.errors.size))
                     }
                 }
             } catch (e: Exception) {
-                message = "Ошибка: ${e.message}"
+                message = trf("Ошибка: {}", e.message)
             } finally {
                 busy = false
                 progress = null
@@ -95,13 +94,13 @@ fun SyncScreen() {
                 }
                 AppSettings.lastPush = System.currentTimeMillis()
                 message = buildString {
-                    append("На ПК отправлено: ").append(result.pushed)
+                    append(trf(tr("На ПК отправлено: {}"), result.pushed))
                     if (result.errors.isNotEmpty()) {
-                        append("\nОшибок: ").append(result.errors.size)
+                        append("\n").append(trf(tr("Ошибок: {}"), result.errors.size))
                     }
                 }
             } catch (e: Exception) {
-                message = "Ошибка: ${e.message}"
+                message = trf("Ошибка: {}", e.message)
             } finally {
                 busy = false
                 progress = null
@@ -113,13 +112,13 @@ fun SyncScreen() {
     fun scan() {
         if (busy) return
         busy = true
-        message = "Запуск сканирования библиотеки на ПК…"
+        message = tr("Запуск сканирования библиотеки на ПК…")
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { Api.startScan(full = false) }
-                message = "Сканирование запущено на ПК."
+                message = tr("Сканирование запущено на ПК.")
             } catch (e: Exception) {
-                message = "Ошибка: ${e.message}"
+                message = trf("Ошибка: {}", e.message)
             } finally {
                 busy = false
             }
@@ -128,13 +127,13 @@ fun SyncScreen() {
 
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item { ru.ponos.music.ui.library.BackBar() }
-        item { PageTitle("Синхронизация", null) }
+        item { PageTitle(tr("Синхронизация"), null) }
         item {
-            SettingsCard("Библиотека ПК") {
-                Muted("Сервер: ${AppSettings.serverUrl}")
-                ru.ponos.music.ui.library.PonosButton("Скачать библиотеку ПК на телефон", "download", accent = true, enabled = !busy) { pull() }
-                ru.ponos.music.ui.library.PonosButton("Отправить треки с телефона на ПК", "up", enabled = !busy) { push() }
-                ru.ponos.music.ui.library.PonosButton("Сканировать библиотеку на ПК", "sync", enabled = !busy) { scan() }
+            SettingsCard(tr("Библиотека ПК")) {
+                Muted(trf("Сервер: {}", AppSettings.serverUrl))
+                ru.ponos.music.ui.library.PonosButton(tr("Скачать библиотеку ПК на телефон"), "download", accent = true, enabled = !busy) { pull() }
+                ru.ponos.music.ui.library.PonosButton(tr("Отправить треки с телефона на ПК"), "up", enabled = !busy) { push() }
+                ru.ponos.music.ui.library.PonosButton(tr("Сканировать библиотеку на ПК"), "sync", enabled = !busy) { scan() }
                 if (busy) {
                     val p = progress
                     if (p != null && p.total > 0) {
@@ -154,14 +153,14 @@ fun SyncScreen() {
                         }
                         Muted("${p.current}/${p.total} ${p.message}")
                     } else {
-                        Muted(message ?: "Выполняется…")
+                        Muted(message ?: tr("Выполняется…"))
                     }
                 }
                 val note = message
                 if (note != null && !busy) {
                     Muted(note, ru.ponos.music.ui.theme.TextPrimary)
                 }
-                Muted("Последняя загрузка: ${fmt(AppSettings.lastPull)}\nПоследняя отправка: ${fmt(AppSettings.lastPush)}")
+                Muted(trf("Последняя загрузка: {}\nПоследняя отправка: {}", fmt(AppSettings.lastPull), fmt(AppSettings.lastPush)))
             }
         }
     }

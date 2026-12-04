@@ -19,6 +19,8 @@ import okhttp3.Response
 import okhttp3.ResponseBody
 import java.io.File
 import java.util.concurrent.TimeUnit
+import ru.ponos.music.i18n.trf
+import ru.ponos.music.i18n.trm
 
 class ApiException(val code: Int, message: String) : Exception(message)
 
@@ -40,7 +42,7 @@ object Api {
 
     private fun url(path: String): HttpUrl {
         val base = baseUrl.trimEnd('/')
-        return "$base$path".toHttpUrlOrNull() ?: throw ApiException(0, "Некорректный адрес: $base$path")
+        return "$base$path".toHttpUrlOrNull() ?: throw ApiException(0, trf("Некорректный адрес: {}{}", base, path))
     }
 
     private inline fun <reified T> getJson(path: String): T {
@@ -367,7 +369,7 @@ object Api {
         } catch (e: Exception) {
             null
         }
-        return ApiException(response.code, detail ?: "HTTP ${response.code} $path")
+        return ApiException(response.code, detail?.let { trm(it) } ?: "HTTP ${response.code} $path")
     }
 
     private fun encode(text: String): String = java.net.URLEncoder.encode(text, "UTF-8")

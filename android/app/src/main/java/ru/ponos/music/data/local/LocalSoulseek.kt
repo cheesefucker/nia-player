@@ -40,6 +40,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.zip.InflaterInputStream
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
 
 @Serializable
 data class SlskFile(
@@ -134,8 +136,8 @@ object LocalSoulseek {
                 withContext(dispatcher) { openServer(user, password) }
                 statusState.value = SlskStatus(connected = true, username = user)
             } catch (e: Exception) {
-                closeAll("нет соединения с Soulseek")
-                val message = e.message ?: "не удалось войти в Soulseek"
+                closeAll(tr("нет соединения с Soulseek"))
+                val message = e.message ?: tr("не удалось войти в Soulseek")
                 statusState.value = SlskStatus(username = user, error = message)
                 throw IllegalStateException(message, e)
             }
@@ -143,7 +145,7 @@ object LocalSoulseek {
     }
 
     fun disconnect() {
-        scope.launch { closeAll("Soulseek отключён") }
+        scope.launch { closeAll(tr("Soulseek отключён")) }
         statusState.value = SlskStatus(username = AppSettings.soulseekCredentials().first)
     }
 
@@ -160,7 +162,7 @@ object LocalSoulseek {
 
     fun results(token: Int): SoulseekSearchResponse {
         touch()
-        val state = searches[token] ?: throw IllegalStateException("поиск устарел")
+        val state = searches[token] ?: throw IllegalStateException(tr("поиск устарел"))
         val candidates = ArrayList<SoulseekCandidate>()
         for (response in state.responses) {
             val byDir = response.files.groupBy { it.filename.substringBeforeLast('\\', "") }
@@ -261,7 +263,7 @@ object LocalSoulseek {
                 onProgress(pending.received, pending.place)
                 val limit = if (pending.started) STALL_TIMEOUT_MS else QUEUE_TIMEOUT_MS
                 if (now - pending.activity > limit) {
-                    throw IllegalStateException(if (pending.started) "загрузка зависла" else "$username так и не начал отдачу")
+                    throw IllegalStateException(if (pending.started) tr("загрузка зависла") else trf("{} так и не начал отдачу", username))
                 }
                 withTimeoutOrNull(1000) { pending.done.await() }
             }
@@ -420,9 +422,9 @@ object LocalSoulseek {
         } catch (e: Exception) {
             if (server === conn) {
                 Log.i(TAG, "server connection closed: ${e.message}")
-                login?.completeExceptionally(IOException("сервер Soulseek закрыл соединение"))
-                closeAll("соединение с Soulseek потеряно")
-                statusState.value = statusState.value.copy(connected = false, connecting = false, error = "соединение с Soulseek потеряно")
+                login?.completeExceptionally(IOException(tr("сервер Soulseek закрыл соединение")))
+                closeAll(tr("соединение с Soulseek потеряно"))
+                statusState.value = statusState.value.copy(connected = false, connecting = false, error = tr("соединение с Soulseek потеряно"))
             }
         }
     }
@@ -461,8 +463,8 @@ object LocalSoulseek {
                 }
             }
             41 -> {
-                closeAll("ник вошёл с другого устройства")
-                statusState.value = SlskStatus(username = myName, error = "Этот ник вошёл в Soulseek с другого устройства")
+                closeAll(tr("ник вошёл с другого устройства"))
+                statusState.value = SlskStatus(username = myName, error = tr("Этот ник вошёл в Soulseek с другого устройства"))
             }
             else -> Unit
         }
@@ -470,11 +472,11 @@ object LocalSoulseek {
 
     private fun loginError(reason: String): String {
         return when (reason) {
-            "INVALIDPASS" -> "неверный пароль для этого ника"
-            "INVALIDUSERNAME" -> "недопустимый ник"
-            "SVRFULL" -> "сервер Soulseek переполнен"
-            "SVRPRIVATE" -> "сервер Soulseek принимает только привилегированных"
-            else -> "Soulseek отказал во входе: $reason"
+            "INVALIDPASS" -> tr("неверный пароль для этого ника")
+            "INVALIDUSERNAME" -> tr("недопустимый ник")
+            "SVRFULL" -> tr("сервер Soulseek переполнен")
+            "SVRPRIVATE" -> tr("сервер Soulseek принимает только привилегированных")
+            else -> trf("Soulseek отказал во входе: {}", reason)
         }
     }
 
@@ -535,7 +537,7 @@ object LocalSoulseek {
         sendServer(3) { str(name) }
         val address = withTimeoutOrNull(15_000) { deferred.await() }
         addresses.remove(name, deferred)
-        return address ?: throw IllegalStateException("$name сейчас не в сети")
+        return address ?: throw IllegalStateException(trf("{} сейчас не в сети", name))
     }
 
     private suspend fun indirectConnect(name: String): Conn {
@@ -549,7 +551,7 @@ object LocalSoulseek {
         }
         val conn = withTimeoutOrNull(20_000) { deferred.await() }
         indirect.remove(token)
-        return conn ?: throw IllegalStateException("не удалось подключиться к $name")
+        return conn ?: throw IllegalStateException(trf("не удалось подключиться к {}", name))
     }
 
     private fun peerLoop(conn: Conn, name: String, idleTimeout: Int) {
@@ -584,12 +586,12 @@ object LocalSoulseek {
             }
             46 -> {
                 val filename = reader.str()
-                wanted["$name|$filename"]?.fail("$name не смог отдать файл")
+                wanted["$name|$filename"]?.fail(trf("{} не смог отдать файл", name))
             }
             50 -> {
                 val filename = reader.str()
                 val reason = runCatching { reader.str() }.getOrDefault("")
-                wanted["$name|$filename"]?.fail("$name отказал: ${reason.ifBlank { "без причины" }}")
+                wanted["$name|$filename"]?.fail(trf("{} отказал: {}", name, reason.ifBlank { tr("без причины") }))
             }
             15 -> conn.send(packet {
                 u32(16)
@@ -737,7 +739,7 @@ object LocalSoulseek {
     }
 
     private fun sendServer(code: Int, build: Packet.() -> Unit) {
-        val conn = server ?: throw IllegalStateException("Soulseek не подключён")
+        val conn = server ?: throw IllegalStateException(tr("Soulseek не подключён"))
         conn.send(packet {
             u32(code)
             build()
@@ -811,7 +813,7 @@ object LocalSoulseek {
         fun retry() {
             failures += 1
             if (failures >= 3) {
-                fail("$username обрывает отдачу")
+                fail(trf("{} обрывает отдачу", username))
                 return
             }
             activity = System.currentTimeMillis()

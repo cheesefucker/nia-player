@@ -4,6 +4,7 @@ import { api, isYoutube, streamUrl, trackCover } from '../api'
 import type { Quality, Track } from '../api'
 import { connectAnalyser } from '../audioAnalyser'
 import { recordAlbum } from '../history'
+import { t } from '../i18n'
 
 type RepeatMode = 'off' | 'all' | 'one'
 
@@ -454,7 +455,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       try {
         const { tracks } = await api.radio(seed)
         if (tracks.length === 0) {
-          throw new Error('YouTube Music ничего не предложил')
+          throw new Error(t('YouTube Music ничего не предложил'))
         }
         const playingSeed = current && current.id === seed.id && !audioRef.current.paused
         if (playingSeed) {

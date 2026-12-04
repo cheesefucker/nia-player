@@ -37,6 +37,7 @@ import ru.ponos.music.data.api.YtmArtistCard
 import ru.ponos.music.data.api.YtmArtistPage
 import ru.ponos.music.data.api.YtmSearchResponse
 import java.util.concurrent.ConcurrentHashMap
+import ru.ponos.music.i18n.tr
 
 class ResolvedAudio(val url: String, val extension: String, val bitrate: Int, val title: String, val artist: String, val duration: Double, val thumbnail: String?)
 
@@ -159,7 +160,7 @@ object LocalYoutube {
 
     suspend fun radio(videoId: String?, title: String?, artist: String?): List<Track> = withContext(Dispatchers.IO) {
         ensure()
-        val seed = videoId ?: findVideo("${artist.orEmpty()} ${title.orEmpty()}".trim()) ?: throw IllegalStateException("трек не найден на YouTube")
+        val seed = videoId ?: findVideo("${artist.orEmpty()} ${title.orEmpty()}".trim()) ?: throw IllegalStateException(tr("трек не найден на YouTube"))
         val result = ArrayList<StreamInfoItem>()
         for (list in listOf("RDAMVM$seed", "RD$seed")) {
             val url = "https://www.youtube.com/watch?v=$seed&list=$list"
@@ -185,7 +186,7 @@ object LocalYoutube {
             return cached.second
         }
         val info = StreamInfo.getInfo(service, "https://www.youtube.com/watch?v=$videoId")
-        val audio = pickAudio(info.audioStreams) ?: throw IllegalStateException("нет аудиопотока")
+        val audio = pickAudio(info.audioStreams) ?: throw IllegalStateException(tr("нет аудиопотока"))
         val resolved = ResolvedAudio(
             url = audio.content,
             extension = if (audio.format == MediaFormat.M4A) "m4a" else "opus",
@@ -283,8 +284,8 @@ object LocalYoutube {
 
     private fun formatCount(value: Long): String {
         return when {
-            value >= 1_000_000 -> String.format(java.util.Locale.US, "%.1f млн", value / 1_000_000.0)
-            value >= 1_000 -> String.format(java.util.Locale.US, "%.0f тыс.", value / 1_000.0)
+            value >= 1_000_000 -> String.format(java.util.Locale.US, tr("%.1f млн"), value / 1_000_000.0)
+            value >= 1_000 -> String.format(java.util.Locale.US, tr("%.0f тыс."), value / 1_000.0)
             else -> value.toString()
         }
     }
@@ -303,7 +304,7 @@ object LocalYoutube {
             builder.method(request.httpMethod(), body ?: if (request.httpMethod() == "POST") ByteArray(0).toRequestBody(null) else null)
             Api.client.newCall(builder.build()).execute().use { response ->
                 if (response.code == 429) {
-                    throw ReCaptchaException("YouTube просит капчу", request.url())
+                    throw ReCaptchaException(tr("YouTube просит капчу"), request.url())
                 }
                 val text = response.body?.string().orEmpty()
                 return Response(response.code, response.message, response.headers.toMultimap(), text, response.request.url.toString())

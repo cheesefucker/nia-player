@@ -69,6 +69,9 @@ import ru.ponos.music.ui.theme.Surface1
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
 import java.util.Locale
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
+import ru.ponos.music.i18n.trm
 
 private const val IDLE_PROGRESS_MS = 1000L
 
@@ -466,8 +469,8 @@ fun YtBadge() {
 fun RadioToast(modifier: Modifier = Modifier) {
     val state by PlayerController.state.collectAsState()
     val text = when {
-        state.radioLoading -> "Собираю радио…"
-        state.radioError != null -> "Радио: ${state.radioError}"
+        state.radioLoading -> tr("Собираю радио…")
+        state.radioError != null -> trf("Радио: {}", trm(state.radioError))
         else -> null
     }
     if (text == null) {

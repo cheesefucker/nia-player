@@ -21,6 +21,7 @@ pub struct DesktopConfig {
     pub cover_theme: bool,
     pub show_queue: bool,
     pub stylized_covers: bool,
+    pub language: String,
 }
 
 impl Default for DesktopConfig {
@@ -42,6 +43,7 @@ impl Default for DesktopConfig {
             cover_theme: true,
             show_queue: false,
             stylized_covers: false,
+            language: String::new(),
         }
     }
 }

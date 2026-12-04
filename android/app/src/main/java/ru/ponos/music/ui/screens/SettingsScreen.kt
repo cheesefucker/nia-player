@@ -52,6 +52,8 @@ import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.db.LocalDb
 import ru.ponos.music.data.scan.LocalScanner
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
 
 @Composable
 fun SettingsScreen() {
@@ -68,9 +70,9 @@ fun SettingsScreen() {
 
     fun testServer() {
         scope.launch {
-            serverTest = "Проверка…"
+            serverTest = tr("Проверка…")
             val ok = withContext(Dispatchers.IO) { Api.health() }
-            serverTest = if (ok) "Сервер доступен" else "Сервер недоступен"
+            serverTest = if (ok) tr("Сервер доступен") else tr("Сервер недоступен")
         }
     }
 
@@ -88,7 +90,7 @@ fun SettingsScreen() {
     fun runImport(items: List<LocalDb.ImportedAudio>) {
         scope.launch {
             if (items.isEmpty()) {
-                Toast.makeText(context, "Музыкальных файлов не найдено", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, tr("Музыкальных файлов не найдено"), Toast.LENGTH_LONG).show()
                 return@launch
             }
             importState = ImportState(1, items.size, items.first().title)
@@ -109,14 +111,14 @@ fun SettingsScreen() {
 
     fun rescanMusicDir() {
         scope.launch {
-            importState = ImportState(0, 1, "Сканирую Music…")
+            importState = ImportState(0, 1, tr("Сканирую Music…"))
             val result = withContext(Dispatchers.IO) {
                 ru.ponos.music.data.scan.LibraryScan.run(context, full = true) { progress ->
                     importState = ImportState(progress.done, progress.total, progress.name)
                 }
             }
             importState = null
-            Toast.makeText(context, "Папок: ${result.groups}, треков прочитано: ${result.read}, удалено: ${result.removed}", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, trf("Папок: {}, треков прочитано: {}, удалено: {}", result.groups, result.read, result.removed), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -132,10 +134,10 @@ fun SettingsScreen() {
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
-        item { PageTitle("Настройки", null) }
+        item { PageTitle(tr("Настройки"), null) }
         item {
-            SettingsCard("Сервер") {
-                Muted("Адрес ПК с ponos: в домашней сети — http://IP:8765, снаружи — адрес Tailscale.")
+            SettingsCard(tr("Сервер")) {
+                Muted(tr("Адрес ПК с ponos: в домашней сети — http://IP:8765, снаружи — адрес Tailscale."))
                 InputField(serverUrl, "http://192.168.1.10:8765") {
                     serverUrl = it
                     serverTest = null
@@ -144,13 +146,13 @@ fun SettingsScreen() {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    ru.ponos.music.ui.library.PonosButton("Сохранить", accent = true) {
+                    ru.ponos.music.ui.library.PonosButton(tr("Сохранить"), accent = true) {
                         saveServer()
                         testServer()
                     }
-                    ru.ponos.music.ui.library.PonosButton("Проверить") { testServer() }
+                    ru.ponos.music.ui.library.PonosButton(tr("Проверить")) { testServer() }
                     ru.ponos.music.ui.library.PonosButton(
-                        if (scanProgress != null) "Ищу… ${scanProgress}%" else "Найти в сети",
+                        if (scanProgress != null) trf("Ищу… {}%", scanProgress) else tr("Найти в сети"),
                         "search",
                         enabled = scanProgress == null,
                     ) {
@@ -173,9 +175,9 @@ fun SettingsScreen() {
                 val candidates = found
                 if (candidates != null) {
                     if (candidates.isEmpty()) {
-                        Muted("В сети ${ru.ponos.music.data.ServerDiscovery.localSubnets().joinToString { "$it.*" }.ifEmpty { "(нет Wi-Fi)" }} сервер не найден. ПК включён и в той же Wi-Fi сети?", ru.ponos.music.ui.theme.Danger)
+                        Muted(trf("В сети {} сервер не найден. ПК включён и в той же Wi-Fi сети?", ru.ponos.music.data.ServerDiscovery.localSubnets().joinToString { "$it.*" }.ifEmpty { tr("(нет Wi-Fi)") }), ru.ponos.music.ui.theme.Danger)
                     } else {
-                        Muted(if (candidates.size == 1) "Найден сервер, адрес сохранён:" else "Найдены серверы, выбери:")
+                        Muted(if (candidates.size == 1) tr("Найден сервер, адрес сохранён:") else tr("Найдены серверы, выбери:"))
                         androidx.compose.foundation.layout.FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -192,18 +194,18 @@ fun SettingsScreen() {
                 }
                 val test = serverTest
                 if (test != null) {
-                    Muted(test, if (test == "Сервер доступен") ru.ponos.music.ui.theme.Accent else ru.ponos.music.ui.theme.Danger)
+                    Muted(test, if (test == tr("Сервер доступен")) ru.ponos.music.ui.theme.Accent else ru.ponos.music.ui.theme.Danger)
                 }
             }
         }
         item { AppearanceCard() }
         item { QualityCard() }
         item {
-            SettingsCard("Синхронизация") {
+            SettingsCard(tr("Синхронизация")) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Автоматически", color = ru.ponos.music.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = ru.ponos.music.ui.theme.MonoFont)
-                        Muted("Получать обновления библиотеки ПК при запуске приложения.")
+                        Text(tr("Автоматически"), color = ru.ponos.music.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = ru.ponos.music.ui.theme.MonoFont)
+                        Muted(tr("Получать обновления библиотеки ПК при запуске приложения."))
                     }
                     Switch(
                         checked = autoSync,
@@ -218,15 +220,15 @@ fun SettingsScreen() {
                         ),
                     )
                 }
-                ru.ponos.music.ui.library.PonosButton("Открыть синхронизацию", "sync") { App.navigate(NavTarget.Sync) }
+                ru.ponos.music.ui.library.PonosButton(tr("Открыть синхронизацию"), "sync") { App.navigate(NavTarget.Sync) }
             }
         }
         item {
-            SettingsCard("Библиотека телефона") {
-                Muted("Музыка берётся из папки Music прямо на месте, без копирования. Новые файлы добавляются при запуске приложения.")
+            SettingsCard(tr("Библиотека телефона")) {
+                Muted(tr("Музыка берётся из папки Music прямо на месте, без копирования. Новые файлы добавляются при запуске приложения."))
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && !android.os.Environment.isExternalStorageManager()) {
-                    Muted("Чтобы читать .cue (альбомы одним файлом) и обложки из папок, дай приложению доступ ко всем файлам.")
-                    ru.ponos.music.ui.library.PonosButton("Дать доступ к файлам") {
+                    Muted(tr("Чтобы читать .cue (альбомы одним файлом) и обложки из папок, дай приложению доступ ко всем файлам."))
+                    ru.ponos.music.ui.library.PonosButton(tr("Дать доступ к файлам")) {
                         val intent = Intent(
                             android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                             Uri.parse("package:" + context.packageName),
@@ -238,8 +240,8 @@ fun SettingsScreen() {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    ru.ponos.music.ui.library.PonosButton("Пересканировать Music", accent = true) { rescanMusicDir() }
-                    ru.ponos.music.ui.library.PonosButton("Импорт из папки") { folderPicker.launch(null) }
+                    ru.ponos.music.ui.library.PonosButton(tr("Пересканировать Music"), accent = true) { rescanMusicDir() }
+                    ru.ponos.music.ui.library.PonosButton(tr("Импорт из папки")) { folderPicker.launch(null) }
                 }
             }
         }
@@ -253,7 +255,7 @@ fun SettingsScreen() {
         AlertDialog(
             onDismissRequest = { },
             confirmButton = {},
-            title = { Text("Импорт музыки") },
+            title = { Text(tr("Импорт музыки")) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(modifier = Modifier.size(32.dp))
@@ -278,20 +280,20 @@ fun SettingsScreen() {
             onDismissRequest = { importSummary = null },
             confirmButton = {
                 TextButton(onClick = { importSummary = null }) {
-                    Text("Ок")
+                    Text(tr("Ок"))
                 }
             },
-            title = { Text("Импорт завершён") },
+            title = { Text(tr("Импорт завершён")) },
             text = {
                 Column {
                     Text(
-                        text = "Добавлено: ${result.added}, обновлено: ${result.updated}",
+                        text = trf("Добавлено: {}, обновлено: {}", result.added, result.updated),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     if (result.errors.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "Ошибки: ${result.errors.size}",
+                            text = trf("Ошибки: {}", result.errors.size),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.error,
                         )

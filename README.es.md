@@ -19,7 +19,7 @@
   <img src="docs/screenshots/phone-album.jpg" width="20%" alt="Página de un álbum en el teléfono">
 </p>
 
-> Por ahora la interfaz de la aplicación solo está en ruso.
+> La aplicación está en español, inglés, ruso y kirguís. Usa el idioma del sistema; puedes cambiarlo en **Ajustes → Apariencia → Idioma**.
 
 ## Qué hace
 

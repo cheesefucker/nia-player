@@ -12,6 +12,7 @@ use crate::api::{
     YtmAlbumCard, YtmArtist, YtmArtistCard, YtmSearch, encode, format_bytes, format_duration, format_long_duration, remote_image,
 };
 use crate::config::DesktopConfig;
+use crate::i18n::{self, t, tf, tm, tn};
 use crate::theme::{self, DANGER};
 
 pub enum Page {
@@ -176,19 +177,19 @@ fn ytm_artist_grid(ui: &mut Ui, view: &mut View, artists: &[YtmArtistCard]) {
 
 pub fn ytm_results(ui: &mut Ui, view: &mut View, fetch: &Fetch<YtmSearch>) {
     let Some(result) = pending_or_error(ui, view, fetch) else {
-        widgets::loading(ui, view, "Ищу в YouTube Music…");
+        widgets::loading(ui, view, t("Ищу в YouTube Music…"));
         return;
     };
     if !result.songs.is_empty() {
-        widgets::h2(ui, view, "Треки");
+        widgets::h2(ui, view, t("Треки"));
         widgets::track_list(ui, view, &result.songs, TrackColumns { cover: true, album: true, header: false });
     }
     if !result.artists.is_empty() {
-        widgets::h2(ui, view, "Артисты");
+        widgets::h2(ui, view, t("Артисты"));
         ytm_artist_grid(ui, view, &result.artists);
     }
     if !result.albums.is_empty() {
-        widgets::h2(ui, view, "Альбомы");
+        widgets::h2(ui, view, t("Альбомы"));
         ytm_album_grid(ui, view, &result.albums);
     }
 }
@@ -228,9 +229,9 @@ impl AlbumsPage {
         view.background = Background::Mosaic { covers: recent, opacity: 0.2 };
         let albums = self.albums.get();
         let mut chosen = None;
-        header_row(ui, view, "Альбомы", albums.as_ref().map(Vec::len), |ui| {
+        header_row(ui, view, t("Альбомы"), albums.as_ref().map(Vec::len), |ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            for (sort, label) in [(AlbumSort::Year, "Год"), (AlbumSort::Title, "Название"), (AlbumSort::Artist, "Артист"), (AlbumSort::Added, "Новые")] {
+            for (sort, label) in [(AlbumSort::Year, t("Год")), (AlbumSort::Title, t("Название")), (AlbumSort::Artist, t("Артист")), (AlbumSort::Added, t("Новые"))] {
                 if widgets::chip(ui, view, label, self.sort == sort).clicked() && self.sort != sort {
                     chosen = Some(sort);
                 }
@@ -285,8 +286,8 @@ impl ArtistsPage {
             artists.as_ref().map(|artists| artists.iter().filter(|artist| query.is_empty() || artist.name.to_lowercase().contains(&query)).cloned().collect()).unwrap_or_default();
         let count = artists.as_ref().map(|_| visible.len());
         let filter = &mut self.filter;
-        header_row(ui, view, "Артисты", count, |ui| {
-            widgets::input(ui, view, filter, "Фильтр", 220.0, true, false);
+        header_row(ui, view, t("Артисты"), count, |ui| {
+            widgets::input(ui, view, filter, t("Фильтр"), 220.0, true, false);
         });
         if artists.is_none() {
             if let Some(error) = view.library.artists.error() {
@@ -310,7 +311,7 @@ fn edition_label(edition: &Edition) -> String {
     if let Some(depth) = edition.bit_depth.filter(|depth| *depth > 16) {
         parts.push(format!("{depth}/{}", (edition.sample_rate.unwrap_or(44100) as f64 / 1000.0).round()));
     }
-    parts.push(format!("{} тр.", edition.track_count));
+    parts.push(tf("{} тр.", &[&edition.track_count]));
     let title = edition.title.trim_end();
     if let Some(close) = title.chars().last().filter(|ch| *ch == ')' || *ch == ']') {
         let open = if close == ')' { '(' } else { '[' };
@@ -351,7 +352,7 @@ impl AlbumPage {
     fn show(&mut self, ui: &mut Ui, view: &mut View) {
         let Some(details) = self.data.get() else {
             if self.data.error().is_some() {
-                widgets::muted(ui, view, "Альбом не найден");
+                widgets::muted(ui, view, t("Альбом не найден"));
             }
             return;
         };
@@ -377,7 +378,7 @@ impl AlbumPage {
             widgets::bottom_aligned(ui, "detail-meta", vec2(meta_width, side), |ui| {
                 {
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    widgets::eyebrow(ui, view, "Альбом");
+                    widgets::eyebrow(ui, view, t("Альбом"));
                     detail_title(ui, view, &album.title, meta_width);
                     let mut formats: Vec<String> = Vec::new();
                     for track in &details.tracks {
@@ -405,14 +406,14 @@ impl AlbumPage {
                         if let Some(year) = album.year {
                             meta.push_str(&format!(" · {year}"));
                         }
-                        meta.push_str(&format!(" · {} треков · {} · {}", album.track_count, format_long_duration(album.duration), formats.join(", ")));
+                        meta.push_str(&format!(" · {} · {} · {}", tn("{} треков", album.track_count as u64), format_long_duration(album.duration), formats.join(", ")));
                         widgets::label(ui, &meta, font, view.palette.muted());
                     });
                     if details.editions.len() > 1 {
                         ui.add_space(14.0);
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-                            widgets::small(ui, view, "Издания:");
+                            widgets::small(ui, view, t("Издания:"));
                             for edition in &details.editions {
                                 let response = widgets::chip_sized(ui, view, &edition_label(edition), edition.id == album.id, 13.0).on_hover_text(&edition.title);
                                 if response.clicked() && edition.id != album.id {
@@ -424,33 +425,33 @@ impl AlbumPage {
                     ui.add_space(24.0);
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-                        if Button::new(Some("play"), "Играть").accent().padding(26.0, 12.0).show(ui, view).clicked() {
+                        if Button::new(Some("play"), t("Играть")).accent().padding(26.0, 12.0).show(ui, view).clicked() {
                             view.actions.push(Action::Play(details.tracks.clone(), 0));
                         }
-                        if Button::new(Some("shuffle"), "Вперемешку").show(ui, view).clicked() {
+                        if Button::new(Some("shuffle"), t("Вперемешку")).show(ui, view).clicked() {
                             view.actions.push(Action::Shuffle(details.tracks.clone()));
                         }
-                        if Button::new(Some("next"), "Следующим").icon_size(16.0).show(ui, view).clicked() {
+                        if Button::new(Some("next"), t("Следующим")).icon_size(16.0).show(ui, view).clicked() {
                             view.actions.push(Action::PlayNext(details.tracks.clone()));
                         }
-                        if Button::new(Some("plus"), "В очередь").show(ui, view).clicked() {
+                        if Button::new(Some("plus"), t("В очередь")).show(ui, view).clicked() {
                             view.actions.push(Action::Enqueue(details.tracks.clone()));
                         }
-                        if !self.confirm_delete && Button::new(Some("trash"), "Удалить").show(ui, view).clicked() {
+                        if !self.confirm_delete && Button::new(Some("trash"), t("Удалить")).show(ui, view).clicked() {
                             self.confirm_delete = true;
                         }
                     });
                     if self.confirm_delete {
                         ui.add_space(14.0);
-                        widgets::label(ui, "Удалить альбом из библиотеки вместе с файлами на диске? Это нельзя отменить.", theme::mono(15.0, 500), DANGER);
+                        widgets::label(ui, t("Удалить альбом из библиотеки вместе с файлами на диске? Это нельзя отменить."), theme::mono(15.0, 500), DANGER);
                         ui.add_space(8.0);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 10.0;
-                            if Button::new(Some("trash"), "Да, удалить").accent().show(ui, view).clicked() {
+                            if Button::new(Some("trash"), t("Да, удалить")).accent().show(ui, view).clicked() {
                                 self.confirm_delete = false;
                                 view.actions.push(Action::DeleteAlbum(album.id, album.title.clone()));
                             }
-                            if Button::new(None, "Отмена").show(ui, view).clicked() {
+                            if Button::new(None, t("Отмена")).show(ui, view).clicked() {
                                 self.confirm_delete = false;
                             }
                         });
@@ -468,8 +469,8 @@ impl AlbumPage {
             return;
         }
         ui.add_space(48.0);
-        widgets::section_header(ui, view, &format!("Ещё от {}", artist.name), |ui, view| {
-            if widgets::link(ui, "Все альбомы", theme::mono(14.0, 400), view.palette.muted(), view.palette.text).clicked() {
+        widgets::section_header(ui, view, &tf("Ещё от {}", &[&artist.name]), |ui, view| {
+            if widgets::link(ui, t("Все альбомы"), theme::mono(14.0, 400), view.palette.muted(), view.palette.text).clicked() {
                 view.actions.push(Action::Open(Route::Artist(artist.id)));
             }
         });
@@ -539,7 +540,7 @@ fn panel_toggle(ui: &mut Ui, view: &mut View, expanded: bool, total: usize) -> b
         ui.painter().rect_filled(rect, CornerRadius::same(12), theme::alpha(view.palette.text, 0.06));
     }
     let color = if hovered { view.palette.text } else { view.palette.muted() };
-    let text = if expanded { "Свернуть".to_string() } else { format!("Показать все {total}") };
+    let text = if expanded { t("Свернуть").to_string() } else { tf("Показать все {}", &[&total]) };
     let galley = widgets::galley(ui, &text, theme::mono(14.0, 400), color, 0.0);
     let total_width = galley.size().x + 6.0 + 16.0;
     let left = rect.center().x - total_width / 2.0;
@@ -603,7 +604,7 @@ impl ArtistPage {
 
         ui.add_space(24.0);
         ui.spacing_mut().item_spacing.y = 0.0;
-        widgets::eyebrow(ui, view, "Артист");
+        widgets::eyebrow(ui, view, t("Артист"));
         ui.add_space(6.0);
         let size = (view.viewport.width() * 0.064).clamp(40.0, 108.0);
         let width = ui.available_width();
@@ -618,7 +619,7 @@ impl ArtistPage {
             }
             match (external.begin, external.end) {
                 (Some(begin), Some(end)) => facts.push(format!("{begin}–{end}")),
-                (Some(begin), None) => facts.push(format!("с {begin}")),
+                (Some(begin), None) => facts.push(tf("с {}", &[&begin])),
                 _ => {}
             }
             facts.extend(external.genres.iter().take(4).cloned());
@@ -630,22 +631,22 @@ impl ArtistPage {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
             let albums = details.albums.len() as i64;
-            stat(ui, view, &albums.to_string(), widgets::plural(albums, "альбом", "альбома", "альбомов"));
-            stat(ui, view, &track_count.to_string(), widgets::plural(track_count, "трек", "трека", "треков"));
-            stat(ui, view, &format_long_duration(duration), "музыки");
+            stat(ui, view, &albums.to_string(), &tn("альбомов", albums as u64));
+            stat(ui, view, &track_count.to_string(), &tn("треков", track_count as u64));
+            stat(ui, view, &format_long_duration(duration), t("музыки"));
             if let (Some(first), Some(last)) = (years.iter().min(), years.iter().max()) {
                 let value = if first == last { first.to_string() } else { format!("{first}–{last}") };
-                stat(ui, view, &value, "годы");
+                stat(ui, view, &value, t("годы"));
             }
         });
         ui.add_space(26.0);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
             let list = tracks.clone().unwrap_or_default();
-            if Button::new(Some("play"), "Играть всё").accent().large().enabled(tracks.is_some()).show(ui, view).clicked() {
+            if Button::new(Some("play"), t("Играть всё")).accent().large().enabled(tracks.is_some()).show(ui, view).clicked() {
                 view.actions.push(Action::Play(list.clone(), 0));
             }
-            if Button::new(Some("shuffle"), "Вперемешку").large().enabled(tracks.is_some()).show(ui, view).clicked() {
+            if Button::new(Some("shuffle"), t("Вперемешку")).large().enabled(tracks.is_some()).show(ui, view).clicked() {
                 view.actions.push(Action::Shuffle(list));
             }
         });
@@ -674,7 +675,7 @@ impl ArtistPage {
                 .inner_margin(egui::Margin { left: 20, right: 20, top: 18, bottom: 12 })
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    count_header(ui, view, "Популярные треки", popular.len(), 0.0);
+                    count_header(ui, view, t("Популярные треки"), popular.len(), 0.0);
                     let count = if self.popular_open { popular.len() } else { popular.len().min(5) };
                     let shown: Vec<Track> = popular.iter().take(count).cloned().collect();
                     widgets::track_list(ui, view, &shown, TrackColumns { cover: true, album: true, header: false });
@@ -684,7 +685,7 @@ impl ArtistPage {
                 });
             ui.add_space(44.0);
         }
-        for (title, albums, show_artist) in [("Альбомы", &details.albums, false), ("Участвует в", &details.appears_on, true)] {
+        for (title, albums, show_artist) in [(t("Альбомы"), &details.albums, false), (t("Участвует в"), &details.appears_on, true)] {
             if albums.is_empty() {
                 continue;
             }
@@ -706,7 +707,7 @@ impl ArtistPage {
         if let Some(external) = &external {
             let missing: Vec<_> = external.releases.iter().filter(|release| !release.owned).collect();
             if !missing.is_empty() {
-                count_header(ui, view, "Нет в библиотеке", missing.len(), 0.0);
+                count_header(ui, view, t("Нет в библиотеке"), missing.len(), 0.0);
                 for release in missing.iter().take(40) {
                     ui.horizontal(|ui| {
                         widgets::label(ui, &release.title, theme::mono(15.0, 600), view.palette.text);
@@ -718,7 +719,7 @@ impl ArtistPage {
                             meta.push(year.to_string());
                         }
                         widgets::small(ui, view, &meta.join(" · "));
-                        if widgets::icon_button(ui, view, "search", 16.0, IconState { size: Some(30.0), ..Default::default() }).on_hover_text("Найти").clicked() {
+                        if widgets::icon_button(ui, view, "search", 16.0, IconState { size: Some(30.0), ..Default::default() }).on_hover_text(t("Найти")).clicked() {
                             view.actions.push(Action::Open(Route::Search(format!("{} {}", details.name, release.title), SearchTab::Youtube)));
                         }
                     });
@@ -757,7 +758,7 @@ fn discography(ui: &mut Ui, view: &mut View, albums: &[Album], show_artist: bool
             parts.push(year.to_string());
         }
         if album.track_count > 0 {
-            parts.push(format!("{} {}", album.track_count, widgets::plural(album.track_count, "трек", "трека", "треков")));
+            parts.push(tn("{} треков", album.track_count as u64));
         }
         if album.duration > 0.0 {
             parts.push(format_long_duration(album.duration));
@@ -806,19 +807,19 @@ impl YtmArtistPage {
             widgets::bottom_aligned(ui, "detail-meta", vec2(meta_width, side), |ui| {
                 {
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    widgets::eyebrow(ui, view, "Артист · YouTube Music");
+                    widgets::eyebrow(ui, view, &format!("{} · YouTube Music", t("Артист")));
                     detail_title(ui, view, &artist.name, meta_width);
                     if let Some(listeners) = &artist.monthly_listeners {
-                        widgets::label(ui, &format!("{listeners} слушателей в месяц"), theme::mono(15.0, 400), view.palette.muted());
+                        widgets::label(ui, &tf("{} слушателей в месяц", &[&listeners]), theme::mono(15.0, 400), view.palette.muted());
                     }
                     ui.add_space(24.0);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 10.0;
-                        if Button::new(Some("play"), "Играть").accent().padding(26.0, 12.0).enabled(!artist.songs.is_empty()).show(ui, view).clicked() {
+                        if Button::new(Some("play"), t("Играть")).accent().padding(26.0, 12.0).enabled(!artist.songs.is_empty()).show(ui, view).clicked() {
                             view.actions.push(Action::Play(artist.songs.clone(), 0));
                         }
                         if let Some(first) = artist.songs.first()
-                            && Button::new(Some("radio"), "Радио").show(ui, view).clicked()
+                            && Button::new(Some("radio"), t("Радио")).show(ui, view).clicked()
                         {
                             view.actions.push(Action::Radio(first.clone()));
                         }
@@ -834,17 +835,17 @@ impl YtmArtistPage {
             ui.painter().galley(rect.min, galley, view.palette.muted());
         }
         if !artist.songs.is_empty() {
-            widgets::h2(ui, view, "Треки");
+            widgets::h2(ui, view, t("Треки"));
             widgets::track_list(ui, view, &artist.songs, TrackColumns { cover: true, album: true, header: false });
         }
-        for (title, albums) in [("Альбомы", &artist.albums), ("Синглы и EP", &artist.singles)] {
+        for (title, albums) in [(t("Альбомы"), &artist.albums), (t("Синглы и EP"), &artist.singles)] {
             if !albums.is_empty() {
                 widgets::h2(ui, view, title);
                 ytm_album_grid(ui, view, albums);
             }
         }
         if !artist.related.is_empty() {
-            widgets::h2(ui, view, "Похожие артисты");
+            widgets::h2(ui, view, t("Похожие артисты"));
             ytm_artist_grid(ui, view, &artist.related);
         }
     }
@@ -879,7 +880,7 @@ impl YtmAlbumPage {
             widgets::bottom_aligned(ui, "detail-meta", vec2(meta_width, side), |ui| {
                 {
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    let kind = album.kind.clone().unwrap_or_else(|| "Альбом".into());
+                    let kind = album.kind.clone().unwrap_or_else(|| t("Альбом").into());
                     widgets::eyebrow(ui, view, &format!("{kind} · YouTube Music"));
                     detail_title(ui, view, &album.title, meta_width);
                     ui.horizontal_wrapped(|ui| {
@@ -898,7 +899,7 @@ impl YtmAlbumPage {
                         if let Some(year) = &album.year {
                             meta.push_str(&format!(" · {year}"));
                         }
-                        meta.push_str(&format!(" · {} тр.", album.tracks.len()));
+                        meta.push_str(&format!(" · {}", tf("{} тр.", &[&album.tracks.len()])));
                         if let Some(duration) = album.duration {
                             meta.push_str(&format!(" · {}", format_long_duration(duration)));
                         }
@@ -906,22 +907,22 @@ impl YtmAlbumPage {
                     });
                     if album.local_count > 0 {
                         ui.add_space(8.0);
-                        widgets::label(ui, &format!("✓ {} треков уже в библиотеке", album.local_count), theme::mono(14.0, 600), view.palette.accent);
+                        widgets::label(ui, &format!("✓ {}", tf("{} треков уже в библиотеке", &[&album.local_count])), theme::mono(14.0, 600), view.palette.accent);
                     }
                     ui.add_space(24.0);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 10.0;
-                        if Button::new(Some("play"), "Играть").accent().padding(26.0, 12.0).show(ui, view).clicked() {
+                        if Button::new(Some("play"), t("Играть")).accent().padding(26.0, 12.0).show(ui, view).clicked() {
                             view.actions.push(Action::Play(album.tracks.clone(), 0));
                         }
-                        if Button::new(Some("shuffle"), "Вперемешку").show(ui, view).clicked() {
+                        if Button::new(Some("shuffle"), t("Вперемешку")).show(ui, view).clicked() {
                             view.actions.push(Action::Shuffle(album.tracks.clone()));
                         }
-                        if Button::new(Some("download"), "Скачать альбом").show(ui, view).clicked() {
+                        if Button::new(Some("download"), t("Скачать альбом")).show(ui, view).clicked() {
                             let path = format!("/api/ytm/album/{}/download", self.id);
                             view.actions.push(Action::Background(Box::new(move |api: &Api| {
                                 let _: serde_json::Value = api.post(&path, None)?;
-                                Ok("Альбом добавлен в загрузки".into())
+                                Ok(t("Альбом добавлен в загрузки").into())
                             })));
                         }
                     });
@@ -942,11 +943,11 @@ pub struct DownloadsPage {
 
 fn status_label(status: &str) -> &str {
     match status {
-        "queued" => "В очереди",
-        "downloading" => "Качается",
-        "importing" => "Импорт",
-        "done" => "В библиотеке",
-        "error" => "Ошибка",
+        "queued" => t("В очереди"),
+        "downloading" => t("Качается"),
+        "importing" => t("Импорт"),
+        "done" => t("В библиотеке"),
+        "error" => t("Ошибка"),
         other => other,
     }
 }
@@ -967,21 +968,21 @@ impl DownloadsPage {
             self.list = Fetch::spawn(ui.ctx(), move || api.get("/api/downloads"));
         }
         ui.ctx().request_repaint_after(Duration::from_secs(2));
-        widgets::h1(ui, view, "Загрузки", None);
-        widgets::card(ui, view, "Добавить с RuTracker", |ui, view| {
-            widgets::muted(ui, view, "Найди раздачу в браузере и вставь magnet-ссылку, перетащи сюда .torrent или на телефоне нажми «Поделиться» → ponos music.");
+        widgets::h1(ui, view, t("Загрузки"), None);
+        widgets::card(ui, view, t("Добавить с RuTracker"), |ui, view| {
+            widgets::muted(ui, view, t("Найди раздачу в браузере и вставь magnet-ссылку, перетащи сюда .torrent или на телефоне нажми «Поделиться» → ponos music."));
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
                 let width = (ui.available_width() - 300.0).max(200.0);
                 let edit = widgets::input(ui, view, &mut self.magnet, "magnet:?xt=urn:btih:…", width, false, false);
                 let submit = edit.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
-                if (Button::new(Some("download"), "Скачать").accent().show(ui, view).clicked() || submit) && !self.magnet.trim().is_empty() {
+                if (Button::new(Some("download"), t("Скачать")).accent().show(ui, view).clicked() || submit) && !self.magnet.trim().is_empty() {
                     let body = json!({"magnet": self.magnet.trim()});
                     self.magnet.clear();
                     view.actions.push(Action::Background(Box::new(move |api: &Api| {
                         let _: serde_json::Value = api.post("/api/downloads/magnet", Some(body))?;
-                        Ok("Торрент добавлен".into())
+                        Ok(t("Торрент добавлен").into())
                     })));
                 }
                 if Button::new(None, ".torrent").show(ui, view).clicked() {
@@ -990,7 +991,7 @@ impl DownloadsPage {
                             return Ok(String::new());
                         };
                         api.upload("/api/downloads/torrent", &file)?;
-                        Ok("Торрент добавлен".into())
+                        Ok(t("Торрент добавлен").into())
                     })));
                 }
             });
@@ -1004,10 +1005,10 @@ impl DownloadsPage {
         let (active, finished): (Vec<&Download>, Vec<&Download>) = downloads.iter().partition(|download| !matches!(download.status.as_str(), "done" | "error"));
         if downloads.is_empty() {
             ui.add_space(20.0);
-            widgets::muted(ui, view, "Пока ничего не качали.");
+            widgets::muted(ui, view, t("Пока ничего не качали."));
             return;
         }
-        for (title, list) in [("Активные", active), ("Готово", finished)] {
+        for (title, list) in [(t("Активные"), active), (t("Готово"), finished)] {
             if list.is_empty() {
                 continue;
             }
@@ -1044,7 +1045,7 @@ fn download_row(ui: &mut Ui, view: &mut View, download: &Download) {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = 8.0;
                         let source = match download.source.as_str() {
-                            "torrent" => "Торрент",
+                            "torrent" => t("Торрент"),
                             "youtube" => "YouTube",
                             _ => "Soulseek",
                         };
@@ -1058,19 +1059,19 @@ fn download_row(ui: &mut Ui, view: &mut View, download: &Download) {
                         widgets::label(ui, status_label(&download.status), theme::mono(14.0, 600), color);
                         let percent = (download.progress * 100.0).round();
                         if download.status == "downloading" {
-                            let mut text = format!("{percent}% · {} · {}/с", format_bytes(download.size), format_bytes(download.speed));
+                            let mut text = format!("{percent}% · {} · {}", format_bytes(download.size), tf("{}/с", &[&format_bytes(download.speed)]));
                             if let Some(eta) = download.eta.filter(|eta| *eta > 0.0) {
-                                text.push_str(&format!(" · ещё {}", format_duration(Some(eta))));
+                                text.push_str(&format!(" · {}", tf("ещё {}", &[&format_duration(Some(eta))])));
                             }
                             widgets::label(ui, &text, theme::mono(14.0, 400), view.palette.muted());
                         }
                         if download.status == "queued" && download.source == "torrent" {
-                            widgets::label(ui, "получаю метаданные…", theme::mono(14.0, 400), view.palette.muted());
+                            widgets::label(ui, t("получаю метаданные…"), theme::mono(14.0, 400), view.palette.muted());
                         }
                         if download.status == "error"
                             && let Some(error) = &download.error
                         {
-                            widgets::label(ui, error, theme::mono(14.0, 400), DANGER);
+                            widgets::label(ui, &tm(error), theme::mono(14.0, 400), DANGER);
                         }
                     });
                     if matches!(download.status.as_str(), "downloading" | "queued" | "importing") {
@@ -1079,7 +1080,7 @@ fn download_row(ui: &mut Ui, view: &mut View, download: &Download) {
                     }
                 });
                 let done = download.status == "done";
-                let hint = if done { "Убрать из списка (файлы останутся)" } else { "Отменить и удалить скачанное" };
+                let hint = if done { t("Убрать из списка (файлы останутся)") } else { t("Отменить и удалить скачанное") };
                 if widgets::icon_button(ui, view, if done { "close" } else { "trash" }, 18.0, IconState::default()).on_hover_text(hint).clicked() {
                     let id = download.id;
                     view.actions.push(Action::Background(Box::new(move |api: &Api| {
@@ -1108,14 +1109,14 @@ fn folder_row(ui: &mut Ui, view: &mut View, label: &str, path: &str) -> Option<S
     let mut picked = None;
     setting_row(ui, view, label, |ui, view| {
         ui.spacing_mut().item_spacing.x = 12.0;
-        if Button::new(None, "Выбрать папку…").show(ui, view).clicked() {
+        if Button::new(None, t("Выбрать папку…")).show(ui, view).clicked() {
             let mut dialog = rfd::FileDialog::new();
             if !path.is_empty() {
                 dialog = dialog.set_directory(path);
             }
             picked = dialog.pick_folder().map(|folder| folder.to_string_lossy().into_owned());
         }
-        let shown = if path.is_empty() { "не выбрана" } else { path };
+        let shown = if path.is_empty() { t("не выбрана") } else { path };
         widgets::label(ui, shown, theme::mono(15.0, 400), view.palette.text);
     });
     picked
@@ -1123,7 +1124,7 @@ fn folder_row(ui: &mut Ui, view: &mut View, label: &str, path: &str) -> Option<S
 
 fn save_folders(view: &mut View) {
     if let Err(error) = view.config.save() {
-        view.actions.push(Action::Toast(format!("Не удалось сохранить: {error}")));
+        view.actions.push(Action::Toast(tf("Не удалось сохранить: {}", &[&error])));
     }
 }
 
@@ -1197,32 +1198,49 @@ impl SettingsPage {
             self.refresh(ui.ctx(), view.api);
         }
         ui.ctx().request_repaint_after(interval);
-        widgets::h1(ui, view, "Настройки", None);
+        widgets::h1(ui, view, t("Настройки"), None);
         let field_width = 420.0f32.min(ui.available_width() - 260.0).max(200.0);
 
-        widgets::card(ui, view, "Внешний вид", |ui, view| {
+        widgets::card(ui, view, t("Внешний вид"), |ui, view| {
             let mut stylized = view.config.stylized_covers;
-            if switch_row(ui, view, &mut stylized, "Стилизованные обложки", "Векторные версии на главной, в альбомах и артистах. Оригинал — при наведении.") {
+            if switch_row(ui, view, &mut stylized, t("Стилизованные обложки"), t("Векторные версии на главной, в альбомах и артистах. Оригинал — при наведении.")) {
                 view.config.stylized_covers = stylized;
                 self.draft.stylized_covers = stylized;
                 let _ = view.config.save();
             }
-            switch_row(ui, view, &mut self.draft.cover_theme, "Цвета по обложке", "Интерфейс подстраивается под обложку играющего альбома.");
+            switch_row(ui, view, &mut self.draft.cover_theme, t("Цвета по обложке"), t("Интерфейс подстраивается под обложку играющего альбома."));
+            ui.add_space(6.0);
+            widgets::label(ui, t("Язык"), theme::mono(16.0, 400), view.palette.text);
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+                let current = view.config.language.clone();
+                let choices = std::iter::once((String::new(), t("Как в системе").to_string())).chain(i18n::Lang::ALL.iter().map(|lang| (lang.code().to_string(), lang.native_name().to_string())));
+                for (code, label) in choices {
+                    if widgets::chip(ui, view, &label, current == code).clicked() && current != code {
+                        i18n::set_language(&code);
+                        view.config.language = code.clone();
+                        self.draft.language = code;
+                        let _ = view.config.save();
+                        ui.ctx().request_repaint();
+                    }
+                }
+            });
         });
 
-        widgets::card(ui, view, "Библиотека", |ui, view| {
+        widgets::card(ui, view, t("Библиотека"), |ui, view| {
             if self.draft.use_remote {
-                widgets::muted(ui, view, "Папки с музыкой задаются на удалённом сервере.");
+                widgets::muted(ui, view, t("Папки с музыкой задаются на удалённом сервере."));
                 ui.add_space(12.0);
             } else {
                 let music = view.config.music_dir.clone();
-                if let Some(folder) = folder_row(ui, view, "Папка с музыкой", &music) {
+                if let Some(folder) = folder_row(ui, view, t("Папка с музыкой"), &music) {
                     self.draft.music_dir = folder.clone();
                     view.config.music_dir = folder;
                     save_folders(view);
                 }
                 let downloads = view.config.downloads_dir.clone();
-                if let Some(folder) = folder_row(ui, view, "Папка загрузок", &downloads) {
+                if let Some(folder) = folder_row(ui, view, t("Папка загрузок"), &downloads) {
                     self.draft.downloads_dir = folder.clone();
                     view.config.downloads_dir = folder;
                     save_folders(view);
@@ -1231,8 +1249,8 @@ impl SettingsPage {
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 12.0;
-                        widgets::muted(ui, view, "Новые папки подключатся после перезапуска.");
-                        if Button::new(Some("repeat"), "Перезапустить").accent().show(ui, view).clicked() {
+                        widgets::muted(ui, view, t("Новые папки подключатся после перезапуска."));
+                        if Button::new(Some("repeat"), t("Перезапустить")).accent().show(ui, view).clicked() {
                             view.actions.push(Action::Restart);
                         }
                     });
@@ -1242,32 +1260,32 @@ impl SettingsPage {
             let running = self.scan.get().is_some_and(|scan| scan.running);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
-                if Button::new(None, "Пересканировать").accent().enabled(!running).show(ui, view).clicked() {
+                if Button::new(None, t("Пересканировать")).accent().enabled(!running).show(ui, view).clicked() {
                     view.actions.push(Action::Background(Box::new(|api: &Api| {
                         let _: serde_json::Value = api.post("/api/library/scan?full=false", None)?;
-                        Ok("Сканирование запущено".into())
+                        Ok(t("Сканирование запущено").into())
                     })));
                 }
-                if Button::new(None, "Полное пересканирование").enabled(!running).show(ui, view).clicked() {
+                if Button::new(None, t("Полное пересканирование")).enabled(!running).show(ui, view).clicked() {
                     view.actions.push(Action::Background(Box::new(|api: &Api| {
                         let _: serde_json::Value = api.post("/api/library/scan?full=true", None)?;
-                        Ok("Полное сканирование запущено".into())
+                        Ok(t("Полное сканирование запущено").into())
                     })));
                 }
             });
             match self.scan.get() {
                 Some(scan) if scan.running => {
                     ui.add_space(6.0);
-                    widgets::label(ui, &format!("Сканирую… {} / {} папок", scan.processed, scan.total), theme::mono(16.0, 400), view.palette.text);
+                    widgets::label(ui, &tf("Сканирую… {} / {} папок", &[&scan.processed, &scan.total]), theme::mono(16.0, 400), view.palette.text);
                 }
                 Some(scan) => {
                     if let Some(finished) = scan.finished_at {
                         ui.add_space(6.0);
-                        widgets::muted(ui, view, &format!("Последний скан: {} · добавлено {}, обновлено {}, удалено {}", local_time(finished), scan.added, scan.updated, scan.removed));
+                        widgets::muted(ui, view, &tf("Последний скан: {} · добавлено {}, обновлено {}, удалено {}", &[&local_time(finished), &scan.added, &scan.updated, &scan.removed]));
                     }
                     if !scan.errors.is_empty() {
                         ui.add_space(6.0);
-                        widgets::label(ui, &format!("Ошибки ({})", scan.errors.len()), theme::mono(14.0, 600), DANGER);
+                        widgets::label(ui, &tf("Ошибки ({})", &[&scan.errors.len()]), theme::mono(14.0, 600), DANGER);
                         for error in scan.errors.iter().take(5) {
                             widgets::label(ui, error, theme::mono(13.0, 400), view.palette.muted());
                         }
@@ -1281,28 +1299,28 @@ impl SettingsPage {
             widgets::small(
                 ui,
                 view,
-                "Сверка альбомов с открытой музыкальной базой: канонические имена артистов, точный состав совместных релизов и группировка изданий. В MusicBrainz отправляются только названия альбомов и имена артистов.",
+                t("Сверка альбомов с открытой музыкальной базой: канонические имена артистов, точный состав совместных релизов и группировка изданий. В MusicBrainz отправляются только названия альбомов и имена артистов."),
             );
             let running = self.musicbrainz.get().is_some_and(|mb| mb.running);
             if let Some(mb) = self.musicbrainz.get() {
                 ui.add_space(6.0);
                 let text = if mb.running {
-                    format!("Сверяю… {} из {}", mb.processed, mb.total)
+                    tf("Сверяю… {} из {}", &[&mb.processed, &mb.total])
                 } else {
-                    format!("Сверено {} из {} альбомов, найдено в базе {}", mb.checked, mb.albums, mb.matched)
+                    tf("Сверено {} из {} альбомов, найдено в базе {}", &[&mb.checked, &mb.albums, &mb.matched])
                 };
                 widgets::label(ui, &text, theme::mono(16.0, 400), view.palette.text);
             }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
-                for (label, force, accent) in [("Сверить новые", false, true), ("Перепроверить ненайденные", true, false)] {
+                for (label, force, accent) in [(t("Сверить новые"), false, true), (t("Перепроверить ненайденные"), true, false)] {
                     let button = Button::new(None, label).enabled(!running);
                     let button = if accent { button.accent() } else { button };
                     if button.show(ui, view).clicked() {
                         view.actions.push(Action::Background(Box::new(move |api: &Api| {
                             let _: serde_json::Value = api.post(&format!("/api/musicbrainz/sync?force={force}"), None)?;
-                            Ok("Сверка MusicBrainz запущена".into())
+                            Ok(t("Сверка MusicBrainz запущена").into())
                         })));
                     }
                 }
@@ -1312,11 +1330,11 @@ impl SettingsPage {
         widgets::card(ui, view, "Soulseek", |ui, view| {
             let soulseek = self.sources.get().and_then(|sources| sources.soulseek);
             let Some(status) = soulseek else {
-                widgets::muted(ui, view, "Проверяю…");
+                widgets::muted(ui, view, t("Проверяю…"));
                 return;
             };
             if !status.ok {
-                widgets::notice(ui, view, &format!("slskd недоступен: {}", status.error.clone().unwrap_or_default()), true);
+                widgets::notice(ui, view, &tf("slskd недоступен: {}", &[&tm(&status.error.clone().unwrap_or_default())]), true);
                 return;
             }
             let online = status.logged_in == Some(true);
@@ -1325,14 +1343,14 @@ impl SettingsPage {
                 widgets::dot(ui, if online { view.palette.accent } else { DANGER });
                 match (&status.username, online) {
                     (Some(name), true) => {
-                        widgets::label(ui, "Подключён как ", theme::mono(16.0, 400), view.palette.text);
+                        widgets::label(ui, t("Подключён как "), theme::mono(16.0, 400), view.palette.text);
                         widgets::label(ui, name, theme::mono(16.0, 700), view.palette.text);
                     }
                     (Some(name), false) => {
-                        widgets::label(ui, &format!("Не подключён (ник {name})"), theme::mono(16.0, 400), view.palette.text);
+                        widgets::label(ui, &tf("Не подключён (ник {})", &[&name]), theme::mono(16.0, 400), view.palette.text);
                     }
                     _ => {
-                        widgets::label(ui, "Не подключён", theme::mono(16.0, 400), view.palette.text);
+                        widgets::label(ui, t("Не подключён"), theme::mono(16.0, 400), view.palette.text);
                     }
                 }
             });
@@ -1340,91 +1358,91 @@ impl SettingsPage {
             if online && !self.soulseek_editing {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 10.0;
-                    if Button::new(None, "Искать музыку").accent().show(ui, view).clicked() {
+                    if Button::new(None, t("Искать музыку")).accent().show(ui, view).clicked() {
                         view.actions.push(Action::Open(Route::Search(String::new(), SearchTab::Soulseek)));
                     }
-                    if Button::new(None, "Сменить аккаунт").show(ui, view).clicked() {
+                    if Button::new(None, t("Сменить аккаунт")).show(ui, view).clicked() {
                         self.soulseek_editing = true;
                     }
-                    if Button::new(None, "Отключить").show(ui, view).clicked() {
+                    if Button::new(None, t("Отключить")).show(ui, view).clicked() {
                         view.actions.push(Action::Background(Box::new(|api: &Api| {
                             let _: serde_json::Value = api.post("/api/soulseek/disconnect", None)?;
-                            Ok("Soulseek отключён".into())
+                            Ok(t("Soulseek отключён").into())
                         })));
                     }
                 });
                 return;
             }
-            widgets::small(ui, view, "Аккаунт Soulseek создаётся при первом входе: придумайте ник и пароль.");
+            widgets::small(ui, view, t("Аккаунт Soulseek создаётся при первом входе: придумайте ник и пароль."));
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
-                widgets::input(ui, view, &mut self.soulseek_user, "ник", 200.0, true, false);
-                widgets::input(ui, view, &mut self.soulseek_password, "пароль", 200.0, true, true);
+                widgets::input(ui, view, &mut self.soulseek_user, t("ник"), 200.0, true, false);
+                widgets::input(ui, view, &mut self.soulseek_password, t("пароль"), 200.0, true, true);
                 let ready = !self.soulseek_user.trim().is_empty() && !self.soulseek_password.is_empty();
-                if Button::new(None, "Подключиться").accent().enabled(ready).show(ui, view).clicked() {
+                if Button::new(None, t("Подключиться")).accent().enabled(ready).show(ui, view).clicked() {
                     let body = json!({"username": self.soulseek_user.trim(), "password": self.soulseek_password});
                     self.soulseek_editing = false;
                     view.actions.push(Action::Background(Box::new(move |api: &Api| {
                         let _: serde_json::Value = api.post("/api/soulseek/connect", Some(body))?;
-                        Ok("Подключение к Soulseek…".into())
+                        Ok(t("Подключение к Soulseek…").into())
                     })));
                 }
-                if online && Button::new(None, "Отмена").show(ui, view).clicked() {
+                if online && Button::new(None, t("Отмена")).show(ui, view).clicked() {
                     self.soulseek_editing = false;
                 }
             });
         });
 
-        widgets::card(ui, view, "Торренты", |ui, view| {
+        widgets::card(ui, view, t("Торренты"), |ui, view| {
             let Some(torrents) = self.sources.get().map(|sources| sources.qbittorrent) else {
-                widgets::muted(ui, view, "Проверяю…");
+                widgets::muted(ui, view, t("Проверяю…"));
                 return;
             };
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 widgets::dot(ui, if torrents.ok { view.palette.accent } else { DANGER });
-                widgets::label(ui, "Движок ", theme::mono(16.0, 400), view.palette.text);
-                let detail = if torrents.ok { torrents.version.unwrap_or_default() } else { torrents.error.unwrap_or_default() };
+                widgets::label(ui, t("Движок "), theme::mono(16.0, 400), view.palette.text);
+                let detail = if torrents.ok { tm(&torrents.version.unwrap_or_default()) } else { tm(&torrents.error.unwrap_or_default()) };
                 widgets::label(ui, &detail, theme::mono(16.0, 400), view.palette.muted());
             });
         });
 
-        widgets::card(ui, view, "Сервер", |ui, view| {
-            widgets::muted(ui, view, &format!("Сейчас: {} ({})", view.api.base(), if view.backend_embedded { "встроенный" } else { "внешний" }));
+        widgets::card(ui, view, t("Сервер"), |ui, view| {
+            widgets::muted(ui, view, &tf("Сейчас: {} ({})", &[&view.api.base(), &if view.backend_embedded { t("встроенный") } else { t("внешний") }]));
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                if widgets::chip(ui, view, "Встроенный сервер", !self.draft.use_remote).clicked() {
+                if widgets::chip(ui, view, t("Встроенный сервер"), !self.draft.use_remote).clicked() {
                     self.draft.use_remote = false;
                 }
-                if widgets::chip(ui, view, "Удалённый сервер", self.draft.use_remote).clicked() {
+                if widgets::chip(ui, view, t("Удалённый сервер"), self.draft.use_remote).clicked() {
                     self.draft.use_remote = true;
                 }
             });
             ui.add_space(12.0);
             if self.draft.use_remote {
-                setting_row(ui, view, "Адрес сервера", |ui, view| {
+                setting_row(ui, view, t("Адрес сервера"), |ui, view| {
                     widgets::input(ui, view, &mut self.draft.remote_url, "http://192.168.1.10:8765", field_width, true, false);
                 });
                 return;
             }
-            setting_row(ui, view, "Порт", |ui, _| {
+            setting_row(ui, view, t("Порт"), |ui, _| {
                 ui.add(egui::DragValue::new(&mut self.draft.port).range(1024..=65535));
             });
-            switch_row(ui, view, &mut self.draft.lan_access, "Доступ из локальной сети", "Для телефона и других устройств");
-            switch_row(ui, view, &mut self.draft.scan_on_startup, "Сканировать при запуске", "");
-            switch_row(ui, view, &mut self.draft.musicbrainz_enabled, "MusicBrainz", "Сопоставлять альбомы с базой MusicBrainz");
+            switch_row(ui, view, &mut self.draft.lan_access, t("Доступ из локальной сети"), t("Для телефона и других устройств"));
+            switch_row(ui, view, &mut self.draft.scan_on_startup, t("Сканировать при запуске"), "");
+            switch_row(ui, view, &mut self.draft.musicbrainz_enabled, "MusicBrainz", t("Сопоставлять альбомы с базой MusicBrainz"));
         });
 
-        widgets::card(ui, view, "Приложение", |ui, view| {
-            switch_row(ui, view, &mut self.draft.close_to_tray, "Сворачивать в трей", "Закрытие окна не останавливает музыку");
-            switch_row(ui, view, &mut self.draft.start_hidden, "Запускать свёрнутым", "");
+        widgets::card(ui, view, t("Приложение"), |ui, view| {
+            switch_row(ui, view, &mut self.draft.close_to_tray, t("Сворачивать в трей"), t("Закрытие окна не останавливает музыку"));
+            switch_row(ui, view, &mut self.draft.start_hidden, t("Запускать свёрнутым"), "");
             let mut autostart = self.autostart;
-            if switch_row(ui, view, &mut autostart, "Запускать вместе с системой", "") {
+            if switch_row(ui, view, &mut autostart, t("Запускать вместе с системой"), "") {
                 match crate::shell::set_autostart(autostart) {
                     Ok(()) => self.autostart = autostart,
-                    Err(error) => view.actions.push(Action::Toast(format!("Автозапуск: {error}"))),
+                    Err(error) => view.actions.push(Action::Toast(tf("Автозапуск: {}", &[&error]))),
                 }
             }
         });
@@ -1434,20 +1452,20 @@ impl SettingsPage {
         let restart = self.draft.needs_restart(view.running);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
-            if changed && Button::new(Some("check"), "Сохранить").accent().show(ui, view).clicked() {
+            if changed && Button::new(Some("check"), t("Сохранить")).accent().show(ui, view).clicked() {
                 *view.config = self.draft.clone();
                 match view.config.save() {
-                    Ok(()) => view.actions.push(Action::Toast("Настройки сохранены".into())),
-                    Err(error) => view.actions.push(Action::Toast(format!("Не удалось сохранить: {error}"))),
+                    Ok(()) => view.actions.push(Action::Toast(t("Настройки сохранены").into())),
+                    Err(error) => view.actions.push(Action::Toast(tf("Не удалось сохранить: {}", &[&error]))),
                 }
             }
             if !changed && view.config.needs_restart(view.running) {
-                widgets::muted(ui, view, "Изменения сервера применятся после перезапуска.");
-                if Button::new(Some("repeat"), "Перезапустить").accent().show(ui, view).clicked() {
+                widgets::muted(ui, view, t("Изменения сервера применятся после перезапуска."));
+                if Button::new(Some("repeat"), t("Перезапустить")).accent().show(ui, view).clicked() {
                     view.actions.push(Action::Restart);
                 }
             } else if changed && restart {
-                widgets::muted(ui, view, "потребуется перезапуск");
+                widgets::muted(ui, view, t("потребуется перезапуск"));
             }
         });
         ui.add_space(30.0);

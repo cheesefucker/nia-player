@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import type { SoulseekStatus } from '../api'
+import { t, tf, tm } from '../i18n'
 
 export function SoulseekSettings() {
   const [status, setStatus] = useState<SoulseekStatus | null>(null)
@@ -63,19 +64,19 @@ export function SoulseekSettings() {
     <section className="card">
       <h2>Soulseek</h2>
 
-      {status && !status.ok && <p className="notice notice--error">slskd недоступен: {status.error}</p>}
+      {status && !status.ok && <p className="notice notice--error">{tf('slskd недоступен: {}', tm(status.error))}</p>}
 
       {status?.ok && (
         <p className="source-status">
           <span className={`dot ${online ? 'dot--ok' : 'dot--bad'}`} />
           {online ? (
             <>
-              Подключён как <strong>{status.username}</strong>
+              {t('Подключён как ')}<strong>{status.username}</strong>
             </>
           ) : status.username ? (
-            <>Не подключён (ник {status.username})</>
+            <>{tf('Не подключён (ник {})', status.username)}</>
           ) : (
-            'Не подключён'
+            t('Не подключён')
           )}
         </p>
       )}
@@ -83,13 +84,13 @@ export function SoulseekSettings() {
       {online && !editing && (
         <div className="actions">
           <Link to="/" className="button button--accent">
-            Искать музыку
+            {t('Искать музыку')}
           </Link>
           <button className="button" onClick={() => setEditing(true)} disabled={busy}>
-            Сменить аккаунт
+            {t('Сменить аккаунт')}
           </button>
           <button className="button" onClick={disconnect} disabled={busy}>
-            Отключить
+            {t('Отключить')}
           </button>
         </div>
       )}
@@ -97,12 +98,11 @@ export function SoulseekSettings() {
       {showForm && (
         <form className="soulseek-form" onSubmit={connect}>
           <p className="muted small">
-            Отдельная регистрация не нужна: если такого ника ещё нет в Soulseek, аккаунт создастся при первом входе с этим
-            паролем. Не используй пароль от других сервисов. Пароль хранится только на этом компе, в конфиге slskd.
+            {t('Отдельная регистрация не нужна: если такого ника ещё нет в Soulseek, аккаунт создастся при первом входе с этим паролем. Не используй пароль от других сервисов. Пароль хранится только на этом компе, в конфиге slskd.')}
           </p>
           <input
             className="input"
-            placeholder="Ник"
+            placeholder={t('Ник')}
             autoComplete="username"
             value={username}
             maxLength={30}
@@ -111,25 +111,25 @@ export function SoulseekSettings() {
           <input
             className="input"
             type="password"
-            placeholder="Пароль"
+            placeholder={t('Пароль')}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
           <div className="actions actions--tight">
             <button className="button button--accent" type="submit" disabled={busy || !username.trim() || !password}>
-              {busy ? 'Подключаюсь…' : 'Подключить'}
+              {busy ? t('Подключаюсь…') : t('Подключить')}
             </button>
             {editing && (
               <button className="button" type="button" onClick={() => setEditing(false)} disabled={busy}>
-                Отмена
+                {t('Отмена')}
               </button>
             )}
           </div>
         </form>
       )}
 
-      {error && <p className="notice notice--error">{error}</p>}
+      {error && <p className="notice notice--error">{tm(error)}</p>}
     </section>
   )
 }

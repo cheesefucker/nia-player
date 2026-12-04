@@ -57,6 +57,8 @@ import ru.ponos.music.ui.theme.OnAccent
 import ru.ponos.music.ui.theme.Surface1
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
 
 private const val SEARCH_DELAY_MS = 900L
 private const val POLL_MS = 1500L
@@ -117,7 +119,7 @@ fun SoulseekSearch(query: String, active: Boolean) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "ошибка"
+            error = e.message ?: tr("ошибка")
         } finally {
             running = false
         }
@@ -132,9 +134,10 @@ fun SoulseekSearch(query: String, active: Boolean) {
                 val message = error
                 val summary = when {
                     message != null -> message
-                    query.length < MIN_QUERY -> "Введи артиста и альбом — ищу папки у пользователей Soulseek."
-                    result == null -> "Ищу в Soulseek…"
-                    else -> "${if (result.complete) "Нашлось" else "Ищу… нашлось"} ${result.results.size} папок · ответили ${result.response_count}"
+                    query.length < MIN_QUERY -> tr("Введи артиста и альбом — ищу папки у пользователей Soulseek.")
+                    result == null -> tr("Ищу в Soulseek…")
+                    result.complete -> trf(tr("Нашлось {} папок · ответили {}"), result.results.size, result.response_count)
+                    else -> trf(tr("Ищу… нашлось {} папок · ответили {}"), result.results.size, result.response_count)
                 }
                 Text(summary, color = if (message != null) Danger else TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
             }
@@ -177,7 +180,7 @@ private fun CandidateCard(candidate: SoulseekCandidate, inLibrary: Boolean, queu
                 Text(
                     listOfNotNull(
                         candidate.parent.ifBlank { null },
-                        "${candidate.track_count} тр.",
+                        trf("{} тр.", candidate.track_count),
                         formatBytes(candidate.size),
                         if (candidate.duration > 0) longDuration(candidate.duration) else null,
                     ).joinToString(" · "),
@@ -199,10 +202,10 @@ private fun CandidateCard(candidate: SoulseekCandidate, inLibrary: Boolean, queu
         ) {
             Tag(candidateQuality(candidate), candidate.format.lowercase() in losslessFormats)
             if (inLibrary) {
-                Tag("уже есть", true)
+                Tag(tr("уже есть"), true)
             }
-            Tag(if (candidate.free_slot) "слот свободен" else "очередь ${candidate.queue_length}", false, dim = !candidate.free_slot)
-            Tag("${formatBytes(candidate.upload_speed.toLong())}/с", false, dim = true)
+            Tag(if (candidate.free_slot) tr("слот свободен") else trf("очередь {}", candidate.queue_length), false, dim = !candidate.free_slot)
+            Tag(trf("{}/с", formatBytes(candidate.upload_speed.toLong())), false, dim = true)
         }
         if (expanded) {
             Text(candidate.username, color = TextFaint, fontSize = 12.sp, fontFamily = MonoFont, modifier = Modifier.padding(top = 8.dp))

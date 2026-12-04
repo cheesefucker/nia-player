@@ -13,6 +13,7 @@ object AppSettings {
     private const val KEY_LAST_PULL = "last_pull"
     private const val KEY_LAST_PUSH = "last_push"
     private const val KEY_STYLIZED_COVERS = "ponos.stylizedCovers"
+    private const val KEY_LANGUAGE = "ponos.language"
 
     private const val KEY_SLSK_USER = "slsk_user"
     private const val KEY_SLSK_PASSWORD = "slsk_password"
@@ -40,8 +41,17 @@ object AppSettings {
     fun init(context: Context) {
         if (!::prefs.isInitialized) {
             prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            ru.ponos.music.i18n.I18n.apply(language)
         }
     }
+
+    /** A language code, or empty for the system language. */
+    var language: String
+        get() = prefs.getString(KEY_LANGUAGE, "") ?: ""
+        set(value) {
+            prefs.edit().putString(KEY_LANGUAGE, value).apply()
+            ru.ponos.music.i18n.I18n.apply(value)
+        }
 
     var serverUrl: String
         get() = prefs.getString(KEY_SERVER, DEFAULT_SERVER) ?: DEFAULT_SERVER

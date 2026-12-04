@@ -2,10 +2,11 @@ import { Link } from 'react-router-dom'
 import { remoteImage } from '../api'
 import type { YtmAlbumCard, YtmArtistCard } from '../api'
 import { Cover } from './Cover'
+import { t } from '../i18n'
 
 export const TYPE_LABELS: Record<string, string> = {
-  Album: 'Альбом',
-  Single: 'Сингл',
+  Album: t('Альбом'),
+  Single: t('Сингл'),
   EP: 'EP',
 }
 

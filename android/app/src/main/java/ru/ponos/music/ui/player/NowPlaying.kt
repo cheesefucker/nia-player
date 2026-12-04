@@ -64,6 +64,7 @@ import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.Surface
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
+import ru.ponos.music.i18n.trf
 
 private const val MOBILE_SPECTRUM_COUNT = 12
 private const val MOBILE_SPECTRUM_MAX_HEIGHT = 0.5f
@@ -345,7 +346,7 @@ fun QueuePanel(onClose: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Очередь · ${state.items.size}",
+                text = trf("Очередь · {}", state.items.size),
                 color = TextPrimary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
