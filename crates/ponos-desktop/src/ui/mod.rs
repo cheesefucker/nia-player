@@ -620,7 +620,7 @@ impl<'a> PonosApp<'a> {
                     self.shared.show_queue = !self.shared.show_queue;
                     self.queue_scroll = true;
                 }
-                let labels = [("original", "Оригинал"), ("high", "Opus 256"), ("low", "Opus 128")];
+                let labels = [("original", "Оригинал"), ("high", "Opus 160"), ("low", "Opus 64")];
                 let selected = labels.iter().find(|(key, _)| *key == quality).map(|(_, label)| *label).unwrap_or("Оригинал");
                 egui::ComboBox::from_id_salt("quality").selected_text(selected).width(96.0).show_ui(&mut right_ui, |ui| {
                     for (key, label) in labels {

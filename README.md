@@ -1,14 +1,18 @@
 # ponos-music
 
-Личная музыкальная библиотека в трёх слоях: API-сервер стриминга, веб-интерфейс для ПК (PWA) и нативное Android-приложение.
+Личная музыкальная библиотека: API-сервер стриминга на Rust, нативное десктоп-приложение (Linux, Windows), веб-интерфейс (PWA) и нативное Android-приложение.
 
-## Трёхслойная архитектура
+## Архитектура
 
-- **Бэкенд** (`backend/`) — чистый API-сервер (FastAPI): стриминг музыки, загрузки (qBittorrent / Soulseek), YouTube Music, поиск, синхронизация с Android. Веб-интерфейс отдаётся только при `serve_frontend: true` в конфиге (`PONOS_SERVE_FRONTEND=0` → сервер только API, SPA не монтируется).
-- **Веб ПК** (`frontend/`) — React 19 + Vite, без изменений: поиск, альбомы, артисты, плеер с очередью, загрузки, каталог YouTube Music, Soulseek, PWA.
+- **Сервер** (`crates/ponos-server`, Rust + axum) — API-сервер: стриминг с Range, нарезка CUE, перекодирование в Opus, загрузки (qBittorrent / Soulseek / YouTube), каталог YouTube Music, поиск, синхронизация с Android. Веб-интерфейс отдаётся только при `PONOS_SERVE_FRONTEND=1` (по умолчанию в Docker включено).
+- **Ядро** (`crates/ponos-core`) — сканер и сборка библиотеки, теги (lofty), обложки, MusicBrainz, фото артистов (Deezer), клиент YouTube Music (InnerTube), источники загрузок. Используется и сервером, и десктопом.
+- **Десктоп** (`crates/ponos-desktop`, Rust + egui) — нативное приложение для Linux и Windows: встроенный сервер (или подключение к удалённому), плеер ffmpeg → cpal с очередью и спектром, цвета по обложке, трей, MPRIS, автозапуск.
+- **Веб ПК** (`frontend/`) — React 19 + Vite: поиск, альбомы, артисты, плеер с очередью, загрузки, каталог YouTube Music, Soulseek, PWA.
 - **Android** (`android/`) — нативное приложение (Kotlin + Jetpack Compose, без WebView) как визуальная копия веб-интерфейса: локальная библиотека на телефоне, опциональное соединение с сервером для стриминга и синхронизации с архивом ПК.
 
-## Запуск
+API и схема `ponos.db` совпадают с прежним Python-бэкендом, поэтому Android и веб работают без изменений.
+
+## Запуск сервера в Docker
 
 ```bash
 docker compose up -d --build
@@ -23,10 +27,37 @@ docker compose up -d --build
 
 Состояние API-режима: `PONOS_SERVE_FRONTEND=0` — сервер отдаёт только `/api/*` (Android и любые другие клиенты).
 
+## Десктоп-приложение
+
+Одно приложение `ponos`: окно плеера + встроенный сервер (порт 8765, при желании доступен телефону в локальной сети). Закрытие окна сворачивает в трей — музыка играет дальше, сервер работает. Если порт уже занят сервером ponos (например, из Docker), приложение подключается к нему. В настройках можно указать удалённый сервер.
+
+- Экраны: главная с поиском (библиотека / YouTube / Soulseek), альбомы, артисты, страницы альбома и артиста (популярное, MusicBrainz, «нет в библиотеке»), каталог YouTube Music, загрузки (magnet и .torrent), настройки, «сейчас играет» со спектром.
+- Плеер: очередь (сохраняется между запусками), перемешивание, повтор, качество (оригинал / Opus), радио по треку, скачивание YouTube-треков.
+- Горячие клавиши: пробел — пауза, Ctrl+F или `/` — поиск, Alt+← / Alt+→ или боковые кнопки мыши — назад / вперёд, Ctrl+← / Ctrl+→ — трек назад / вперёд.
+- Управление из командной строки (для хоткеев оконного менеджера): `ponos --toggle`, `--next`, `--previous`, `--show`, `--quit`, `--open albums|artists|downloads|settings|now|album:ID|artist:ID|search:текст|youtube:текст`, `--play album:ID|artist:ID`.
+- Linux: MPRIS (`playerctl`, медиаклавиши, виджеты панели), трей через StatusNotifierItem, `--hidden` для автозапуска в трей.
+- Настройки и база: Linux — `~/.config/ponos/desktop.json`, `~/.local/share/ponos/`; Windows — `%APPDATA%\ponos\`.
+
+### Установка
+
+Linux (нужны `ffmpeg`, `yt-dlp`, желательно `deno`):
+
+```bash
+packaging/linux/install.sh              # сборка из исходников в ~/.local
+packaging/linux/install.sh --autostart  # плюс автозапуск в трей
+packaging/linux/build.sh                # архив dist/ponos-<версия>-linux-x86_64.tar.gz
+```
+
+Arch Linux: `packaging/linux/PKGBUILD` (`makepkg -si`). Debian/Ubuntu: `cargo deb -p ponos-desktop` (метаданные в `crates/ponos-desktop/Cargo.toml`). Только сервер без окна: `systemctl --user enable --now ponos-server` (юнит `packaging/linux/ponos-server.service`, переменные в `~/.config/ponos/server.env`).
+
+Windows: `packaging/windows/build.sh` кросс-компилирует в Docker (mingw) и собирает установщик NSIS `dist/ponos-setup-<версия>.exe` с ffmpeg, yt-dlp и deno внутри. Установщик ставит в профиль пользователя без прав администратора, создаёт ярлыки и по желанию автозапуск в трей.
+
+Релизы: тег `v*` запускает `.github/workflows/desktop.yml` — Linux-архив, `.deb` и Windows-установщик прикрепляются к GitHub Release.
+
 ## Источники
 
 - **RuTracker** — полуавтомат: magnet / .torrent через страницу «Загрузки» или «Поделиться» на Android → qBittorrent (`ponos-qbittorrent`, WebUI только на 127.0.0.1:8766) → хардлинки в библиотеку, раздача продолжается.
-- **YouTube Music** — радио по треку (ytmusicapi): похожие треки, которые уже есть в библиотеке, играют локально, остальные стримятся с YouTube через yt-dlp (прокси через сервер, клиент `visionos`). Кнопка «скачать» сохраняет трек в `music/YouTube/<артист>/` в Opus с тегами и обложкой.
+- **YouTube Music** — радио по треку (собственный клиент InnerTube): похожие треки, которые уже есть в библиотеке, играют локально, остальные стримятся с YouTube через yt-dlp (прокси через сервер, клиент `visionos`). Кнопка «скачать» сохраняет трек в `music/YouTube/<артист>/` в Opus с тегами и обложкой.
 - **Каталог YouTube Music** — поиск артистов и альбомов, страница артиста (популярное, альбомы, синглы, похожие), страница альбома с отметкой «уже в библиотеке», скачивание альбома целиком в `music/YouTube/<артист>/<год - альбом>/NN - трек.opus`. Картинки проксируются и кэшируются в `data/cache/images`.
 - **Soulseek** — slskd (`ponos-slskd`, 127.0.0.1:5030): поиск и загрузка прямо из поиска ponos, скачанное переносится в библиотеку.
 
@@ -42,25 +73,29 @@ docker compose up -d --build
 ## Разработка
 
 ```bash
-cd backend && PONOS_DATA_DIR=../data uv run uvicorn app.main:app --reload --port 8765
-cd frontend && npm run dev
+PONOS_DATA_DIR=data cargo run -p ponos-server   # API на :8765
+cargo run -p ponos-desktop                      # десктоп
+cd frontend && npm run dev                      # веб, Vite проксирует /api на :8765
+cargo test --workspace
 ```
-
-Vite проксирует `/api` на бэкенд.
 
 ## Библиотека
 
-Сканер (`scanner.py`) хранит «сырые» теги треков, а `library_build.py` пересобирает из них артистов, альбомы, издания и дубли:
+Сканер (`scanner.rs`) хранит «сырые» теги треков, а `library_build.rs` пересобирает из них артистов, альбомы, издания и дубли:
 - совместные релизы («JEEMBO, BATO», «A & B», «feat.») разбиваются на отдельных артистов, фиты из названий треков попадают в «Участвует в»;
 - издания одного альбома (ремастеры, deluxe, разные источники) группируются в одну карточку с переключателем;
 - одинаковые треки разных изданий склеиваются, в списках остаётся лучшая версия (lossless > lossy);
-- `musicbrainz.py` в фоне сверяет альбомы с MusicBrainz (1 запрос/1.6 с), результаты в таблице `mb_cache`.
+- `musicbrainz.rs` в фоне сверяет альбомы с MusicBrainz (1 запрос/1.6 с), результаты в таблице `mb_cache`.
 
 ## Устройство
 
-- `backend/app/scanner.py` — сканирование папки: теги (mutagen), группировка альбомов по папке, CUE-образы, исправление cp1251-кракозябр
-- `backend/app/api/stream.py` — стриминг с Range, нарезка CUE-треков в кэш, перекодирование в Opus
-- `backend/app/api/sync.py` — API синхронизации с Android: манифест библиотеки, файлы и обложки, загрузка/удаление треков, скан
-- `backend/app/downloads.py` + `backend/app/sources/` — очередь загрузок, синхронизация с qBittorrent и slskd, импорт
-- `frontend/src/player/PlayerContext.tsx` — плеер, очередь, Media Session (управление с экрана блокировки)
+- `crates/ponos-core/src/scanner.rs` — сканирование папки: теги (lofty + запасной разбор битых ID3), CUE-образы, исправление cp1251-кракозябр
+- `crates/ponos-core/src/library_build.rs` — артисты, альбомы, издания, дубли
+- `crates/ponos-core/src/ytmusic.rs` — клиент YouTube Music (InnerTube): поиск, артист, альбом, плейлисты, радио
+- `crates/ponos-core/src/downloads.rs` + `crates/ponos-core/src/sources/` — очередь загрузок, qBittorrent, slskd, yt-dlp, импорт
+- `crates/ponos-server/src/stream.rs` — стриминг с Range, нарезка CUE-треков в кэш, перекодирование в Opus
+- `crates/ponos-server/src/sync.rs` — API синхронизации с Android: манифест библиотеки, файлы и обложки, загрузка/удаление треков, скан
+- `crates/ponos-desktop/src/player.rs` — плеер десктопа: ffmpeg → PCM → cpal, очередь, перемотка, сохранение состояния
+- `crates/ponos-desktop/src/ui/` — интерфейс egui, `shell.rs` — встроенный сервер, единственный экземпляр, автозапуск, `tray.rs`, `mpris.rs`
+- `frontend/src/player/PlayerContext.tsx` — веб-плеер, очередь, Media Session (управление с экрана блокировки)
 - `android/app/src/main/java/ru/ponos/music/` — Android-приложение: `App.kt` (навигация, плеер-коннектор), `data/` (API-клиент, локальная БД, настройки, синхронизация), `player/` (ExoPlayer), `ui/` (экраны)
