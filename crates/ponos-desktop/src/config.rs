@@ -23,6 +23,7 @@ pub struct DesktopConfig {
     pub close_to_tray: bool,
     pub start_hidden: bool,
     pub cover_theme: bool,
+    pub show_queue: bool,
 }
 
 impl Default for DesktopConfig {
@@ -46,6 +47,7 @@ impl Default for DesktopConfig {
             close_to_tray: true,
             start_hidden: false,
             cover_theme: true,
+            show_queue: false,
         }
     }
 }

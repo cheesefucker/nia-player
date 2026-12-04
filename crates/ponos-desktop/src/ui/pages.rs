@@ -1101,6 +1101,7 @@ impl SettingsPage {
     }
 
     fn show(&mut self, ui: &mut Ui, view: &mut View) {
+        self.draft.show_queue = view.config.show_queue;
         let busy = self.scan.get().is_some_and(|scan| scan.running) || self.musicbrainz.get().is_some_and(|mb| mb.running);
         let interval = if busy { Duration::from_secs(1) } else { Duration::from_secs(5) };
         if self.polled.elapsed() > interval && !self.scan.is_loading() {

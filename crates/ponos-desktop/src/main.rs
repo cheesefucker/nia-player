@@ -73,6 +73,7 @@ fn main() {
         show_queue: false,
         size: egui::Vec2::ZERO,
     };
+    shared.show_queue = shared.config.show_queue;
     if let Some(command) = command
         && let Some(route) = command.strip_prefix("open ").and_then(ui::parse_route)
     {

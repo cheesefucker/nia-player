@@ -229,6 +229,15 @@ impl<'a> PonosApp<'a> {
         }
     }
 
+    fn toggle_queue(&mut self, visible: bool) {
+        self.shared.show_queue = visible;
+        self.queue_scroll = true;
+        self.shared.config.show_queue = visible;
+        if let Err(error) = self.shared.config.save() {
+            log::warn!("config save: {error}");
+        }
+    }
+
     fn toast(&mut self, message: impl Into<String>) {
         let message = message.into();
         if !message.is_empty() {
@@ -676,8 +685,7 @@ impl<'a> PonosApp<'a> {
                     player.set_volume(if volume > 0.001 { 0.0 } else { 0.8 });
                 }
                 if bar_button(&mut right_ui, &view, icons::QUEUE, self.shared.show_queue).on_hover_text("Очередь").clicked() {
-                    self.shared.show_queue = !self.shared.show_queue;
-                    self.queue_scroll = true;
+                    self.toggle_queue(!self.shared.show_queue);
                 }
                 let labels = [("original", "Оригинал"), ("high", "Opus 160"), ("low", "Opus 64")];
                 let selected = labels.iter().find(|(key, _)| *key == quality).map(|(_, label)| *label).unwrap_or("Оригинал");
@@ -717,7 +725,7 @@ impl<'a> PonosApp<'a> {
                     ui.label(RichText::new(format!("Очередь · {}", queue.len())).font(theme::display(16.0)));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if bar_button(ui, &colors, icons::X, false).clicked() {
-                            self.shared.show_queue = false;
+                            self.toggle_queue(false);
                         }
                         if bar_button(ui, &colors, icons::TRASH, false).on_hover_text("Очистить следующие").clicked() {
                             player.clear_upcoming();
@@ -738,7 +746,9 @@ impl<'a> PonosApp<'a> {
                         let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), row), Sense::click());
                         let current = Some(position) == index;
                         let past = index.is_some_and(|index| position < index);
-                        if response.hovered() {
+                        if current {
+                            ui.painter().rect_filled(rect, CornerRadius::same(8), palette.surface0);
+                        } else if response.hovered() {
                             ui.painter().rect_filled(rect, CornerRadius::same(8), palette.surface0.gamma_multiply(0.7));
                         }
                         let cover = Rect::from_min_size(pos2(rect.left() + 4.0, rect.center().y - 18.0), Vec2::splat(36.0));
