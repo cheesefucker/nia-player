@@ -70,6 +70,8 @@ private class AlbumPage(
     val more: List<AlbumEntry>,
     val moreArtist: String?,
     val local: Boolean = false,
+    val remoteTrackIds: List<Long> = emptyList(),
+    val pulledCount: Int = 0,
 )
 
 @Composable
@@ -127,7 +129,10 @@ private fun AlbumContent(page: AlbumPage) {
                 } else {
                     null
                 },
-                actions = { PlayActions(page.items) },
+                actions = {
+                    PlayActions(page.items)
+                    PhoneCopyActions(page)
+                },
             )
         }
         trackItems(page.items, keyPrefix = "album")
@@ -184,6 +189,51 @@ private fun AlbumMeta(page: AlbumPage) {
     )
 }
 
+@Composable
+private fun PhoneCopyActions(page: AlbumPage) {
+    if (page.local) {
+        if (page.pulledCount > 0) {
+            ru.ponos.music.ui.library.PonosButton(tr("Удалить с телефона"), "trash") {
+                ru.ponos.music.data.sync.AlbumDownloads.removeLocalAlbum(page.currentId) { App.pop() }
+            }
+        }
+        return
+    }
+    if (page.remoteTrackIds.isEmpty()) {
+        return
+    }
+    val changed = ru.ponos.music.data.sync.AlbumDownloads.changed.intValue
+    val state = ru.ponos.music.data.sync.AlbumDownloads.states[page.currentId]
+    val onPhone by produceState(-1, page.currentId, changed) {
+        value = withContext(Dispatchers.IO) { App.db.downloadedPcTracks(page.remoteTrackIds).size }
+    }
+    val total = page.remoteTrackIds.size
+    val progress = state?.progress
+    when {
+        state != null && state.error == null -> {
+            val label = if (progress == null) tr("В очереди…") else trf("Скачиваю {} / {}", progress.current, progress.total)
+            ru.ponos.music.ui.library.PonosButton(label, "download", enabled = false) {}
+        }
+        onPhone < 0 -> {}
+        onPhone >= total -> {
+            ru.ponos.music.ui.library.PonosButton(tr("На телефоне"), "check", enabled = false) {}
+            ru.ponos.music.ui.library.PonosButton(tr("Удалить с телефона"), "trash") {
+                ru.ponos.music.data.sync.AlbumDownloads.removeRemoteAlbum(page.remoteTrackIds)
+            }
+        }
+        else -> {
+            val label = if (onPhone > 0) trf("Докачать на телефон ({} из {})", onPhone, total) else tr("Скачать на телефон")
+            ru.ponos.music.ui.library.PonosButton(label, "download") {
+                ru.ponos.music.data.sync.AlbumDownloads.download(page.currentId)
+            }
+        }
+    }
+    val error = state?.error
+    if (error != null) {
+        Text(error, color = ru.ponos.music.ui.theme.Danger, fontSize = 13.sp, fontFamily = MonoFont)
+    }
+}
+
 fun longDuration(seconds: Double): String {
     val hours = (seconds / 3600).toInt()
     val minutes = Math.round((seconds % 3600) / 60).toInt()
@@ -232,6 +282,7 @@ private fun loadLocal(target: NavTarget.Album): AlbumPage {
         more = more,
         moreArtist = artists.firstOrNull()?.second,
         local = true,
+        pulledCount = App.db.pulledTracksOfAlbum(target.id).size,
     )
 }
 
@@ -262,5 +313,6 @@ private fun loadRemote(target: NavTarget.Album): AlbumPage {
         currentId = detail.id,
         more = artist?.albums?.filter { it.id != detail.id }?.map { AlbumEntry.fromRemote(it) } ?: emptyList(),
         moreArtist = artist?.name,
+        remoteTrackIds = detail.tracks.filter { it.source == null && it.video_id == null }.map { it.id },
     )
 }

@@ -1,38 +1,24 @@
 package ru.ponos.music.ui.screens
 
 import ru.ponos.music.ui.library.screenPadding
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import ru.ponos.music.App
 import ru.ponos.music.data.AppSettings
+import ru.ponos.music.data.ServerStatus
 import ru.ponos.music.data.api.Api
-import ru.ponos.music.data.sync.SyncManager
-import ru.ponos.music.data.sync.SyncProgress
+import ru.ponos.music.data.sync.AlbumDownloads
+import ru.ponos.music.data.sync.AutoUpload
+import ru.ponos.music.ui.components.ProgressLine
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -42,85 +28,28 @@ import ru.ponos.music.i18n.trf
 @Composable
 fun SyncScreen() {
     val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf<SyncProgress?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    var refreshTick by remember { mutableStateOf(0) }
+    val online by ServerStatus.online
+    val progress by AutoUpload.progress
+    val uploadMessage by AutoUpload.message
+    val pending = AutoUpload.pending.intValue
+    val downloads = AlbumDownloads.states
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { AutoUpload.refreshPending() }
+    }
 
     fun fmt(ts: Long): String =
         if (ts <= 0) tr("ещё не было") else SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT).format(Date(ts))
 
-    fun onProgress(p: SyncProgress) {
-        progress = p
-    }
-
-    fun pull() {
-        if (busy) return
-        busy = true
-        message = null
-        progress = null
-        scope.launch {
-            try {
-                val result = withContext(Dispatchers.IO) {
-                    SyncManager.pull(App.context, App.db, ::onProgress)
-                }
-                AppSettings.lastPull = System.currentTimeMillis()
-                App.libraryTick.value++
-                message = buildString {
-                    append(trf(tr("С ПК получено: {} новых, {} обновлённых треков, {} обложек."), result.tracksDownloaded, result.tracksUpdated, result.coversDownloaded))
-                    if (result.errors.isNotEmpty()) {
-                        append("\n").append(trf(tr("Ошибок: {}"), result.errors.size))
-                    }
-                }
-            } catch (e: Exception) {
-                message = trf("Ошибка: {}", e.message)
-            } finally {
-                busy = false
-                progress = null
-                refreshTick++
-            }
-        }
-    }
-
-    fun push() {
-        if (busy) return
-        busy = true
-        message = null
-        progress = null
-        scope.launch {
-            try {
-                val result = withContext(Dispatchers.IO) {
-                    SyncManager.push(App.context, App.db, ::onProgress)
-                }
-                AppSettings.lastPush = System.currentTimeMillis()
-                message = buildString {
-                    append(trf(tr("На ПК отправлено: {}"), result.pushed))
-                    if (result.errors.isNotEmpty()) {
-                        append("\n").append(trf(tr("Ошибок: {}"), result.errors.size))
-                    }
-                }
-            } catch (e: Exception) {
-                message = trf("Ошибка: {}", e.message)
-            } finally {
-                busy = false
-                progress = null
-                refreshTick++
-            }
-        }
-    }
-
     fun scan() {
-        if (busy) return
-        busy = true
         message = tr("Запуск сканирования библиотеки на ПК…")
         scope.launch {
-            try {
+            message = try {
                 withContext(Dispatchers.IO) { Api.startScan(full = false) }
-                message = tr("Сканирование запущено на ПК.")
+                tr("Сканирование запущено на ПК.")
             } catch (e: Exception) {
-                message = trf("Ошибка: {}", e.message)
-            } finally {
-                busy = false
+                trf("Ошибка: {}", e.message)
             }
         }
     }
@@ -129,38 +58,54 @@ fun SyncScreen() {
         item { ru.ponos.music.ui.library.BackBar() }
         item { PageTitle(tr("Синхронизация"), null) }
         item {
-            SettingsCard(tr("Библиотека ПК")) {
+            SettingsCard(tr("Телефон → ПК")) {
                 Muted(trf("Сервер: {}", AppSettings.serverUrl))
-                ru.ponos.music.ui.library.PonosButton(tr("Скачать библиотеку ПК на телефон"), "download", accent = true, enabled = !busy) { pull() }
-                ru.ponos.music.ui.library.PonosButton(tr("Отправить треки с телефона на ПК"), "up", enabled = !busy) { push() }
-                ru.ponos.music.ui.library.PonosButton(tr("Сканировать библиотеку на ПК"), "sync", enabled = !busy) { scan() }
-                if (busy) {
-                    val p = progress
-                    if (p != null && p.total > 0) {
-                        androidx.compose.foundation.layout.Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
-                                .background(ru.ponos.music.ui.theme.Surface1),
-                        ) {
-                            androidx.compose.foundation.layout.Box(
-                                Modifier
-                                    .fillMaxWidth(p.fraction().toFloat().coerceIn(0f, 1f))
-                                    .height(4.dp)
-                                    .background(ru.ponos.music.ui.theme.Accent),
-                            )
+                Muted(if (online) tr("Сервер доступен") else tr("Сервер недоступен"), if (online) ru.ponos.music.ui.theme.Accent else ru.ponos.music.ui.theme.Danger)
+                Muted(
+                    when {
+                        !AppSettings.autoUpload -> tr("Автоотправка выключена в настройках.")
+                        AppSettings.uploadWifiOnly -> tr("Музыка с телефона уходит на ПК сама, когда есть Wi‑Fi и сервер доступен.")
+                        else -> tr("Музыка с телефона уходит на ПК сама, когда сервер доступен.")
+                    },
+                )
+                val current = progress
+                if (current != null) {
+                    ProgressLine(current.fraction())
+                    Muted(trf("Отправляю {} из {}: {}", current.current, current.total, current.message), ru.ponos.music.ui.theme.TextPrimary)
+                } else {
+                    Muted(if (pending > 0) trf("Ждут отправки: {}", pending) else tr("Всё уже на ПК"), ru.ponos.music.ui.theme.TextPrimary)
+                }
+                uploadMessage?.let { Muted(it) }
+                ru.ponos.music.ui.library.PonosButton(tr("Отправить сейчас"), "up", accent = true, enabled = current == null && pending > 0) {
+                    AutoUpload.trigger(force = true)
+                }
+                Muted(trf("Последняя отправка: {}", fmt(AppSettings.lastPush)))
+            }
+        }
+        item {
+            SettingsCard(tr("ПК → телефон")) {
+                Muted(tr("Откройте альбом с ПК и нажмите «Скачать на телефон» — он будет играть без сети. Там же его можно удалить с телефона."))
+                val active = downloads.entries.toList()
+                if (active.isEmpty()) {
+                    Muted(trf("Последнее скачивание: {}", fmt(AppSettings.lastPull)))
+                }
+                for ((_, state) in active) {
+                    val step = state.progress
+                    when {
+                        state.error != null -> Muted(state.error, ru.ponos.music.ui.theme.Danger)
+                        step == null -> Muted(tr("В очереди…"))
+                        else -> {
+                            ProgressLine(step.fraction())
+                            Muted("${step.current}/${step.total} ${step.message}", ru.ponos.music.ui.theme.TextPrimary)
                         }
-                        Muted("${p.current}/${p.total} ${p.message}")
-                    } else {
-                        Muted(message ?: tr("Выполняется…"))
                     }
                 }
-                val note = message
-                if (note != null && !busy) {
-                    Muted(note, ru.ponos.music.ui.theme.TextPrimary)
-                }
-                Muted(trf("Последняя загрузка: {}\nПоследняя отправка: {}", fmt(AppSettings.lastPull), fmt(AppSettings.lastPush)))
+            }
+        }
+        item {
+            SettingsCard(tr("Библиотека ПК")) {
+                ru.ponos.music.ui.library.PonosButton(tr("Сканировать библиотеку на ПК"), "sync", enabled = online) { scan() }
+                message?.let { Muted(it, ru.ponos.music.ui.theme.TextPrimary) }
             }
         }
     }

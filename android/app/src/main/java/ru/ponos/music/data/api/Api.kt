@@ -314,6 +314,7 @@ object Api {
         album: String,
         year: Int?,
         trackNo: Int?,
+        discNo: Int?,
         cover: File?,
     ): SyncTrackUploadResult {
         val builder = MultipartBody.Builder().setType(MultipartBody.FORM)
@@ -326,6 +327,7 @@ object Api {
         builder.addFormDataPart("album", album)
         if (year != null) builder.addFormDataPart("year", year.toString())
         if (trackNo != null) builder.addFormDataPart("track_no", trackNo.toString())
+        if (discNo != null) builder.addFormDataPart("disc_no", discNo.toString())
         if (cover != null && cover.exists()) {
             builder.addFormDataPart(
                 "cover", cover.name,
