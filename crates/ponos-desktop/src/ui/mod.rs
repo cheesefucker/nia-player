@@ -84,6 +84,7 @@ pub enum Action {
     ToggleQueue,
     CloseNowPlaying,
     Restart,
+    DeleteAlbum(i64, String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -180,6 +181,7 @@ pub struct PonosApp<'a> {
     scan: Option<Fetch<ScanStatus>>,
     scan_polled: Instant,
     scan_running: bool,
+    deleting: Option<(i64, String, Fetch<serde_json::Value>)>,
     title: String,
     now_open: bool,
     now_changed: f64,
@@ -233,6 +235,7 @@ impl<'a> PonosApp<'a> {
             scan: None,
             scan_polled: Instant::now().checked_sub(Duration::from_secs(30)).unwrap_or_else(Instant::now),
             scan_running: false,
+            deleting: None,
             title: String::new(),
             now_open,
             now_changed: -10.0,
@@ -412,6 +415,11 @@ impl<'a> PonosApp<'a> {
             Action::Toast(message) => self.toast(message),
             Action::ToggleQueue => self.toggle_queue(!self.shared.show_queue),
             Action::CloseNowPlaying => self.set_now_open(false),
+            Action::DeleteAlbum(id, title) => {
+                let api = self.shared.api.clone();
+                self.deleting = Some((id, title, Fetch::spawn(ctx, move || api.delete(&format!("/api/albums/{id}")))));
+                self.go_back();
+            }
             Action::Restart => {
                 self.shared.player.shutdown();
                 crate::shell::restart();
@@ -420,6 +428,26 @@ impl<'a> PonosApp<'a> {
     }
 
     fn poll_library(&mut self, ctx: &egui::Context) {
+        if let Some((id, title, fetch)) = &self.deleting
+            && !fetch.is_loading()
+        {
+            let (id, failed) = (*id, fetch.error());
+            let message = match &failed {
+                Some(error) => format!("Ошибка: {error}"),
+                None => format!("Альбом «{title}» удалён"),
+            };
+            self.deleting = None;
+            self.toast(message);
+            if failed.is_none() {
+                self.library = Library::load(ctx, &self.shared.api);
+                let route = self.entry.page.route();
+                if route == Route::Album(id) {
+                    self.navigate(ctx, Route::Home);
+                } else {
+                    self.entry.page = Page::open(&route, ctx, &self.shared.api, &self.shared.config);
+                }
+            }
+        }
         if let Some(status) = self.scan.as_ref().and_then(|fetch| fetch.get()) {
             let finished_later = status.finished_at.is_some_and(|finished| finished > self.library.loaded_at);
             if !status.running && finished_later {

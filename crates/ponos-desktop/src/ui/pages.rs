@@ -300,6 +300,7 @@ impl ArtistsPage {
 
 pub struct AlbumPage {
     pub id: i64,
+    confirm_delete: bool,
     data: Fetch<AlbumDetails>,
     artist: Option<Fetch<ArtistDetails>>,
 }
@@ -344,7 +345,7 @@ fn detail_cover(ui: &mut Ui, view: &mut View, url: Option<&str>, title: &str, ro
 impl AlbumPage {
     fn new(ctx: &egui::Context, api: &Api, id: i64) -> AlbumPage {
         let api = api.clone();
-        AlbumPage { id, data: Fetch::spawn(ctx, move || api.get(&format!("/api/albums/{id}"))), artist: None }
+        AlbumPage { id, confirm_delete: false, data: Fetch::spawn(ctx, move || api.get(&format!("/api/albums/{id}"))), artist: None }
     }
 
     fn show(&mut self, ui: &mut Ui, view: &mut View) {
@@ -435,7 +436,25 @@ impl AlbumPage {
                         if Button::new(Some("plus"), "В очередь").show(ui, view).clicked() {
                             view.actions.push(Action::Enqueue(details.tracks.clone()));
                         }
+                        if !self.confirm_delete && Button::new(Some("trash"), "Удалить").show(ui, view).clicked() {
+                            self.confirm_delete = true;
+                        }
                     });
+                    if self.confirm_delete {
+                        ui.add_space(14.0);
+                        widgets::label(ui, "Удалить альбом из библиотеки вместе с файлами на диске? Это нельзя отменить.", theme::mono(15.0, 500), DANGER);
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 10.0;
+                            if Button::new(Some("trash"), "Да, удалить").accent().show(ui, view).clicked() {
+                                self.confirm_delete = false;
+                                view.actions.push(Action::DeleteAlbum(album.id, album.title.clone()));
+                            }
+                            if Button::new(None, "Отмена").show(ui, view).clicked() {
+                                self.confirm_delete = false;
+                            }
+                        });
+                    }
                 }
             });
         });

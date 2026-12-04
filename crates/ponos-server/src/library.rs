@@ -5,13 +5,17 @@ use axum::Router;
 use axum::extract::{Path, Query};
 use axum::response::Response;
 use axum::routing::{get, post};
+use std::path::{Path as FsPath, PathBuf};
 use regex::Regex;
 use rusqlite::Connection;
 use rusqlite::types::Value as SqlValue;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
+use ponos_core::config::settings;
 use ponos_core::db::{self, normalize};
+use ponos_core::library_build::rebuild;
+use ponos_core::scanner::AUDIO_EXTS;
 use ponos_core::library_build::album_base_key;
 use ponos_core::{artist_info, artist_photos, artist_top, covers, musicbrainz, scanner};
 
@@ -58,7 +62,7 @@ pub fn routes() -> Router {
         .route("/api/mb/cover/{id}", get(release_group_cover))
         .route("/api/artists/{id}/tracks", get(artist_tracks))
         .route("/api/albums", get(list_albums))
-        .route("/api/albums/{id}", get(get_album))
+        .route("/api/albums/{id}", get(get_album).delete(delete_album))
         .route("/api/albums/{id}/cover", get(album_cover))
         .route("/api/tracks/random", get(random_tracks))
         .route("/api/search", get(search))
@@ -327,6 +331,76 @@ pub fn album_details(conn: &Connection, id: i64) -> Result<Option<Value>, ApiErr
 
 async fn get_album(Path(id): Path<i64>) -> ApiResult {
     json(move || album_details(&db::connect()?, id)?.ok_or_else(|| ApiError::not_found("album not found"))).await
+}
+
+async fn delete_album(Path(id): Path<i64>) -> ApiResult {
+    json(move || {
+        let mut conn = db::connect()?;
+        let files: Vec<String> = {
+            let mut statement = conn.prepare("SELECT DISTINCT file FROM tracks WHERE album_id = ?")?;
+            statement.query_map([id], |row| row.get(0))?.collect::<Result<_, _>>()?
+        };
+        if files.is_empty() {
+            return Err(ApiError::not_found("album not found"));
+        }
+        let tracks = conn.execute("DELETE FROM tracks WHERE album_id = ?", [id])?;
+        let music = settings().music_dir.clone();
+        let mut removed = 0;
+        let mut folders: HashSet<PathBuf> = HashSet::new();
+        for file in &files {
+            let still_used = conn.query_row("SELECT COUNT(*) FROM tracks WHERE file = ?", [file], |row| row.get::<_, i64>(0))? > 0;
+            let path = PathBuf::from(file);
+            if still_used || !inside(&music, &path) {
+                continue;
+            }
+            if path.is_file() && std::fs::remove_file(&path).is_ok() {
+                removed += 1;
+            }
+            if let Some(parent) = path.parent() {
+                folders.insert(parent.to_path_buf());
+            }
+        }
+        for folder in folders {
+            remove_album_folder(&music, &folder);
+        }
+        rebuild(&mut conn)?;
+        Ok(json!({"deleted": true, "tracks": tracks, "files": removed}))
+    })
+    .await
+}
+
+fn inside(music: &FsPath, path: &FsPath) -> bool {
+    path != music && path.starts_with(music)
+}
+
+fn has_audio(folder: &FsPath) -> bool {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return true;
+    };
+    entries.flatten().any(|entry| {
+        let path = entry.path();
+        if path.is_dir() {
+            return has_audio(&path);
+        }
+        let extension = path.extension().map(|extension| extension.to_string_lossy().to_lowercase()).unwrap_or_default();
+        AUDIO_EXTS.contains(&extension.as_str())
+    })
+}
+
+fn remove_album_folder(music: &FsPath, folder: &FsPath) {
+    if !inside(music, folder) || !folder.is_dir() || has_audio(folder) {
+        return;
+    }
+    if std::fs::remove_dir_all(folder).is_err() {
+        return;
+    }
+    let mut parent = folder.parent();
+    while let Some(current) = parent {
+        if !inside(music, current) || std::fs::remove_dir(current).is_err() {
+            break;
+        }
+        parent = current.parent();
+    }
 }
 
 async fn album_cover(Path(id): Path<i64>) -> Result<Response, ApiError> {
