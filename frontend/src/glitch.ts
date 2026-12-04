@@ -1,25 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 
 /**
- * Text glitch for track changes: every step the letters not yet settled turn into random symbols,
- * and one more letter, from the left, settles on the new text.
+ * Text glitch for track changes, in two phases: first the whole line turns into random symbols
+ * while its length moves to the new text's length, then the symbols settle on the new text one
+ * letter per step, from the left.
  */
 const SYMBOLS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#$%&*+=?!<>/ЖФЯЮШДЛБ'
-const TOTAL_MS = 800
+const SCRAMBLE_STEPS = 6
+const SCRAMBLE_MS = 50
+const REVEAL_MS = 700
 const MIN_STEP_MS = 25
 const MAX_STEP_MS = 60
 
-export function glitchFrame(from: string[], to: string[], step: number): string {
-  const total = Math.max(1, to.length)
-  const length = Math.max(step, Math.round(from.length + ((to.length - from.length) * step) / total))
+function randomSymbol(): string {
+  return SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)]
+}
+
+/** The text at `step`: steps up to SCRAMBLE_STEPS scramble and resize, the later ones settle letters. */
+export function glitchFrame(from: number, to: string[], step: number): string {
+  const scrambling = step <= SCRAMBLE_STEPS
+  const length = scrambling ? Math.round(from + ((to.length - from) * step) / SCRAMBLE_STEPS) : to.length
+  const settled = scrambling ? 0 : Math.min(to.length, step - SCRAMBLE_STEPS)
   let out = ''
   for (let index = 0; index < length; index++) {
-    if (index < step) {
-      out += to[index]
-      continue
-    }
-    const near = index < to.length ? to[index] : from[index]
-    out += near && /\s/.test(near) ? ' ' : SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)]
+    out += index < settled ? to[index] : randomSymbol()
   }
   return out
 }
@@ -35,22 +39,27 @@ export function useGlitchText(target: string): string {
       firstRef.current = false
       return
     }
-    const from = Array.from(shownRef.current)
+    const from = Array.from(shownRef.current).length
     const to = Array.from(target)
-    const stepMs = Math.min(MAX_STEP_MS, Math.max(MIN_STEP_MS, TOTAL_MS / Math.max(1, to.length)))
+    const total = SCRAMBLE_STEPS + to.length
+    const revealMs = Math.min(MAX_STEP_MS, Math.max(MIN_STEP_MS, REVEAL_MS / Math.max(1, to.length)))
     let step = 0
-    const tick = () => {
-      step += 1
-      const text = step >= to.length ? target : glitchFrame(from, to, step)
+    let timer = 0
+    const show = (text: string) => {
       shownRef.current = text
       setShown(text)
-      if (step >= to.length) {
-        window.clearInterval(timer)
-      }
     }
-    const timer = window.setInterval(tick, stepMs)
+    const tick = () => {
+      step += 1
+      if (step >= total) {
+        show(target)
+        return
+      }
+      show(glitchFrame(from, to, step))
+      timer = window.setTimeout(tick, step < SCRAMBLE_STEPS ? SCRAMBLE_MS : revealMs)
+    }
     tick()
-    return () => window.clearInterval(timer)
+    return () => window.clearTimeout(timer)
   }, [target])
 
   return shown
