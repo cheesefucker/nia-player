@@ -196,10 +196,11 @@ impl HomePage {
         let width = ui.available_width();
         let height = 67.0;
         let (outer, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
-        let id = ui.make_persistent_id("home-search");
+        let id = egui::Id::unique("home-search");
         let focused = ui.memory(|memory| memory.has_focus(id));
         let focus = ui.ctx().animate_bool_with_time(id.with("focus"), focused, 0.35);
         let rect = outer.translate(vec2(0.0, -2.0 * bezier(EASE_OUT, focus)));
+        let click = ui.interact(rect, id.with("box"), Sense::click());
         let palette = view.palette;
         widgets::shadow(ui, rect, 20.0, 20.0, 50.0, Color32::from_black_alpha(77));
         if focus > 0.0 {
@@ -262,7 +263,6 @@ impl HomePage {
             input.size(),
             egui::TextEdit::singleline(&mut self.query).id(id).hint_text(hint).font(font).text_color(palette.text).frame(egui::Frame::NONE).margin(egui::Margin::ZERO).align(egui::Align2::LEFT_CENTER),
         );
-        let click = ui.interact(rect, id.with("box"), Sense::click());
         if click.clicked() || self.focus {
             edit.request_focus();
             self.focus = false;
