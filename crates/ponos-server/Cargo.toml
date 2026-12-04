@@ -1,6 +1,6 @@
 [package]
 name = "ponos-server"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 
 [dependencies]
@@ -14,7 +14,7 @@ httpdate = "1.0.3"
 log = "0.4.35"
 mime_guess = "2.0.5"
 parking_lot = "0.13.0"
-ponos-core = { version = "0.1.0", path = "../ponos-core" }
+ponos-core = { path = "../ponos-core" }
 regex = "1.13.2"
 reqwest = { version = "0.13.5", default-features = false, features = ["stream", "rustls"] }
 rusqlite = "0.43.0"

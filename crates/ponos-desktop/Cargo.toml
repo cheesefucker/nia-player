@@ -1,7 +1,7 @@
 [package]
 name = "ponos-desktop"
 description = "ponos music: native desktop player with embedded library server"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 
 [dependencies]
@@ -16,8 +16,8 @@ env_logger = "0.11.12"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 log = "0.4.35"
 parking_lot = "0.13.0"
-ponos-core = { version = "0.1.0", path = "../ponos-core" }
-ponos-server = { version = "0.1.0", path = "../ponos-server" }
+ponos-core = { path = "../ponos-core" }
+ponos-server = { path = "../ponos-server" }
 rand = "0.10.4"
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "rustls", "multipart"] }
 resvg = { version = "0.50", default-features = false }
