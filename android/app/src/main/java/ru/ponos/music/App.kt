@@ -236,7 +236,7 @@ object App {
     fun isDetail(target: NavTarget): Boolean =
         target is NavTarget.Album || target is NavTarget.YtmAlbum || target is NavTarget.Artist || target is NavTarget.YtmArtist
 
-    private fun screenKey(target: NavTarget): String =
+    fun screenKey(target: NavTarget): String =
         when (target) {
             is NavTarget.Album -> "album:${target.local}:${target.id}"
             is NavTarget.Artist -> "artist:${target.local}:${target.id}"

@@ -40,6 +40,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -399,10 +401,15 @@ private fun RootContent() {
     val context = LocalContext.current
     val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
     val dismissVelocity = with(androidx.compose.ui.platform.LocalDensity.current) { DISMISS_VELOCITY_DP.dp.toPx() }
-    val detailSwipe = remember(swipeScope, dismissVelocity) { DetailSwipe(swipeScope, dismissVelocity) { App.pop() } }
-    LaunchedEffect(current) {
-        detailSwipe.reset()
+    val detailSwipe = remember(swipeScope, dismissVelocity) {
+        DetailSwipe(swipeScope, dismissVelocity) {
+            App.pop()
+        }
     }
+    val screens = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val layers = stack.filterIndexed { index, target -> index > 0 || navEntries.none { it.target::class == target::class } }
+    val transitions = remember { LayerTransitions(swipeScope) }
+    transitions.update(layers, detailSwipe)
 
     BackHandler {
         when {
@@ -467,7 +474,7 @@ private fun RootContent() {
                 Modifier
                     .fillMaxSize()
                     .clipToBounds()
-                    .graphicsLayer { alpha = if (onRoot || (stack.size == 2 && detailSwipe.offset.floatValue > 0f)) 1f else 0f },
+                    .graphicsLayer { alpha = if (layers.isEmpty() || (layers.size == 1 && detailSwipe.offset.floatValue > 0f)) 1f else 0f },
             ) {
                 val widthPx = constraints.maxWidth.toFloat()
                 Box(
@@ -490,7 +497,7 @@ private fun RootContent() {
                     beyondViewportPageCount = 1,
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = if (onRoot || (stack.size == 2 && detailSwipe.offset.floatValue > 0f)) 1f else 0f },
+                        .graphicsLayer { alpha = if (layers.isEmpty() || (layers.size == 1 && detailSwipe.offset.floatValue > 0f)) 1f else 0f },
                 ) { page ->
                     Box(
                         Modifier
@@ -511,31 +518,43 @@ private fun RootContent() {
                         }
                     }
                 }
-                if (!onRoot) {
-                    val swipeable = App.isDetail(current)
-                    val previous = stack.getOrNull(stack.size - 2)
-                    val revealing = detailSwipe.offset.floatValue > 0f
-                    if (previous != null && stack.size > 2 && revealing) {
-                        Box(Modifier.fillMaxSize().background(Base)) {
-                            androidx.compose.runtime.key(previous) {
-                                ScreenFor(previous)
+                val shown = transitions.shown(layers)
+                val revealing = detailSwipe.offset.floatValue > 0f
+                shown.forEachIndexed { index, target ->
+                    androidx.compose.runtime.key(App.screenKey(target)) {
+                        val exiting = transitions.isExiting(target)
+                        val top = index == layers.lastIndex && !exiting
+                        val visible = exiting || top || (index == layers.lastIndex - 1 && revealing)
+                        val enter = transitions.enterProgress(target)
+                        val swipeable = top && App.isDetail(target)
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val progress = enter.value
+                                    alpha = if (visible) progress else 0f
+                                    translationY = (1f - progress) * LAYER_SHIFT_DP * density
+                                }
+                                .then(if (swipeable) Modifier.detailSwipe(detailSwipe) else Modifier)
+                                .background(Base)
+                                .then(
+                                    if (top) {
+                                        Modifier.pointerInput(Unit) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    awaitPointerEvent()
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        ) {
+                            screens.SaveableStateProvider(App.screenKey(target)) {
+                                ScreenFor(target)
                             }
                         }
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .then(if (swipeable) Modifier.detailSwipe(detailSwipe) else Modifier)
-                            .background(Base)
-                            .pointerInput(Unit) {
-                                awaitPointerEventScope {
-                                    while (true) {
-                                        awaitPointerEvent()
-                                    }
-                                }
-                            },
-                    ) {
-                        ScreenFor(current)
                     }
                 }
                 }
@@ -619,6 +638,71 @@ private fun ScreenFor(target: NavTarget) {
 }
 
 private const val PAGE_SCALE_DEPTH = 0.04f
+private const val LAYER_SHIFT_DP = 28f
+private const val LAYER_ENTER_MS = 220
+private const val LAYER_EXIT_MS = 180
+
+/** Keeps every open screen of the stack composed and animates screens in and out. */
+private class LayerTransitions(private val scope: kotlinx.coroutines.CoroutineScope) {
+    var exiting by mutableStateOf<NavTarget?>(null)
+        private set
+    private var previous: List<NavTarget> = emptyList()
+    private var exitIndex = 0
+    private val progress = HashMap<String, androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>>()
+    private var exitJob: kotlinx.coroutines.Job? = null
+
+    fun update(layers: List<NavTarget>, swipe: DetailSwipe) {
+        if (layers == previous) {
+            return
+        }
+        val keys = layers.map { App.screenKey(it) }.toSet()
+        val removed = previous.lastOrNull()?.takeIf { App.screenKey(it) !in keys }
+        val popped = removed != null && layers.size < previous.size && layers == previous.subList(0, layers.size)
+        val swiped = swipe.offset.floatValue > 0f
+        val added = layers.lastOrNull()?.takeIf { top -> previous.none { App.screenKey(it) == App.screenKey(top) } }
+        exitJob?.cancel()
+        exiting = null
+        if (popped && !swiped && removed != null) {
+            exitIndex = previous.lastIndex
+            exiting = removed
+            val animatable = progress.getOrPut(App.screenKey(removed)) { androidx.compose.animation.core.Animatable(1f) }
+            exitJob = scope.launch {
+                animatable.animateTo(0f, tween(LAYER_EXIT_MS))
+                exiting = null
+                progress.remove(App.screenKey(removed))
+            }
+        }
+        if (swiped) {
+            swipe.reset()
+        }
+        if (added != null) {
+            val animatable = androidx.compose.animation.core.Animatable(0f)
+            progress[App.screenKey(added)] = animatable
+            scope.launch { animatable.animateTo(1f, tween(LAYER_ENTER_MS)) }
+        }
+        previous = layers
+        progress.keys.retainAll(keys + listOfNotNull(exiting?.let { App.screenKey(it) }))
+    }
+
+    fun shown(layers: List<NavTarget>): List<NavTarget> {
+        val leaving = exiting ?: return layers
+        return layers + leaving
+    }
+
+    fun isExiting(target: NavTarget): Boolean {
+        val leaving = exiting ?: return false
+        return App.screenKey(leaving) == App.screenKey(target)
+    }
+
+    fun enterProgress(target: NavTarget): androidx.compose.runtime.State<Float> {
+        val animatable = progress[App.screenKey(target)] ?: return FULL
+        return animatable.asState()
+    }
+
+    companion object {
+        private val FULL = mutableStateOf(1f)
+    }
+}
 private const val DISMISS_FRACTION = 0.18f
 private const val DISMISS_VELOCITY_DP = 900f
 
