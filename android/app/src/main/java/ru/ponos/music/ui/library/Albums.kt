@@ -88,7 +88,7 @@ data class AlbumEntry(
                 addedAt = album.addedAt,
                 localId = album.id,
                 remoteId = null,
-                onPhone = album.hasLocal || !album.hasRemote,
+                onPhone = true,
                 onPc = album.hasRemote || album.pushed,
             )
         }
