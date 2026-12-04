@@ -1,0 +1,547 @@
+use std::collections::{HashMap, HashSet};
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::LazyLock;
+
+use lofty::config::WriteOptions;
+
+use lofty::ogg::tag::VorbisComments;
+use lofty::ogg::{OggPictureStorage, OpusFile};
+use lofty::picture::{MimeType, Picture, PictureType};
+use lofty::file::AudioFile;
+use parking_lot::Mutex;
+use regex::Regex;
+use rusqlite::Connection;
+use serde_json::{Map, Value, json};
+
+use crate::config::settings;
+use crate::db::{self, normalize, now};
+use crate::downloads::{self, Field, text};
+use crate::http::client;
+use crate::library_import::safe_name;
+use crate::ytmusic;
+
+pub const SOURCE: &str = "youtube";
+const STREAM_FORMAT: &str = "bestaudio[acodec=opus]/bestaudio[ext=m4a]/bestaudio";
+const URL_TTL_SECONDS: f64 = 3.0 * 3600.0;
+const PLAYER_CLIENTS: &str = "youtube:player_client=visionos,default";
+
+static BRACKETS_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s*[\(\[][^\)\]]*[\)\]]").unwrap());
+static NOISE_BRACKETS_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\s*[\(\[][^\)\]]*(remaster|digital master|anniversary|deluxe|bonus|explicit|version|mono|stereo)[^\)\]]*[\)\]]").unwrap()
+});
+static SUFFIX_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo).*$").unwrap());
+static ARTIST_CUT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r",|&| feat").unwrap());
+static THUMB_SIZE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"=w\d+-h\d+.*$").unwrap());
+static URL_CACHE: LazyLock<Mutex<HashMap<String, (f64, StreamInfo)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+pub type LocalQuery = fn(&Connection, &[String]) -> Vec<Map<String, Value>>;
+
+#[derive(Debug, Clone)]
+pub struct StreamInfo {
+    pub url: String,
+    pub mime: String,
+    pub headers: Vec<(String, String)>,
+}
+
+pub fn display_title(title: &str) -> String {
+    let result = SUFFIX_RE.replace_all(&NOISE_BRACKETS_RE.replace_all(title, ""), "").trim().to_string();
+    if result.is_empty() { title.to_string() } else { result }
+}
+
+pub fn clean_title(title: &str) -> String {
+    let result = normalize(&[&SUFFIX_RE.replace_all(&BRACKETS_RE.replace_all(title, ""), "")]).trim().to_string();
+    if result.is_empty() { normalize(&[title]) } else { result }
+}
+
+fn youtube_id(video_id: &str) -> i64 {
+    -((crc32fast::hash(video_id.as_bytes()) & 0x7FFF_FFFF) as i64) - 1
+}
+
+pub fn thumbnail_url(thumbnails: &Value) -> Value {
+    let Some(last) = thumbnails.as_array().and_then(|list| list.last()) else {
+        return Value::Null;
+    };
+    match last["url"].as_str() {
+        Some(url) if url.contains("googleusercontent.com") => Value::String(THUMB_SIZE_RE.replace(url, "=w544-h544-l90-rj").into_owned()),
+        Some(url) => Value::String(url.to_string()),
+        None => Value::Null,
+    }
+}
+
+fn artist_names(artists: &Value) -> String {
+    artists.as_array().into_iter().flatten().filter_map(|artist| artist["name"].as_str()).filter(|name| !name.is_empty()).collect::<Vec<_>>().join(", ")
+}
+
+pub fn youtube_track(item: &Value) -> Value {
+    let video_id = item["videoId"].as_str().unwrap_or("");
+    let names = artist_names(&item["artists"]);
+    let artists = if names.is_empty() { "Unknown Artist".to_string() } else { names };
+    let album = match &item["album"] {
+        Value::Object(map) => map.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
+        Value::String(name) => name.clone(),
+        _ => String::new(),
+    };
+    let thumbs = if item["thumbnail"].is_array() { &item["thumbnail"] } else { &item["thumbnails"] };
+    let duration = item["duration_seconds"]
+        .as_i64()
+        .map(|seconds| json!(seconds as f64))
+        .or_else(|| item["length"].as_str().or(item["duration"].as_str()).and_then(ytmusic::duration_seconds).map(|seconds| json!(seconds as f64)))
+        .unwrap_or(Value::Null);
+    let title = item["title"].as_str().filter(|title| !title.is_empty()).unwrap_or(video_id);
+    json!({
+        "id": youtube_id(video_id),
+        "source": "youtube",
+        "video_id": video_id,
+        "title": title,
+        "artist": artists,
+        "album": album,
+        "album_id": 0,
+        "album_artist_id": 0,
+        "album_artist": artists,
+        "has_cover": 0,
+        "thumbnail": thumbnail_url(thumbs),
+        "duration": duration,
+        "track_no": null,
+        "disc_no": null,
+        "format": "youtube",
+        "bitrate": null,
+        "sample_rate": null,
+    })
+}
+
+fn match_local(conn: &Connection, title: &str, artist: &str, local_query: LocalQuery) -> Option<Map<String, Value>> {
+    let title_key = clean_title(title);
+    let first_artist = ARTIST_CUT_RE.splitn(artist, 2).next().unwrap_or("");
+    let artist_words: Vec<String> = normalize(&[first_artist]).split_whitespace().map(str::to_string).collect();
+    let title_words: Vec<String> = title_key.split_whitespace().map(str::to_string).collect();
+    if title_words.is_empty() {
+        return None;
+    }
+    let mut words: Vec<String> = title_words.into_iter().take(4).collect();
+    words.extend(artist_words.into_iter().take(2));
+    local_query(conn, &words).into_iter().find(|row| clean_title(row["title"].as_str().unwrap_or("")) == title_key)
+}
+
+fn localize(conn: &Connection, track: Value, local_query: LocalQuery) -> Value {
+    let title = track["title"].as_str().unwrap_or("").to_string();
+    let artist = track["artist"].as_str().unwrap_or("").to_string();
+    match match_local(conn, &title, &artist, local_query) {
+        Some(mut local) => {
+            local.insert("source".into(), json!("local"));
+            local.insert("video_id".into(), track["video_id"].clone());
+            Value::Object(local)
+        }
+        None => track,
+    }
+}
+
+pub fn find_video_id(title: &str, artist: &str) -> anyhow::Result<Option<String>> {
+    let results = ytmusic::search(&format!("{artist} {}", display_title(title)), "songs", 5)?;
+    let title_key = clean_title(title);
+    for result in &results {
+        if clean_title(result["title"].as_str().unwrap_or("")) == title_key {
+            if let Some(id) = result["videoId"].as_str() {
+                return Ok(Some(id.to_string()));
+            }
+        }
+    }
+    Ok(results.first().and_then(|result| result["videoId"].as_str()).map(str::to_string))
+}
+
+pub fn radio(video_id: &str, local_query: LocalQuery) -> anyhow::Result<Vec<Value>> {
+    let playlist = ytmusic::watch_playlist(video_id, 50)?;
+    let conn = db::connect()?;
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut items = Vec::new();
+    for entry in playlist["tracks"].as_array().into_iter().flatten() {
+        let Some(id) = entry["videoId"].as_str() else {
+            continue;
+        };
+        if !seen.insert(id.to_string()) {
+            continue;
+        }
+        items.push(localize(&conn, youtube_track(entry), local_query));
+    }
+    Ok(items)
+}
+
+fn yt_dlp() -> Command {
+    let mut command = Command::new(&settings().yt_dlp);
+    command.args(["--no-warnings", "--no-playlist", "--extractor-args", PLAYER_CLIENTS]);
+    if settings().ffmpeg != "ffmpeg" {
+        command.args(["--ffmpeg-location", &settings().ffmpeg]);
+    }
+    command.stdin(Stdio::null());
+    command
+}
+
+pub fn resolve_stream(video_id: &str) -> anyhow::Result<StreamInfo> {
+    if let Some((expires, info)) = URL_CACHE.lock().get(video_id) {
+        if *expires > now() {
+            return Ok(info.clone());
+        }
+    }
+    let output = yt_dlp()
+        .args(["-j", "--skip-download", "-f", STREAM_FORMAT])
+        .arg(format!("https://music.youtube.com/watch?v={video_id}"))
+        .output()?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        anyhow::bail!("{}", stderr.lines().last().unwrap_or("yt-dlp failed"));
+    }
+    let data: Value = serde_json::from_slice(&output.stdout)?;
+    let info = StreamInfo {
+        url: data["url"].as_str().unwrap_or("").to_string(),
+        mime: if data["ext"].as_str() == Some("webm") { "audio/webm".into() } else { "audio/mp4".into() },
+        headers: data["http_headers"]
+            .as_object()
+            .map(|headers| headers.iter().filter_map(|(key, value)| value.as_str().map(|text| (key.clone(), text.to_string()))).collect())
+            .unwrap_or_default(),
+    };
+    URL_CACHE.lock().insert(video_id.to_string(), (now() + URL_TTL_SECONDS, info.clone()));
+    Ok(info)
+}
+
+pub fn forget_stream(video_id: &str) {
+    URL_CACHE.lock().remove(video_id);
+}
+
+fn fetch_cover(url: Option<&str>) -> Option<Vec<u8>> {
+    let response = client().get(url?).send().ok()?;
+    let is_image = response.headers().get("content-type").and_then(|value| value.to_str().ok()).is_some_and(|kind| kind.starts_with("image/"));
+    if response.status().as_u16() != 200 || !is_image {
+        return None;
+    }
+    response.bytes().ok().map(|bytes| bytes.to_vec())
+}
+
+pub struct TagData<'a> {
+    pub title: &'a str,
+    pub artist: &'a str,
+    pub album: &'a str,
+    pub album_artist: Option<&'a str>,
+    pub track_no: Option<i64>,
+    pub year: Option<&'a str>,
+    pub cover: Option<&'a [u8]>,
+}
+
+pub fn tag_opus(path: &Path, data: &TagData) -> anyhow::Result<()> {
+    let mut file = std::fs::OpenOptions::new().read(true).write(true).open(path)?;
+    let mut opus = OpusFile::read_from(&mut file, lofty::config::ParseOptions::new())?;
+    let comments: &mut VorbisComments = opus.vorbis_comments_mut();
+    if let Some(cover) = data.cover {
+        let mime = if cover.starts_with(b"\x89PNG") { MimeType::Png } else { MimeType::Jpeg };
+        let picture = Picture::unchecked(cover.to_vec()).pic_type(PictureType::CoverFront).mime_type(mime).build();
+        let _ = comments.remove_pictures();
+        comments.insert_picture(picture, None)?;
+    }
+    let album_artist = data.album_artist.map(str::to_string).unwrap_or_else(|| data.artist.split(',').next().unwrap_or("").trim().to_string());
+    comments.insert("TITLE".into(), data.title.to_string());
+    comments.insert("ARTIST".into(), data.artist.to_string());
+    comments.insert("ALBUMARTIST".into(), album_artist);
+    if !data.album.is_empty() {
+        comments.insert("ALBUM".into(), data.album.to_string());
+    }
+    if let Some(number) = data.track_no.filter(|number| *number > 0) {
+        comments.insert("TRACKNUMBER".into(), number.to_string());
+    }
+    if let Some(year) = data.year {
+        comments.insert("DATE".into(), year.to_string());
+    }
+    drop(file);
+    opus.save_to_path(path, WriteOptions::default())?;
+    Ok(())
+}
+
+fn fetch_audio(video_id: &str, target_dir: &Path, base_name: &str, on_progress: &dyn Fn(f64, i64, Option<i64>)) -> anyhow::Result<PathBuf> {
+    std::fs::create_dir_all(target_dir)?;
+    let template = target_dir.join(format!("{base_name}.%(ext)s"));
+    let mut child = yt_dlp()
+        .args(["-f", "bestaudio[acodec=opus]/bestaudio", "-x", "--audio-format", "opus", "--newline", "--progress-template", "download:PONOS %(progress)j", "-o"])
+        .arg(&template)
+        .arg(format!("https://music.youtube.com/watch?v={video_id}"))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let stdout = child.stdout.take().ok_or_else(|| anyhow::anyhow!("yt-dlp stdout"))?;
+    let mut last_update = 0.0;
+    for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+        let Some(raw) = line.strip_prefix("PONOS ") else {
+            continue;
+        };
+        let Ok(state) = serde_json::from_str::<Value>(raw) else {
+            continue;
+        };
+        if state["status"].as_str() != Some("downloading") || now() - last_update < 1.0 {
+            continue;
+        }
+        last_update = now();
+        let total = state["total_bytes"].as_f64().or(state["total_bytes_estimate"].as_f64()).unwrap_or(0.0);
+        let downloaded = state["downloaded_bytes"].as_f64().unwrap_or(0.0);
+        on_progress(if total > 0.0 { downloaded / total } else { 0.0 }, state["speed"].as_f64().unwrap_or(0.0) as i64, state["eta"].as_i64());
+    }
+    let output = child.wait_with_output()?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        anyhow::bail!("{}", stderr.lines().last().unwrap_or("yt-dlp failed"));
+    }
+    let result = target_dir.join(format!("{base_name}.opus"));
+    if !result.exists() {
+        anyhow::bail!("yt-dlp не создал файл");
+    }
+    Ok(result)
+}
+
+fn primary(artist: &str) -> String {
+    let first = artist.split(',').next().unwrap_or("").trim();
+    if first.is_empty() { "Unknown Artist".into() } else { first.to_string() }
+}
+
+pub fn download(video_id: &str, title: &str, artist: &str, album: &str, thumbnail: Option<&str>) -> anyhow::Result<Map<String, Value>> {
+    let shown = display_title(title);
+    let record = downloads::create(
+        SOURCE,
+        video_id,
+        &format!("{artist} — {shown}"),
+        json!({"title": title, "artist": artist, "album": album, "thumbnail": thumbnail}),
+    )?;
+    if record["status"].as_str() == Some("queued") {
+        let id = record["id"].as_i64().unwrap_or(0);
+        let (video_id, title, artist, album, thumbnail) = (video_id.to_string(), title.to_string(), artist.to_string(), album.to_string(), thumbnail.map(str::to_string));
+        std::thread::spawn(move || {
+            let target_dir = settings().music_dir.join("YouTube").join(safe_name(&primary(&artist)));
+            let shown = display_title(&title);
+            let base_name = safe_name(&format!("{} - {shown}", primary(&artist)));
+            downloads::update(id, &[("status", text("downloading"))]);
+            let progress = |fraction: f64, speed: i64, eta: Option<i64>| {
+                downloads::update(id, &[("status", text("downloading")), ("progress", Field::Real(Some(fraction))), ("speed", Field::Int(Some(speed))), ("eta", Field::Int(eta))]);
+            };
+            let result = fetch_audio(&video_id, &target_dir, &base_name, &progress).and_then(|path| {
+                let cover = fetch_cover(thumbnail.as_deref());
+                let tags = TagData { title: &shown, artist: &artist, album: &album, album_artist: None, track_no: None, year: None, cover: cover.as_deref() };
+                tag_opus(&path, &tags)?;
+                Ok(path)
+            });
+            match result {
+                Ok(path) => {
+                    downloads::mark_done(id, &path.to_string_lossy());
+                    downloads::request_scan();
+                }
+                Err(error) => downloads::mark_error(id, &format!("YouTube: {error}")),
+            }
+        });
+    }
+    Ok(record)
+}
+
+fn album_card(item: &Value, fallback_artist: &str) -> Value {
+    let names = artist_names(&item["artists"]);
+    json!({
+        "browse_id": item["browseId"],
+        "title": item["title"],
+        "artist": if names.is_empty() { fallback_artist.to_string() } else { names },
+        "year": item["year"],
+        "type": item["type"],
+        "thumbnail": thumbnail_url(&item["thumbnails"]),
+    })
+}
+
+fn with_local(tracks: Vec<Value>, local_query: LocalQuery) -> anyhow::Result<Vec<Value>> {
+    let conn = db::connect()?;
+    Ok(tracks.into_iter().map(|track| localize(&conn, track, local_query)).collect())
+}
+
+pub fn catalog_search(query: &str, local_query: LocalQuery) -> anyhow::Result<Value> {
+    let artists = ytmusic::search(query, "artists", 8)?;
+    let albums = ytmusic::search(query, "albums", 20)?;
+    let songs = ytmusic::search(query, "songs", 12)?;
+    let artist_cards: Vec<Value> = artists
+        .iter()
+        .filter(|artist| artist["browseId"].is_string())
+        .take(8)
+        .map(|artist| json!({"browse_id": artist["browseId"], "name": artist["artist"], "thumbnail": thumbnail_url(&artist["thumbnails"])}))
+        .collect();
+    let album_cards: Vec<Value> = albums.iter().filter(|album| album["browseId"].is_string()).map(|album| album_card(album, "")).collect();
+    let song_tracks: Vec<Value> = songs.iter().filter(|song| song["videoId"].is_string()).map(youtube_track).collect();
+    Ok(json!({"artists": artist_cards, "albums": album_cards, "songs": with_local(song_tracks, local_query)?}))
+}
+
+pub fn artist_page(browse_id: &str, local_query: LocalQuery) -> anyhow::Result<Value> {
+    let data = ytmusic::artist(browse_id)?;
+    let name = data["name"].as_str().unwrap_or("").to_string();
+    let section = |key: &str| -> Vec<Value> {
+        let block = &data[key];
+        let mut items: Vec<Value> = block["results"].as_array().cloned().unwrap_or_default();
+        if let (Some(id), Some(params)) = (block["browseId"].as_str(), block["params"].as_str()) {
+            match ytmusic::artist_albums(id, params) {
+                Ok(full) if !full.is_empty() => items = full,
+                Ok(_) => {}
+                Err(error) => log::warn!("full {key} list failed for {browse_id}: {error}"),
+            }
+        }
+        items.iter().filter(|item| item["browseId"].is_string()).map(|item| album_card(item, &name)).collect()
+    };
+    let songs: Vec<Value> = data["songs"]["results"].as_array().into_iter().flatten().filter(|song| song["videoId"].is_string()).map(youtube_track).collect();
+    let related: Vec<Value> = data["related"]["results"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|item| item["browseId"].is_string())
+        .map(|item| json!({"browse_id": item["browseId"], "name": item["title"], "thumbnail": thumbnail_url(&item["thumbnails"])}))
+        .collect();
+    Ok(json!({
+        "browse_id": browse_id,
+        "name": name,
+        "description": data["description"],
+        "thumbnail": data["thumbnails"].as_array().and_then(|list| list.last()).map(|thumb| thumb["url"].clone()).unwrap_or(Value::Null),
+        "monthly_listeners": data["monthlyListeners"],
+        "albums": section("albums"),
+        "singles": section("singles"),
+        "songs": with_local(songs, local_query)?,
+        "related": related,
+    }))
+}
+
+pub fn album_page(browse_id: &str, local_query: LocalQuery) -> anyhow::Result<Value> {
+    let data = ytmusic::album(browse_id)?;
+    let artist = artist_names(&data["artists"]);
+    let artist_id = data["artists"].as_array().into_iter().flatten().find_map(|artist| artist["id"].as_str().map(str::to_string));
+    let cover = thumbnail_url(&data["thumbnails"]);
+    let conn = db::connect()?;
+    let mut tracks = Vec::new();
+    let mut local_count = 0;
+    for (index, item) in data["tracks"].as_array().into_iter().flatten().enumerate() {
+        let Some(video_id) = item["videoId"].as_str() else {
+            continue;
+        };
+        let mut track = youtube_track(item);
+        let number = item["trackNumber"].as_i64().unwrap_or(index as i64 + 1);
+        track["album"] = data["title"].clone();
+        track["thumbnail"] = cover.clone();
+        track["track_no"] = json!(number);
+        track["available"] = json!(item["isAvailable"].as_bool().unwrap_or(true));
+        let title = track["title"].as_str().unwrap_or("").to_string();
+        let track_artist = track["artist"].as_str().unwrap_or("").to_string();
+        match match_local(&conn, &title, &track_artist, local_query) {
+            Some(mut local) => {
+                local_count += 1;
+                local.insert("source".into(), json!("local"));
+                local.insert("video_id".into(), json!(video_id));
+                local.insert("track_no".into(), json!(number));
+                tracks.push(Value::Object(local));
+            }
+            None => tracks.push(track),
+        }
+    }
+    Ok(json!({
+        "browse_id": browse_id,
+        "title": data["title"],
+        "type": data["type"],
+        "year": data["year"],
+        "artist": artist,
+        "artist_browse_id": artist_id,
+        "thumbnail": cover,
+        "duration": data["duration_seconds"],
+        "tracks": tracks,
+        "local_count": local_count,
+    }))
+}
+
+pub fn download_album(browse_id: &str) -> anyhow::Result<Map<String, Value>> {
+    let data = ytmusic::album(browse_id)?;
+    let album_artists = artist_names(&data["artists"]);
+    let mut tracks: Vec<(String, String, String, i64)> = Vec::new();
+    for (index, item) in data["tracks"].as_array().into_iter().flatten().enumerate() {
+        let Some(video_id) = item["videoId"].as_str() else {
+            continue;
+        };
+        if !item["isAvailable"].as_bool().unwrap_or(true) {
+            continue;
+        }
+        let names = artist_names(&item["artists"]);
+        tracks.push((
+            video_id.to_string(),
+            item["title"].as_str().unwrap_or(video_id).to_string(),
+            if names.is_empty() { album_artists.clone() } else { names },
+            item["trackNumber"].as_i64().unwrap_or(index as i64 + 1),
+        ));
+    }
+    if tracks.is_empty() {
+        anyhow::bail!(crate::BadRequest("в альбоме нет доступных треков".into()));
+    }
+    let title = data["title"].as_str().unwrap_or(browse_id).to_string();
+    let artist = if album_artists.is_empty() { tracks[0].2.clone() } else { album_artists };
+    let year = data["year"].as_str().map(str::to_string);
+    let thumbnail = thumbnail_url(&data["thumbnails"]).as_str().map(str::to_string);
+    let record = downloads::create(
+        SOURCE,
+        &format!("album:{browse_id}"),
+        &format!("{} — {title}", primary(&artist)),
+        json!({"browse_id": browse_id, "tracks": tracks.len()}),
+    )?;
+    if record["status"].as_str() == Some("queued") {
+        let id = record["id"].as_i64().unwrap_or(0);
+        std::thread::spawn(move || album_worker(id, &title, &artist, year.as_deref(), thumbnail.as_deref(), &tracks));
+    }
+    Ok(record)
+}
+
+fn album_worker(id: i64, title: &str, artist: &str, year: Option<&str>, thumbnail: Option<&str>, tracks: &[(String, String, String, i64)]) {
+    let album_artist = primary(artist);
+    let folder = match year {
+        Some(year) => format!("{year} - {title}"),
+        None => title.to_string(),
+    };
+    let target_dir = settings().music_dir.join("YouTube").join(safe_name(&album_artist)).join(safe_name(&folder));
+    let cover = fetch_cover(thumbnail);
+    let total = tracks.len() as f64;
+    let mut failed: Vec<String> = Vec::new();
+    for (position, (video_id, track_title, track_artist, number)) in tracks.iter().enumerate() {
+        let shown = display_title(track_title);
+        let base_name = safe_name(&format!("{number:02} - {shown}"));
+        if target_dir.join(format!("{base_name}.opus")).exists() {
+            continue;
+        }
+        let progress = |fraction: f64, speed: i64, _eta: Option<i64>| {
+            downloads::update(
+                id,
+                &[("status", text("downloading")), ("progress", Field::Real(Some((position as f64 + fraction) / total))), ("speed", Field::Int(Some(speed))), ("eta", Field::Int(None))],
+            );
+        };
+        let result = fetch_audio(video_id, &target_dir, &base_name, &progress).and_then(|path| {
+            let tags = TagData { title: &shown, artist: track_artist, album: title, album_artist: Some(&album_artist), track_no: Some(*number), year, cover: cover.as_deref() };
+            tag_opus(&path, &tags)
+        });
+        if let Err(error) = result {
+            log::warn!("album track {video_id} failed: {error}");
+            failed.push(shown);
+        }
+        downloads::update(id, &[("progress", Field::Real(Some((position as f64 + 1.0) / total)))]);
+    }
+    if failed.len() == tracks.len() {
+        downloads::mark_error(id, "не скачался ни один трек");
+        return;
+    }
+    downloads::update(
+        id,
+        &[
+            ("status", text(if failed.is_empty() { "done" } else { "error" })),
+            ("error", Field::Text(if failed.is_empty() { None } else { Some(format!("не скачались: {}", failed.join(", "))) })),
+            ("progress", Field::Real(Some(1.0))),
+            ("speed", Field::Int(Some(0))),
+            ("eta", Field::Int(None)),
+            ("library_dir", text(&target_dir.to_string_lossy())),
+            ("finished_at", Field::Real(Some(now()))),
+        ],
+    );
+    downloads::request_scan();
+}
+
+pub fn recover_interrupted() {
+    for item in downloads::active(SOURCE) {
+        downloads::mark_error(item["id"].as_i64().unwrap_or(0), "прервано перезапуском сервера, нажми ещё раз");
+    }
+}
+
