@@ -532,6 +532,23 @@ impl Player {
         self.repaint();
     }
 
+    pub fn pause(&self) {
+        let mut state = self.inner.state.lock();
+        if state.playing {
+            state.playing = false;
+            self.inner.audio.lock().paused = true;
+            Self::bump(&mut state);
+            self.repaint();
+        }
+    }
+
+    pub fn play(&self) {
+        let playing = self.inner.state.lock().playing;
+        if !playing {
+            self.toggle();
+        }
+    }
+
     pub fn next(&self) {
         let mut state = self.inner.state.lock();
         state.failures = 0;

@@ -3,6 +3,8 @@
 mod api;
 mod config;
 mod images;
+#[cfg(target_os = "linux")]
+mod mpris;
 mod player;
 mod shell;
 mod theme;
@@ -53,6 +55,8 @@ fn main() {
     let api = Api::new(&backend.base);
     let player = Player::new(api.clone(), config::bundled("ffmpeg"), config::data_dir().join("player.json"));
     let tray = tray::spawn(player.clone(), signals.clone());
+    #[cfg(target_os = "linux")]
+    mpris::spawn(player.clone(), api.clone(), signals.clone());
     let mut visible = !(hidden || config.start_hidden) || !tray;
     let mut shared = Shared {
         running: config.clone(),
