@@ -67,6 +67,7 @@ private const val SHAPE_RESOLUTION = 0.5f
 private const val BARS_FADE_START = 0.18f
 private const val BARS_FADE_END = 0.52f
 private const val BACKDROP_ALPHA = 0.34f
+private const val BACKDROP_OPAQUE_SHAPE_MIX = BACKDROP_ALPHA * BACKDROP_SHAPE_ALPHA * 0.8f
 private const val BAND_BASE = 100f
 private const val BAND_MAX_LINES = 3
 private const val BAND_LINE_SPACING = 0.92f
@@ -213,7 +214,7 @@ private class BackdropLayers(
 )
 
 @Composable
-fun CoverBackdrop(lines: CoverLines?, active: Boolean, modifier: Modifier = Modifier) {
+fun CoverBackdrop(lines: CoverLines?, base: Color, active: Boolean, modifier: Modifier = Modifier) {
     val meter = remember { BandMeter() }
     val frame = remember { SpectrumFrame() }
     val levels = remember { mutableStateListOf(0f, 0f, 0f, 0f) }
@@ -241,24 +242,35 @@ fun CoverBackdrop(lines: CoverLines?, active: Boolean, modifier: Modifier = Modi
         }
         val alpha by animateFloatAsState(if (layers != null) BACKDROP_ALPHA else 0f, tween(600), label = "backdrop")
         val ready = layers ?: return@BoxWithConstraints
-        BackdropImages(ready, levels, alpha)
+        BackdropImages(ready, levels, alpha, base)
     }
 }
 
 @Composable
-private fun BackdropImages(ready: BackdropLayers, levels: List<Float>, alpha: Float) {
+private fun BackdropImages(ready: BackdropLayers, levels: List<Float>, alpha: Float, opaqueBase: Color? = null) {
     val all = ready.shapes + ready.strokes + ready.accentShapes + ready.accentStrokes
     val accentFilter = ColorFilter.tint(Accent)
+    val shapeFilter = remember(opaqueBase) { opaqueBase?.let { mixFilter(it, BACKDROP_OPAQUE_SHAPE_MIX) } }
+    val accentShapeFilter = remember(opaqueBase) {
+        opaqueBase?.let { ColorFilter.tint(lerp(it, Accent, BACKDROP_OPAQUE_SHAPE_MIX)) }
+    }
     all.forEachIndexed { index, layer ->
         val bitmap = layer ?: return@forEachIndexed
         val band = index % BandMeter.BANDS
         val group = index / BandMeter.BANDS
         val shape = group == 0 || group == 2
+        val opaque = shape && opaqueBase != null
+        val filter = when {
+            opaque && group == 0 -> shapeFilter
+            opaque -> accentShapeFilter
+            group >= 2 -> accentFilter
+            else -> null
+        }
         Image(
             bitmap = bitmap,
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
-            colorFilter = if (group >= 2) accentFilter else null,
+            colorFilter = filter,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -266,11 +278,29 @@ private fun BackdropImages(ready: BackdropLayers, levels: List<Float>, alpha: Fl
                     val scale = 1f + level * BACKDROP_SCALE
                     scaleX = scale
                     scaleY = scale
-                    this.alpha = alpha * (0.72f + level * 0.28f) * (if (shape) BACKDROP_SHAPE_ALPHA else 1f)
+                    this.alpha = when {
+                        opaque -> alpha / BACKDROP_ALPHA
+                        shape -> alpha * (0.72f + level * 0.28f) * BACKDROP_SHAPE_ALPHA
+                        else -> alpha * (0.72f + level * 0.28f)
+                    }
                     transformOrigin = TransformOrigin.Center
                 },
         )
     }
+}
+
+private fun mixFilter(base: Color, amount: Float): ColorFilter {
+    val keep = 1f - amount
+    return ColorFilter.colorMatrix(
+        ColorMatrix(
+            floatArrayOf(
+                amount, 0f, 0f, 0f, base.red * keep * 255f,
+                0f, amount, 0f, 0f, base.green * keep * 255f,
+                0f, 0f, amount, 0f, base.blue * keep * 255f,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        ),
+    )
 }
 
 private fun renderBackdrop(lines: CoverLines, width: Int, height: Int, density: Float): BackdropLayers {
