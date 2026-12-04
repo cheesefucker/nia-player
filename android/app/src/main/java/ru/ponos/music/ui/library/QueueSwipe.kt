@@ -6,13 +6,13 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -26,7 +26,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
@@ -40,11 +39,11 @@ import ru.ponos.music.ui.theme.Base
 import ru.ponos.music.ui.theme.MonoFont
 import kotlin.math.abs
 
-private val SWIPE_THRESHOLD = 88.dp
+private val SWIPE_THRESHOLD = 100.dp
 private const val SWIPE_LIMIT_FACTOR = 1.5f
 private const val SWIPE_RESISTANCE = 0.35f
 
-/** Horizontal swipe on a track row: right adds it to the queue, left plays it next. */
+/** Horizontal swipe on a track row: right plays it next, left adds it to the queue. */
 class QueueSwipe(
     val item: PlayItem,
     val threshold: Float,
@@ -56,7 +55,7 @@ class QueueSwipe(
     private var armed = false
 
     val toQueue: Boolean
-        get() = offset.value > 0f
+        get() = offset.value < 0f
 
     val isArmed: Boolean
         get() = abs(offset.value) >= threshold
@@ -77,7 +76,7 @@ class QueueSwipe(
     fun release() {
         val value = offset.value
         if (abs(value) >= threshold) {
-            if (value > 0f) {
+            if (value < 0f) {
                 PlayerController.addToQueue(listOf(item))
                 Toast.makeText(context, tr("В очередь"), Toast.LENGTH_SHORT).show()
             } else {
@@ -121,25 +120,30 @@ fun QueueSwipeHint(swipe: QueueSwipe, modifier: Modifier = Modifier) {
     val armed = swipe.isArmed
     val toQueue = swipe.toQueue
     Box(modifier) {
-        Row(
+        Box(
             Modifier
-                .align(if (toQueue) Alignment.CenterStart else Alignment.CenterEnd)
+                .align(if (toQueue) Alignment.CenterEnd else Alignment.CenterStart)
                 .width(width)
                 .fillMaxHeight()
-                .background(if (armed) Accent else Accent.copy(alpha = 0.25f))
-                .padding(horizontal = 14.dp),
-            horizontalArrangement = if (toQueue) Arrangement.Start else Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
+                .background(if (armed) Accent else Accent.copy(alpha = 0.25f)),
         ) {
             val tint = if (armed) Base else Accent
-            if (toQueue) {
-                PIcon("plus", 20.dp, tint)
-                Spacer(Modifier.width(8.dp))
-                Text(tr("В очередь"), color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Clip)
-            } else {
-                Text(tr("Следующим"), color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Clip)
-                Spacer(Modifier.width(8.dp))
-                PIcon("next", 20.dp, tint)
+            Row(
+                Modifier
+                    .align(if (toQueue) Alignment.CenterEnd else Alignment.CenterStart)
+                    .wrapContentWidth(if (toQueue) Alignment.End else Alignment.Start, unbounded = true)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (toQueue) {
+                    Text("queue", color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, softWrap = false)
+                    Spacer(Modifier.width(6.dp))
+                    PIcon("plus", 20.dp, tint)
+                } else {
+                    PIcon("next", 20.dp, tint)
+                    Spacer(Modifier.width(6.dp))
+                    Text("next", color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, softWrap = false)
+                }
             }
         }
     }
