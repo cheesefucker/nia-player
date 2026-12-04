@@ -124,7 +124,7 @@ fn extend_path() {
     let Some(directory) = std::env::current_exe().ok().and_then(|executable| executable.parent().map(|parent| parent.to_path_buf())) else {
         return;
     };
-    let mut paths = vec![directory.join("bin"), directory];
+    let mut paths = vec![directory.join("bin"), directory.join("..").join("lib").join("ponos"), directory];
     if let Some(current) = std::env::var_os("PATH") {
         paths.extend(std::env::split_paths(&current));
     }

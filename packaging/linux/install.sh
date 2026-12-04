@@ -19,10 +19,11 @@ library="$prefix/lib/ponos"
 applications="$prefix/share/applications"
 icons="$prefix/share/icons/hicolor"
 autostart_file="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/ponos.desktop"
+unit_file="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/ponos-server.service"
 
 if [ "$uninstall" = 1 ]; then
     "$bin/ponos" --quit 2>/dev/null || true
-    rm -f "$bin/ponos" "$bin/ponos-server" "$applications/ponos.desktop" "$autostart_file"
+    rm -f "$bin/ponos" "$bin/ponos-server" "$applications/ponos.desktop" "$autostart_file" "$unit_file"
     rm -rf "$library"
     for size in 64 128 256 512; do
         rm -f "$icons/${size}x${size}/apps/ponos.png"
@@ -66,6 +67,8 @@ if [ -d "$bundle/web" ]; then
     cp -r "$bundle/web" "$library/web"
 fi
 sed "s|^Exec=ponos|Exec=$bin/ponos|" "$assets/ponos.desktop" > "$applications/ponos.desktop"
+mkdir -p "$(dirname "$unit_file")"
+sed "s|%h/.local/bin|$bin|; s|%h/.local/lib/ponos|$library|g" "$assets/ponos-server.service" > "$unit_file"
 for size in 64 128 256 512; do
     mkdir -p "$icons/${size}x${size}/apps"
     if command -v magick >/dev/null 2>&1; then
