@@ -285,10 +285,10 @@ private fun traceEdges(width: Int, height: Int, pixels: IntArray): EdgeMap {
     val direction = ByteArray(size)
     for (y in 1 until th - 1) {
         for (x in 1 until tw - 1) {
-            val gx = smooth[(y - 1) * tw + x + 1] + 2f * smooth[y * tw + x + 1] + smooth[(y + 1) * tw + x + 1]
-                - smooth[(y - 1) * tw + x - 1] - 2f * smooth[y * tw + x - 1] - smooth[(y + 1) * tw + x - 1]
-            val gy = smooth[(y + 1) * tw + x - 1] + 2f * smooth[(y + 1) * tw + x] + smooth[(y + 1) * tw + x + 1]
-                - smooth[(y - 1) * tw + x - 1] - 2f * smooth[(y - 1) * tw + x] - smooth[(y - 1) * tw + x + 1]
+            val gx = smooth[(y - 1) * tw + x + 1] + 2f * smooth[y * tw + x + 1] + smooth[(y + 1) * tw + x + 1] -
+                smooth[(y - 1) * tw + x - 1] - 2f * smooth[y * tw + x - 1] - smooth[(y + 1) * tw + x - 1]
+            val gy = smooth[(y + 1) * tw + x - 1] + 2f * smooth[(y + 1) * tw + x] + smooth[(y + 1) * tw + x + 1] -
+                smooth[(y - 1) * tw + x - 1] - 2f * smooth[(y - 1) * tw + x] - smooth[(y - 1) * tw + x + 1]
             val index = y * tw + x
             magnitude[index] = sqrt(gx * gx + gy * gy)
             val angle = (Math.toDegrees(Math.atan2(gy.toDouble(), gx.toDouble())) + 180.0) % 180.0
