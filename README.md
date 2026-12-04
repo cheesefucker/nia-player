@@ -1,121 +1,111 @@
-# ponos-music
+<p align="center">
+  <img src="crates/ponos-desktop/assets/icon-512.png" width="96" alt="ponos">
+</p>
 
-Личная музыкальная библиотека: API-сервер стриминга на Rust, нативное десктоп-приложение (Linux, Windows), веб-интерфейс (PWA) и нативное Android-приложение.
+<h1 align="center">ponos</h1>
 
-## Архитектура
+<p align="center">
+  <b>English</b> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a>
+</p>
 
-- **Сервер** (`crates/ponos-server`, Rust + axum) — API-сервер: стриминг с Range, нарезка CUE, перекодирование в Opus, загрузки (встроенный BitTorrent-движок librqbit / Soulseek через slskd / YouTube), каталог YouTube Music, поиск, синхронизация с Android, раздача веб-интерфейса.
-- **Ядро** (`crates/ponos-core`) — сканер и сборка библиотеки, теги (lofty), обложки, MusicBrainz, фото артистов (Deezer), клиент YouTube Music (InnerTube), источники загрузок. Используется и сервером, и десктопом.
-- **Десктоп** (`crates/ponos-desktop`, Rust + egui) — нативное приложение для Linux и Windows: встроенный сервер (или подключение к удалённому), плеер ffmpeg → cpal с очередью и спектром, цвета по обложке, трей, MPRIS, автозапуск.
-- **Веб ПК** (`frontend/`) — React 19 + Vite: поиск, альбомы, артисты, плеер с очередью, загрузки, каталог YouTube Music, Soulseek, PWA.
-- **Android** (`android/`) — нативное приложение (Kotlin + Jetpack Compose, без WebView) как визуальная копия веб-интерфейса: локальная библиотека на телефоне, опциональное соединение с сервером для стриминга и синхронизации с архивом ПК.
+<p align="center">
+  A player for your own music collection: on your computer (Windows, Linux) and on your Android phone.<br>
+  <a href="https://github.com/cheesefucker/ponos-music/releases/latest"><b>⬇ Download the latest version</b></a>
+</p>
 
-API и схема `ponos.db` совпадают с прежним Python-бэкендом, поэтому Android и веб работают без изменений.
+<p align="center">
+  <img src="docs/screenshots/desktop.jpg" width="56%" alt="ponos on a computer">
+  <img src="docs/screenshots/phone-now-playing.jpg" width="20%" alt="Now playing on a phone">
+  <img src="docs/screenshots/phone-album.jpg" width="20%" alt="Album page on a phone">
+</p>
 
-## Запуск на ПК
+> The app interface is currently in Russian only.
 
-Всё работает одной программой `ponos` без Docker: окно плеера, трей, API-сервер на порту 8765 (для Android и веб-интерфейса), встроенный торрент-движок и Soulseek-клиент slskd, который ponos запускает и настраивает сам.
+## What it does
 
-```bash
-packaging/linux/install.sh --autostart   # сборка и установка в ~/.local, автозапуск в трей при входе
-ponos --autostart on|off                  # то же, что галочка «Запускать вместе с системой»
-```
+- **Plays your music files.** Point it at your music folder, and ponos sorts everything into artists and albums, finds covers and merges duplicates.
+- **Looks good.** Every album cover becomes a moving background that reacts to the music.
+- **Finds new music.** Search your library, YouTube Music and Soulseek from one search box. Download a track or a whole album with one click.
+- **Downloads torrents.** Paste a magnet link or open a `.torrent` file. The music goes straight into your library.
+- **Works on your phone too.** The Android app keeps its own library for offline listening, streams from your computer at home and syncs with it.
 
-Открыть веб-интерфейс: http://localhost:8765 (с телефона — через IP компа в Tailscale, порт 8765).
-Снаружи по HTTPS (только внутри Tailscale): `tailscale serve --bg --https=8444 http://127.0.0.1:8765`.
+## Download
 
-Папки задаются в настройках приложения (по умолчанию «Музыка» и «Загрузки» пользователя). База, кэш, обложки, состояние торрентов (`torrents/`) и конфиг slskd (`slskd/slskd.yml` — ключ API сгенерирован, аккаунт Soulseek подключается в интерфейсе: Настройки → Soulseek) лежат в `~/.local/share/ponos` (Windows: `%APPDATA%\ponos`). Чтобы продолжить раздачу старого торрента, положи его `.torrent` в `~/.local/share/ponos/torrents/import/` — при запуске ponos проверит файлы и начнёт раздавать.
+Open the [**latest release**](https://github.com/cheesefucker/ponos-music/releases/latest), scroll down to **Assets** and pick the file for your device:
 
-Сервер без окна (например, на машине без входа в систему): `systemctl --user enable --now ponos-server` — юнит `packaging/linux/ponos-server.service`, переменные в `~/.config/ponos/server.env` (`PONOS_MUSIC_DIR`, `PONOS_DOWNLOADS_DIR`, `PONOS_PORT`, `PONOS_SLSKD_BIN`, `PONOS_SERVE_FRONTEND=0` — только `/api/*`).
-
-## Десктоп-приложение
-
-Одно приложение `ponos`: окно плеера + встроенный сервер (порт 8765, при желании доступен телефону в локальной сети). Закрытие окна сворачивает в трей — музыка играет дальше, сервер работает. Если порт уже занят другим сервером ponos, приложение подключается к нему. В настройках можно указать удалённый сервер.
-
-- Экраны: главная с поиском (библиотека / YouTube / Soulseek), альбомы, артисты, страницы альбома и артиста (популярное, MusicBrainz, «нет в библиотеке»), каталог YouTube Music, загрузки (magnet и .torrent), настройки, «сейчас играет» со спектром.
-- Плеер: очередь (сохраняется между запусками), перемешивание, повтор, качество (оригинал / Opus), радио по треку, скачивание YouTube-треков.
-- Горячие клавиши: пробел — пауза, Ctrl+F или `/` — поиск, Alt+← / Alt+→ или боковые кнопки мыши — назад / вперёд, Ctrl+← / Ctrl+→ — трек назад / вперёд.
-- Управление из командной строки (для хоткеев оконного менеджера): `ponos --toggle`, `--next`, `--previous`, `--show`, `--quit`, `--open albums|artists|downloads|settings|now|album:ID|artist:ID|search:текст|youtube:текст`, `--play album:ID|artist:ID`.
-- Linux: MPRIS (`playerctl`, медиаклавиши, виджеты панели), трей через StatusNotifierItem. Автозапуск — пользовательский systemd-юнит `ponos.service`, привязанный к `graphical-session.target` (работает и в Hyprland, который не читает `~/.config/autostart`); без systemd — обычный XDG-автозапуск.
-- Настройки и база: Linux — `~/.config/ponos/desktop.json`, `~/.local/share/ponos/`; Windows — `%APPDATA%\ponos\`.
-
-### Установка
-
-Linux (нужны `ffmpeg`, `yt-dlp` и JS-движок для YouTube — `deno`, `node` или `bun`):
-
-```bash
-packaging/linux/install.sh              # сборка из исходников в ~/.local
-packaging/linux/install.sh --autostart  # плюс автозапуск в трей
-packaging/linux/build.sh                # архив dist/ponos-<версия>-linux-x86_64.tar.gz
-```
-
-Arch Linux: `packaging/linux/PKGBUILD` (`makepkg -si`). Debian/Ubuntu: `cargo deb -p ponos-desktop` (метаданные в `crates/ponos-desktop/Cargo.toml`). Только сервер без окна: `systemctl --user enable --now ponos-server` (юнит `packaging/linux/ponos-server.service`, переменные в `~/.config/ponos/server.env`).
-
-Windows: `packaging/windows/build.sh` кросс-компилирует (mingw в контейнере сборки — Docker нужен только для сборки, не для работы) и собирает установщик NSIS `dist/ponos-setup-<версия>.exe` с ffmpeg, yt-dlp, deno, slskd и веб-интерфейсом внутри. Установщик ставит в профиль пользователя без прав администратора, создаёт ярлыки и по желанию автозапуск в трей.
-
-## Источники
-
-- **RuTracker** — полуавтомат: magnet / .torrent через страницу «Загрузки» или «Поделиться» на Android → встроенный торрент-движок (librqbit, порт 6881) → копия в библиотеку, раздача продолжается.
-- **YouTube Music** — радио по треку (собственный клиент InnerTube): похожие треки, которые уже есть в библиотеке, играют локально, остальные стримятся с YouTube через yt-dlp (прокси через сервер, клиент `visionos`). Кнопка «скачать» сохраняет трек в `music/YouTube/<артист>/` в Opus с тегами и обложкой.
-- **Каталог YouTube Music** — поиск артистов и альбомов, страница артиста (популярное, альбомы, синглы, похожие), страница альбома с отметкой «уже в библиотеке», скачивание альбома целиком в `music/YouTube/<артист>/<год - альбом>/NN - трек.opus`. Картинки проксируются и кэшируются в `data/cache/images`.
-- **Soulseek** — slskd (запускается самим ponos, API на 127.0.0.1:5030, порт Soulseek 50300): поиск и загрузка прямо из поиска ponos, скачанное переносится в библиотеку.
-
-## Android-приложение
-
-- Стек: Kotlin, Jetpack Compose, Media3 ExoPlayer, OkHttp + kotlinx-serialization (без Retrofit), Coil, собственный SQLiteOpenHelper (без Room).
-- Сборка: `cd android && ./gradlew assembleDebug` (JDK 17, `sdk.dir` в `local.properties`).
-- Локальная библиотека: файлы и обложки в `files/library/<исполнитель>/<альбом>/`, локальная БД `ponos_local.db`. Треки добавляются вручную (Настройки → «Добавить трек») с выбором обложки.
-- Синхронизация с архивом ПК: экран «Синхронизация» (pull — обновление библиотеки ПК на телефоне, push — загрузка треков с телефона на сервер), авто-синхронизация при запуске (Настройки → «Автоматическая синхронизация»). Скачанные с ПК треки играют локально офлайн.
-- Качество стриминга: «Оригинал» (файл, 206 Range), «Высокое» (Opus 160 кбит/с), «Экономия» (Opus 64 кбит/с).
-- Плеер: очередь, перемотка, повтор (все / один / выкл), перемешивание, mini-player поверх нижней навигации.
-
-## Релизы
-
-Готовые сборки — на странице [Releases](https://github.com/cheesefucker/ponos-music/releases):
-
-| Файл | Платформа |
+| Your device | File to download |
 | --- | --- |
-| `ponos-<версия>-linux-x86_64.tar.gz` | Linux, архив с `install.sh` |
-| `ponos_<версия>-1_amd64.deb` | Debian / Ubuntu |
-| `ponos-setup-<версия>.exe` | Windows, установщик |
-| `ponos-<версия>-android.apk` | Android 8+ |
+| Windows 10 / 11 | `ponos-setup-….exe` |
+| Ubuntu, Debian, Linux Mint | `ponos_…_amd64.deb` |
+| Other Linux (Arch, Fedora, …) | `ponos-…-linux-x86_64.tar.gz` |
+| Android 8 or newer | `ponos-…-android.apk` |
 
-Выпуск новой версии:
+## Install
 
-1. Поднять `version` в `crates/ponos-desktop/Cargo.toml` (из него берётся имя архивов).
-2. `git tag v<версия> && git push origin v<версия>`.
-3. Workflow `.github/workflows/release.yml` соберёт все платформы и создаст релиз с автоматическими заметками. Теги с дефисом (`v0.2.0-beta.1`) публикуются как pre-release. Ручной запуск (Actions → release → Run workflow) собирает артефакты без релиза.
+### Windows
 
-Только Android: `git tag android-v<версия> && git push origin android-v<версия>` — собирается один APK (версия приложения берётся из тега), релиз «ponos Android <версия>» публикуется без пометки Latest, так что основным остаётся последний полный релиз.
+1. Run `ponos-setup-….exe`. No administrator rights are needed.
+2. If Windows shows **"Windows protected your PC"**, click **More info → Run anyway**. The installer is not signed with a paid certificate, which is why Windows warns about it.
+3. Leave **Запускать вместе с Windows** (Start with Windows) checked if you want ponos to start with Windows and wait in the system tray.
 
-Подпись APK: если в секретах репозитория заданы `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, релизный APK подписывается этим ключом, иначе — отладочным ключом сборщика (тогда обновление поверх версии из другого источника потребует переустановки).
+Everything ponos needs comes with the installer. You don't have to install anything else.
 
-## Разработка
+### Ubuntu / Debian / Linux Mint
+
+Open a terminal in the folder with the downloaded file and run:
 
 ```bash
-PONOS_DATA_DIR=data cargo run -p ponos-server   # API на :8765
-cargo run -p ponos-desktop                      # десктоп
-cd frontend && npm run dev                      # веб, Vite проксирует /api на :8765
-cargo test --workspace
+sudo apt install ./ponos_*_amd64.deb
 ```
 
-## Библиотека
+ponos then shows up in your app menu. For YouTube, also install a JavaScript runtime: `sudo apt install nodejs`.
 
-Сканер (`scanner.rs`) хранит «сырые» теги треков, а `library_build.rs` пересобирает из них артистов, альбомы, издания и дубли:
-- совместные релизы («JEEMBO, BATO», «A & B», «feat.») разбиваются на отдельных артистов, фиты из названий треков попадают в «Участвует в»;
-- издания одного альбома (ремастеры, deluxe, разные источники) группируются в одну карточку с переключателем;
-- одинаковые треки разных изданий склеиваются, в списках остаётся лучшая версия (lossless > lossy);
-- `musicbrainz.rs` в фоне сверяет альбомы с MusicBrainz (1 запрос/1.6 с), результаты в таблице `mb_cache`.
+### Other Linux
 
-## Устройство
+1. Install `ffmpeg` and `yt-dlp` from your distribution's packages. For YouTube, also install `deno` or `nodejs`.
+2. Unpack the archive and run the installer. It installs into your home folder, so no `sudo` is needed:
 
-- `crates/ponos-core/src/scanner.rs` — сканирование папки: теги (lofty + запасной разбор битых ID3), CUE-образы, исправление cp1251-кракозябр
-- `crates/ponos-core/src/library_build.rs` — артисты, альбомы, издания, дубли
-- `crates/ponos-core/src/ytmusic.rs` — клиент YouTube Music (InnerTube): поиск, артист, альбом, плейлисты, радио
-- `crates/ponos-core/src/downloads.rs` + `crates/ponos-core/src/sources/` — очередь загрузок, торрент-движок (`engine.rs`), запуск slskd (`slskd.rs`), Soulseek, yt-dlp, импорт
-- `crates/ponos-server/src/stream.rs` — стриминг с Range, нарезка CUE-треков в кэш, перекодирование в Opus
-- `crates/ponos-server/src/sync.rs` — API синхронизации с Android: манифест библиотеки, файлы и обложки, загрузка/удаление треков, скан
-- `crates/ponos-desktop/src/player.rs` — плеер десктопа: ffmpeg → PCM → cpal, очередь, перемотка, сохранение состояния
-- `crates/ponos-desktop/src/ui/` — интерфейс egui, `shell.rs` — встроенный сервер, единственный экземпляр, автозапуск, `tray.rs`, `mpris.rs`
-- `frontend/src/player/PlayerContext.tsx` — веб-плеер, очередь, Media Session (управление с экрана блокировки)
-- `android/app/src/main/java/ru/ponos/music/` — Android-приложение: `App.kt` (навигация, плеер-коннектор), `data/` (API-клиент, локальная БД, настройки, синхронизация), `player/` (ExoPlayer), `ui/` (экраны)
+```bash
+tar xf ponos-*-linux-x86_64.tar.gz
+cd ponos-*-linux-x86_64
+./install.sh --autostart   # drop --autostart if you don't want it to start with the system
+```
+
+To remove it, run `./install.sh --uninstall`.
+
+### Android
+
+1. Download `ponos-…-android.apk` **on your phone** and open it.
+2. If the phone asks, allow installing apps from this source (your browser or file manager).
+3. To update later, download the new APK and install it over the old one. Your music and settings are kept.
+
+## First steps
+
+1. **Choose your music folder.** On the computer, open **Настройки** (Settings) and pick the folder with your music and the downloads folder. By default ponos uses the *Music* and *Downloads* folders of your user.
+2. **Closing the window doesn't quit ponos.** It goes to the system tray and the music keeps playing. To quit, right-click the tray icon and choose **Выход** (Quit).
+3. **Connect your phone** (optional):
+   - Keep ponos running on the computer. Both devices must be on the same Wi-Fi network.
+   - On the phone, open **Настройки → Сервер** (Settings → Server) and tap **Найти в сети** (Find on network). The phone finds the computer and remembers it.
+   - If Windows asks whether to allow ponos on the network, allow it for **private networks**.
+   - On the **Синхронизация** (Sync) screen you can copy your computer's library to the phone for offline listening, or send tracks from the phone to the computer.
+4. **Soulseek** (optional): open **Настройки → Soulseek**, make up any nickname and password, and tap **Подключить** (Connect). The account is created automatically on first login.
+
+## Handy shortcuts (computer)
+
+| Key | Action |
+| --- | --- |
+| Space | Play / pause |
+| Ctrl+F or `/` | Search |
+| Ctrl+← / Ctrl+→ | Previous / next track |
+| Alt+← / Alt+→ or the side mouse buttons | Back / forward |
+
+## Problems?
+
+- **The phone can't find the computer.** Check that ponos is running on the computer and both devices are on the same Wi-Fi. You can also type the address by hand in **Настройки → Сервер**: `http://<computer IP>:8765`.
+- **Android won't install the APK.** Allow installing unknown apps for the app you opened the file with: *Settings → Apps → Special access → Install unknown apps*.
+- **YouTube doesn't play on Linux.** Update `yt-dlp` and make sure `deno` or `node` is installed.
+- **Something else** — [open an issue](https://github.com/cheesefucker/ponos-music/issues) and describe what happened.
+
+---
+
+<sub>For developers: build instructions and architecture notes are in <a href="docs/DEVELOPMENT.md">docs/DEVELOPMENT.md</a> (in Russian).</sub>
