@@ -62,11 +62,11 @@ private const val WALL_REPETITIONS = 6
 private const val WALL_MIN_LINES = 30
 private const val WALL_LINE_GAP = 0.95f
 private const val BACKDROP_SCALE = 0.035f
-private const val BACKDROP_MIX = 0.216f
+private const val BACKDROP_SHAPE_ALPHA = 0.3f
 private const val SHAPE_RESOLUTION = 0.5f
 private const val BARS_FADE_START = 0.18f
 private const val BARS_FADE_END = 0.52f
-private const val PAGE_BACKDROP_ALPHA = 0.34f
+private const val BACKDROP_ALPHA = 0.34f
 private const val BAND_BASE = 100f
 private const val BAND_MAX_LINES = 3
 private const val BAND_LINE_SPACING = 0.92f
@@ -213,7 +213,7 @@ private class BackdropLayers(
 )
 
 @Composable
-fun CoverBackdrop(lines: CoverLines?, base: Color, active: Boolean, modifier: Modifier = Modifier) {
+fun CoverBackdrop(lines: CoverLines?, active: Boolean, modifier: Modifier = Modifier) {
     val meter = remember { BandMeter() }
     val frame = remember { SpectrumFrame() }
     val levels = remember { mutableStateListOf(0f, 0f, 0f, 0f) }
@@ -236,62 +236,55 @@ fun CoverBackdrop(lines: CoverLines?, base: Color, active: Boolean, modifier: Mo
         val layers by produceState<BackdropLayers?>(null, lines, width, height) {
             value = null
             if (lines != null && width > 0 && height > 0) {
-                value = withContext(Dispatchers.Default) { renderBackdrop(lines, width, height, density, page = false) }
+                value = withContext(Dispatchers.Default) { renderBackdrop(lines, width, height, density) }
             }
         }
-        val alpha by animateFloatAsState(if (layers != null) 1f else 0f, tween(600), label = "backdrop")
+        val alpha by animateFloatAsState(if (layers != null) BACKDROP_ALPHA else 0f, tween(600), label = "backdrop")
         val ready = layers ?: return@BoxWithConstraints
-        val filter = remember(base) { mixFilter(base, BACKDROP_MIX) }
-        val accentFilter = ColorFilter.tint(lerp(base, Accent, BACKDROP_MIX))
-        val all = ready.shapes + ready.strokes + ready.accentShapes + ready.accentStrokes
-        all.forEachIndexed { index, layer ->
-            val bitmap = layer ?: return@forEachIndexed
-            val band = index % BandMeter.BANDS
-            Image(
-                bitmap = bitmap,
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                colorFilter = if (index >= BandMeter.BANDS * 2) accentFilter else filter,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val scale = 1f + levels[band] * BACKDROP_SCALE
-                        scaleX = scale
-                        scaleY = scale
-                        this.alpha = alpha
-                        transformOrigin = TransformOrigin.Center
-                    },
-            )
-        }
+        BackdropImages(ready, levels, alpha)
     }
 }
 
-private fun mixFilter(base: Color, amount: Float): ColorFilter {
-    val keep = 1f - amount
-    return ColorFilter.colorMatrix(
-        ColorMatrix(
-            floatArrayOf(
-                amount, 0f, 0f, 0f, base.red * keep * 255f,
-                0f, amount, 0f, 0f, base.green * keep * 255f,
-                0f, 0f, amount, 0f, base.blue * keep * 255f,
-                0f, 0f, 0f, 1f, 0f,
-            ),
-        ),
-    )
+@Composable
+private fun BackdropImages(ready: BackdropLayers, levels: List<Float>, alpha: Float) {
+    val all = ready.shapes + ready.strokes + ready.accentShapes + ready.accentStrokes
+    val accentFilter = ColorFilter.tint(Accent)
+    all.forEachIndexed { index, layer ->
+        val bitmap = layer ?: return@forEachIndexed
+        val band = index % BandMeter.BANDS
+        val group = index / BandMeter.BANDS
+        val shape = group == 0 || group == 2
+        Image(
+            bitmap = bitmap,
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            colorFilter = if (group >= 2) accentFilter else null,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val level = levels[band]
+                    val scale = 1f + level * BACKDROP_SCALE
+                    scaleX = scale
+                    scaleY = scale
+                    this.alpha = alpha * (0.72f + level * 0.28f) * (if (shape) BACKDROP_SHAPE_ALPHA else 1f)
+                    transformOrigin = TransformOrigin.Center
+                },
+        )
+    }
 }
 
-private fun renderBackdrop(lines: CoverLines, width: Int, height: Int, density: Float, page: Boolean): BackdropLayers {
+private fun renderBackdrop(lines: CoverLines, width: Int, height: Int, density: Float): BackdropLayers {
     val shapes = ArrayList<ImageBitmap>()
     val strokes = ArrayList<ImageBitmap>()
     val accentShapes = ArrayList<ImageBitmap?>()
     val accentStrokes = ArrayList<ImageBitmap?>()
     for (band in 0 until BandMeter.BANDS) {
         shapes.add(renderShapes(lines, width, height, band, accent = false))
-        strokes.add(renderStrokes(lines, width, height, density, page, band, accent = false))
+        strokes.add(renderStrokes(lines, width, height, density, band, accent = false))
         val hasAccentShapes = lines.shapes.any { it.band == band && it.fill == null }
         val hasAccentStrokes = lines.strokes.any { it.band == band && it.stroke == null }
         accentShapes.add(if (hasAccentShapes) renderShapes(lines, width, height, band, accent = true) else null)
-        accentStrokes.add(if (hasAccentStrokes) renderStrokes(lines, width, height, density, page, band, accent = true) else null)
+        accentStrokes.add(if (hasAccentStrokes) renderStrokes(lines, width, height, density, band, accent = true) else null)
     }
     return BackdropLayers(shapes, strokes, accentShapes, accentStrokes)
 }
@@ -310,7 +303,7 @@ private fun renderShapes(lines: CoverLines, width: Int, height: Int, band: Int, 
     }
 }
 
-private fun renderStrokes(lines: CoverLines, width: Int, height: Int, density: Float, page: Boolean, band: Int, accent: Boolean): ImageBitmap {
+private fun renderStrokes(lines: CoverLines, width: Int, height: Int, density: Float, band: Int, accent: Boolean): ImageBitmap {
     return renderLayer(lines, width, height, 1f) { canvas, scale ->
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.style = Paint.Style.STROKE
@@ -324,14 +317,10 @@ private fun renderStrokes(lines: CoverLines, width: Int, height: Int, density: F
                     1 -> 2f
                     else -> 2.6f
                 }
-                val alpha = if (!page) {
-                    1f
-                } else {
-                    when (stroke.tier) {
-                        0 -> 0.5f
-                        1 -> 0.72f
-                        else -> 0.9f
-                    }
+                val alpha = when (stroke.tier) {
+                    0 -> 0.5f
+                    1 -> 0.72f
+                    else -> 0.9f
                 }
                 paint.color = color ?: android.graphics.Color.WHITE
                 paint.alpha = (alpha * 255).toInt()
@@ -608,35 +597,12 @@ fun PageBackdrop(cover: String?, modifier: Modifier = Modifier) {
             value = null
             val source = lines
             if (source != null && width > 0 && height > 0) {
-                value = withContext(Dispatchers.Default) { renderBackdrop(source, width, height, density, page = true) }
+                value = withContext(Dispatchers.Default) { renderBackdrop(source, width, height, density) }
             }
         }
-        val alpha by animateFloatAsState(if (layers != null) PAGE_BACKDROP_ALPHA else 0f, tween(600), label = "page")
+        val alpha by animateFloatAsState(if (layers != null) BACKDROP_ALPHA else 0f, tween(600), label = "page")
         val ready = layers ?: return@BoxWithConstraints
-        val all = ready.shapes + ready.strokes + ready.accentShapes + ready.accentStrokes
-        val accentFilter = ColorFilter.tint(Accent)
-        all.forEachIndexed { index, layer ->
-            val bitmap = layer ?: return@forEachIndexed
-            val band = index % BandMeter.BANDS
-            val group = index / BandMeter.BANDS
-            val shape = group == 0 || group == 2
-            Image(
-                bitmap = bitmap,
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                colorFilter = if (group >= 2) accentFilter else null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val level = levels[band]
-                        val scale = 1f + level * BACKDROP_SCALE
-                        scaleX = scale
-                        scaleY = scale
-                        this.alpha = alpha * (0.72f + level * 0.28f) * (if (shape) 0.3f else 1f)
-                        transformOrigin = TransformOrigin.Center
-                    },
-            )
-        }
+        BackdropImages(ready, levels, alpha)
         Box(
             Modifier
                 .fillMaxSize()

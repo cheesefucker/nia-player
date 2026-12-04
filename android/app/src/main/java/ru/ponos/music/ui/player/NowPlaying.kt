@@ -116,7 +116,7 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenQueue: () -> Unit) {
             count = MOBILE_SPECTRUM_COUNT,
             maxHeight = MOBILE_SPECTRUM_MAX_HEIGHT,
         )
-        CoverBackdrop(lines, base, state.isPlaying)
+        CoverBackdrop(lines, state.isPlaying)
         val tints = lines?.colors ?: emptyList()
         val levels = rememberBandLevels(state.isPlaying)
         Column(
