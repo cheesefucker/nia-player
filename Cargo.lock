@@ -4284,7 +4284,7 @@ dependencies = [
 
 [[package]]
 name = "ponos-core"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "base64",
@@ -4315,7 +4315,7 @@ dependencies = [
 
 [[package]]
 name = "ponos-desktop"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "axum",
@@ -4349,7 +4349,7 @@ dependencies = [
 
 [[package]]
 name = "ponos-server"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "axum",

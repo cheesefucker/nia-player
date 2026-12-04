@@ -16,6 +16,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Check version matches tag
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          version="$(grep -m1 '^version' crates/ponos-desktop/Cargo.toml | cut -d'"' -f2)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::crates/ponos-desktop/Cargo.toml has version $version, tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
       - uses: dtolnay/rust-toolchain@stable
@@ -87,6 +95,38 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Write release notes
+        run: |
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          entry() {
+            for file in dist/$1; do
+              [ -f "$file" ] || continue
+              name="$(basename "$file")"
+              size="$(du -m "$file" | cut -f1)"
+              echo "- **[$name]($base/$name)** · ${size} MB — $2"
+            done
+          }
+          section() {
+            lines="$(
+              entry "$2" "$3"
+              if [ -n "${4:-}" ]; then
+                entry "$4" "$5"
+              fi
+            )"
+            if [ -n "$lines" ]; then
+              printf '### %s\n\n%s\n\n' "$1" "$lines"
+            fi
+          }
+          {
+            echo "## Download"
+            echo
+            section "🪟 Windows" "*.exe" "installer for Windows 10 / 11, no administrator rights needed"
+            section "🐧 Linux" "*.deb" 'Ubuntu, Debian, Linux Mint: `sudo apt install ./ponos_*_amd64.deb`' "*.tar.gz" 'any other distribution: unpack and run `./install.sh`'
+            section "🤖 Android" "*.apk" "Android 8 or newer: open the file on the phone and allow the install"
+            echo "Step-by-step install guide: [English](https://github.com/${GITHUB_REPOSITORY}#install) · [Русский](https://github.com/${GITHUB_REPOSITORY}/blob/main/README.ru.md#установка) · [Español](https://github.com/${GITHUB_REPOSITORY}/blob/main/README.es.md#instalación)"
+            echo
+          } > notes.md
+          cat notes.md
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -103,4 +143,4 @@ jobs:
               case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
               ;;
           esac
-          gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --title "$title" --generate-notes $flags
+          gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --title "$title" --notes-file notes.md --generate-notes $flags
