@@ -71,7 +71,7 @@ object AppSettings {
             if (cached != null) {
                 return cached
             }
-            val stored = prefs.getBoolean(KEY_STYLIZED_COVERS, true)
+            val stored = prefs.getBoolean(KEY_STYLIZED_COVERS, false)
             stylizedState.value = stored
             return stored
         }

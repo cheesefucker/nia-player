@@ -41,7 +41,7 @@ impl Default for DesktopConfig {
             start_hidden: false,
             cover_theme: true,
             show_queue: false,
-            stylized_covers: true,
+            stylized_covers: false,
         }
     }
 }

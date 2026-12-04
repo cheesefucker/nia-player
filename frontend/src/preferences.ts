@@ -4,7 +4,7 @@ const STORAGE_KEY = 'ponos.stylizedCovers'
 const listeners = new Set<() => void>()
 
 function read(): boolean {
-  return localStorage.getItem(STORAGE_KEY) !== '0'
+  return localStorage.getItem(STORAGE_KEY) === '1'
 }
 
 let stylized = read()
