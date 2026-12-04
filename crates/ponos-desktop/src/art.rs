@@ -19,6 +19,9 @@ const FIELD_BLUR: i32 = 2;
 const MIN_SHAPE_POINTS: usize = 8;
 const MAX_SHAPES: usize = 140;
 const GRAY_SATURATION: f32 = 0.1;
+pub const BACKDROP_ALPHA: f32 = 0.34;
+const BACKDROP_SHAPE_ALPHA: f32 = 0.3;
+const OPAQUE_SHAPE_MIX: f32 = BACKDROP_ALPHA * BACKDROP_SHAPE_ALPHA * 0.8;
 const NEIGHBORS: [(i32, i32); 8] = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1), (-1, -1), (1, -1)];
 
 pub type Rgb = [f32; 3];
@@ -784,7 +787,7 @@ pub fn layer_svg(lines: &CoverLines, band: usize, kind: LayerKind, accent: [u8; 
     let mix = |color: [u8; 3]| -> [u8; 3] {
         match opaque {
             Some(base) => {
-                let channel = |a: u8, b: u8| (a as f32 * 0.216 + b as f32 * 0.784).round() as u8;
+                let channel = |a: u8, b: u8| (a as f32 * OPAQUE_SHAPE_MIX + b as f32 * (1.0 - OPAQUE_SHAPE_MIX)).round() as u8;
                 [channel(color[0], base[0]), channel(color[1], base[1]), channel(color[2], base[2])]
             }
             None => color,
@@ -804,12 +807,11 @@ pub fn layer_svg(lines: &CoverLines, band: usize, kind: LayerKind, accent: [u8; 
                     1 => (2.0, 0.72),
                     _ => (2.6, 0.9),
                 };
-                let alpha = if opaque.is_some() { 1.0 } else { alpha };
                 let _ = write!(
                     body,
                     r#"<path d="{}" stroke="{}" stroke-width="{}" stroke-opacity="{alpha}"/>"#,
                     stroke.d,
-                    hex(mix(stroke.stroke.unwrap_or(accent))),
+                    hex(stroke.stroke.unwrap_or(accent)),
                     stroke_width / scale
                 );
             }
@@ -819,9 +821,9 @@ pub fn layer_svg(lines: &CoverLines, band: usize, kind: LayerKind, accent: [u8; 
         return None;
     }
     let group = match kind {
-        LayerKind::Shapes if opaque.is_none() => r#"<g opacity="0.3">"#,
-        LayerKind::Shapes => "<g>",
-        LayerKind::Strokes => r#"<g fill="none" stroke-linecap="round" stroke-linejoin="round">"#,
+        LayerKind::Shapes if opaque.is_none() => format!(r#"<g opacity="{BACKDROP_SHAPE_ALPHA}">"#),
+        LayerKind::Shapes => "<g>".to_string(),
+        LayerKind::Strokes => r#"<g fill="none" stroke-linecap="round" stroke-linejoin="round">"#.to_string(),
     };
     Some(format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {} {}" preserveAspectRatio="xMidYMid slice">{group}{body}</g></svg>"#,

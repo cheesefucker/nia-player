@@ -3,7 +3,7 @@ use egui::{Color32, CornerRadius, CursorIcon, Mesh, Pos2, Rect, Sense, Ui, Vec2,
 use super::widgets::{self, EASE_OUT, IconState, bezier};
 use super::{Action, Route, View};
 use crate::api::{AlbumDetails, Fetch, Track};
-use crate::art::{BANDS, LayerKind};
+use crate::art::{self, BANDS, LayerKind};
 use crate::player::Player;
 use crate::theme::{self, alpha, mix_colors};
 use crate::vector::text_padding;
@@ -147,7 +147,11 @@ pub fn paint_layers(ui: &Ui, view: &mut View, url: &str, rect: Rect, opaque: boo
             let level = levels[*band];
             let scale = 1.0 + level * LAYER_SCALE;
             let shown = Rect::from_center_size(rect.center(), rect.size() * scale);
-            let layer_opacity = if opaque { 1.0 } else { 0.72 + level * 0.28 };
+            let layer_opacity = match (opaque, kind) {
+                (true, LayerKind::Shapes) => 1.0,
+                (true, LayerKind::Strokes) => (0.72 + level * 0.28) * art::BACKDROP_ALPHA,
+                _ => 0.72 + level * 0.28,
+            };
             let tint = Color32::from_white_alpha((255.0 * layer_opacity * opacity).round() as u8);
             ui.painter().image(texture.id(), shown, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
         }

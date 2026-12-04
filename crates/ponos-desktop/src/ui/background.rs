@@ -78,7 +78,7 @@ fn backdrop(ui: &Ui, view: &mut View, viewport: Rect, url: &str) {
                 continue;
             }
             let level = levels[*band];
-            let opacity = (0.72 + level * 0.28) * 0.34;
+            let opacity = (0.72 + level * 0.28) * crate::art::BACKDROP_ALPHA;
             let mask = move |point: Pos2| {
                 let fraction = ((point.y - top) / height).clamp(0.0, 1.0);
                 let fade = if fraction <= 0.55 { 1.0 } else { 1.0 - 0.45 * (fraction - 0.55) / 0.45 };
