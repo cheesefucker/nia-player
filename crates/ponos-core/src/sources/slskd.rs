@@ -70,7 +70,7 @@ pub fn prepare(data_dir: &Path, downloads_dir: &Path, port: u16) -> anyhow::Resu
     let keys = section(authentication, "api_keys");
     let ponos = section(keys, "ponos");
     set_default(ponos, "key", || key(&secret()));
-    ponos.insert(key("role"), key("readwrite"));
+    ponos.insert(key("role"), key("administrator"));
     ponos.insert(key("cidr"), key("127.0.0.1/32,::1/128"));
     let api_key = ponos.get("key").and_then(Value::as_str).unwrap_or_default().to_string();
     if root != before {
