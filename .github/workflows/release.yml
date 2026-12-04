@@ -5,12 +5,14 @@ on:
   push:
     tags:
       - "v*"
+      - "android-v*"
 
 permissions:
   contents: write
 
 jobs:
   linux:
+    if: ${{ !startsWith(github.ref_name, 'android-') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +32,7 @@ jobs:
           path: dist/*
 
   windows:
+    if: ${{ !startsWith(github.ref_name, 'android-') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +67,8 @@ jobs:
           PONOS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           PONOS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${GITHUB_REF_NAME#android-}"
+          version="${version#v}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) version="0.0.0-dev" ;; esac
           ./gradlew --no-daemon assembleRelease -PponosVersion="$version" -PponosVersionCode="${GITHUB_RUN_NUMBER}"
           mkdir -p ../dist
@@ -75,7 +79,7 @@ jobs:
           path: dist/*.apk
 
   release:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/') && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     needs: [linux, windows, android]
     runs-on: ubuntu-24.04
     steps:
@@ -87,6 +91,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          prerelease=""
-          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --title "ponos ${GITHUB_REF_NAME}" --generate-notes $prerelease
+          flags=""
+          case "$GITHUB_REF_NAME" in
+            android-*)
+              title="ponos Android ${GITHUB_REF_NAME#android-}"
+              flags="--latest=false"
+              case "${GITHUB_REF_NAME#android-}" in *-*) flags="$flags --prerelease" ;; esac
+              ;;
+            *)
+              title="ponos ${GITHUB_REF_NAME}"
+              case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
+              ;;
+          esac
+          gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --title "$title" --generate-notes $flags

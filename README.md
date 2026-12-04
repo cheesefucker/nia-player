@@ -86,6 +86,8 @@ Windows: `packaging/windows/build.sh` кросс-компилирует (mingw �
 2. `git tag v<версия> && git push origin v<версия>`.
 3. Workflow `.github/workflows/release.yml` соберёт все платформы и создаст релиз с автоматическими заметками. Теги с дефисом (`v0.2.0-beta.1`) публикуются как pre-release. Ручной запуск (Actions → release → Run workflow) собирает артефакты без релиза.
 
+Только Android: `git tag android-v<версия> && git push origin android-v<версия>` — собирается один APK (версия приложения берётся из тега), релиз «ponos Android <версия>» публикуется без пометки Latest, так что основным остаётся последний полный релиз.
+
 Подпись APK: если в секретах репозитория заданы `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, релизный APK подписывается этим ключом, иначе — отладочным ключом сборщика (тогда обновление поверх версии из другого источника потребует переустановки).
 
 ## Разработка
