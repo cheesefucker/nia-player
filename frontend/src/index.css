@@ -3700,6 +3700,13 @@ img.artist-mosaic__tile {
   align-self: flex-end;
 }
 
+.now-playing__band .now-playing__band-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+
 .now-playing__ghost {
   position: absolute;
   inset: 0;

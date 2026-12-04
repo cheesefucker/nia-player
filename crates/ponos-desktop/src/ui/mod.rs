@@ -1,4 +1,5 @@
 mod background;
+mod glitch;
 mod home;
 mod now;
 mod pages;

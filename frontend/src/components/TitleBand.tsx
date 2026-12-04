@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { BANDS, createBandMeter, readSpectrum, useAnalyserFrame } from '../audioAnalyser'
 import { useCoverLines } from '../coverLines'
+import { useGlitchText } from '../glitch'
 
 const BASE = 100
 const GHOST_MIN_OFFSET = 6
@@ -23,6 +24,8 @@ export function TitleBand({ artist, title, active, cover }: { artist: string; ti
   const rootRef = useRef<HTMLDivElement>(null)
   const artistRef = useRef<HTMLSpanElement>(null)
   const titleRef = useRef<HTMLSpanElement>(null)
+  const shownArtist = useGlitchText(artist)
+  const shownTitle = useGlitchText(title)
   const ghostArtistRef = useRef<(HTMLSpanElement | null)[]>([])
   const ghostTitleRef = useRef<(HTMLSpanElement | null)[]>([])
   const meter = useMemo(() => createBandMeter(), [])
@@ -103,7 +106,7 @@ export function TitleBand({ artist, title, active, cover }: { artist: string; ti
             className="now-playing__ghost--artist"
             style={artistSize ? ({ '--ghost-size': `${artistSize}px` } as CSSProperties) : undefined}
           >
-            {artist}
+            {shownArtist}
           </span>
           <span
             ref={(element) => {
@@ -112,19 +115,22 @@ export function TitleBand({ artist, title, active, cover }: { artist: string; ti
             className="now-playing__ghost--title"
             style={titleSize ? ({ '--ghost-size': `${titleSize}px` } as CSSProperties) : undefined}
           >
-            {title}
+            {shownTitle}
           </span>
         </div>
       ))}
-      <span ref={artistRef} style={artistSize ? ({ '--band-size': `${artistSize}px` } as CSSProperties) : undefined}>
+      <span ref={artistRef} className="now-playing__band-measure" style={artistSize ? ({ '--band-size': `${artistSize}px` } as CSSProperties) : undefined}>
         {artist}
       </span>
+      <span ref={titleRef} className="now-playing__band-measure" style={titleSize ? ({ '--band-size': `${titleSize}px` } as CSSProperties) : undefined}>
+        {title}
+      </span>
+      <span style={artistSize ? ({ '--band-size': `${artistSize}px` } as CSSProperties) : undefined}>{shownArtist}</span>
       <span
-        ref={titleRef}
         className="now-playing__band--title"
         style={titleSize ? ({ '--band-size': `${titleSize}px` } as CSSProperties) : undefined}
       >
-        {title}
+        {shownTitle}
       </span>
     </div>
   )

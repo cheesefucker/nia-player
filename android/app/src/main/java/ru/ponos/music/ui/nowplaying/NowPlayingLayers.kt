@@ -8,6 +8,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
@@ -420,10 +424,37 @@ fun BandLine(
     BoxWithConstraints(modifier) {
         val width = constraints.maxWidth
         val height = constraints.maxHeight
-        val bitmaps by produceState<BandBitmaps?>(null, text, width, height, typeface, alignEnd) {
-            value = withContext(Dispatchers.Default) {
-                val layout = layoutBand(text.uppercase(), typeface, width, height, scale)
-                if (layout == null) null else renderBand(layout, typeface, width, height, scale, alignEnd)
+        val target = text.uppercase()
+        val layout by produceState<BandLayout?>(null, target, width, height, typeface) {
+            value = withContext(Dispatchers.Default) { layoutBand(target, typeface, width, height, scale) }
+        }
+        var shownLines by remember { mutableStateOf<List<String>?>(null) }
+        var settledTarget by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(layout) {
+            val next = layout ?: return@LaunchedEffect
+            val previous = shownLines
+            val changed = settledTarget != null && settledTarget != target
+            settledTarget = target
+            if (previous == null || !changed || previous == next.lines) {
+                shownLines = next.lines
+                return@LaunchedEffect
+            }
+            val from = previous.joinToString("\n")
+            val to = next.lines.joinToString("\n")
+            val stepMs = glitchStepMs(to)
+            for (step in 1 until to.length) {
+                shownLines = glitchFrame(from, to, step).split('\n')
+                delay(stepMs)
+            }
+            shownLines = next.lines
+        }
+        val bitmaps by produceState<BandBitmaps?>(null, layout, shownLines, alignEnd) {
+            val base = layout
+            val lines = shownLines
+            if (base != null && lines != null) {
+                value = withContext(Dispatchers.Default) {
+                    renderBand(BandLayout(lines, base.sizePx, base.drift, base.margin), typeface, width, height, scale, alignEnd)
+                }
             }
         }
         val alpha by animateFloatAsState(if (bitmaps != null) 1f else 0f, tween(600), label = "band")

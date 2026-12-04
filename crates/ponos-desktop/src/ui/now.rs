@@ -1,5 +1,6 @@
 use egui::{Color32, CornerRadius, CursorIcon, Mesh, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
 
+use super::glitch::GlitchText;
 use super::widgets::{self, EASE_OUT, IconState, bezier};
 use super::{Action, Route, View};
 use crate::api::{AlbumDetails, Fetch, Track};
@@ -25,11 +26,15 @@ pub struct NowState {
     hide_at: Option<f64>,
     seek_drag: Option<f32>,
     opened: Option<f64>,
+    artist: GlitchText,
+    title: GlitchText,
 }
 
 impl NowState {
     pub fn reset(&mut self) {
-        *self = NowState::default();
+        let artist = std::mem::take(&mut self.artist);
+        let title = std::mem::take(&mut self.title);
+        *self = NowState { artist, title, ..NowState::default() };
     }
 }
 
@@ -168,15 +173,23 @@ fn band_tint(colors: &[[u8; 3]], band: usize) -> Option<Color32> {
     Some(rgb(colors[index]))
 }
 
-fn title_band(ui: &Ui, view: &mut View, rect: Rect, track: &Track, colors: &[[u8; 3]]) {
+fn title_band(ui: &Ui, view: &mut View, state: &mut NowState, rect: Rect, track: &Track, colors: &[[u8; 3]]) {
     let available = rect.width() - BAND_SIDE * 2.0;
     let limit = BAND_BASE;
-    let artist_width = view.vectors.text_width(&track.artist.to_uppercase(), BAND_BASE, -0.03);
-    let title_width = view.vectors.text_width(&track.title.to_uppercase(), BAND_BASE, -0.03);
+    let now = ui.input(|input| input.time);
+    let artist_target = track.artist.to_uppercase();
+    let title_target = track.title.to_uppercase();
+    let artist = state.artist.frame(&artist_target, now);
+    let title = state.title.frame(&title_target, now);
+    if state.artist.running(now) || state.title.running(now) {
+        ui.ctx().request_repaint();
+    }
+    let artist_width = view.vectors.text_width(&artist_target, BAND_BASE, -0.03);
+    let title_width = view.vectors.text_width(&title_target, BAND_BASE, -0.03);
     let artist_size = limit.min(2.0 * BAND_BASE * (available - DOCK_WIDTH / 2.0) / artist_width.max(1.0)).round();
     let title_size = limit.min(2.0 * BAND_BASE * (available - DOCK_WIDTH) / title_width.max(1.0)).round();
-    let artist_shown = view.vectors.text_width(&track.artist.to_uppercase(), artist_size, -0.03);
-    let title_shown = view.vectors.text_width(&track.title.to_uppercase(), title_size, -0.03);
+    let artist_shown = view.vectors.text_width(&artist, artist_size, -0.03);
+    let title_shown = view.vectors.text_width(&title, title_size, -0.03);
     let artist_at = pos2(rect.left() + BAND_SIDE, rect.top() + 14.0);
     let title_at = pos2(rect.right() - BAND_SIDE - title_shown, rect.bottom() - 28.0 - title_size);
     let _ = artist_shown;
@@ -186,12 +199,12 @@ fn title_band(ui: &Ui, view: &mut View, rect: Rect, track: &Track, colors: &[[u8
         };
         let offset = view.spectrum.levels[band] * (6.0 + band as f32 * 4.0);
         let color = alpha(tint, 0.4);
-        paint_outline(ui, view, &track.artist.to_uppercase(), artist_at - Vec2::splat(offset), artist_size, 1.0, -0.03, color);
-        paint_outline(ui, view, &track.title.to_uppercase(), title_at + Vec2::splat(offset), title_size, 1.0, -0.03, color);
+        paint_outline(ui, view, &artist, artist_at - Vec2::splat(offset), artist_size, 1.0, -0.03, color);
+        paint_outline(ui, view, &title, title_at + Vec2::splat(offset), title_size, 1.0, -0.03, color);
     }
     let color = alpha(view.palette.accent, 0.35);
-    paint_outline(ui, view, &track.artist.to_uppercase(), artist_at, artist_size, 1.5, -0.03, color);
-    paint_outline(ui, view, &track.title.to_uppercase(), title_at, title_size, 1.5, -0.03, color);
+    paint_outline(ui, view, &artist, artist_at, artist_size, 1.5, -0.03, color);
+    paint_outline(ui, view, &title, title_at, title_size, 1.5, -0.03, color);
 }
 
 pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &Track, player: &Player, open: bool, elapsed: f64) {
@@ -222,7 +235,7 @@ pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &
             paint_layers(ui, view, url, rect, true, 1.0);
         }
         let side = (rect.height() * 0.68).min(rect.width() * 0.44).min(760.0);
-        title_band(ui, view, rect, track, &colors);
+        title_band(ui, view, state, rect, track, &colors);
 
         let horizontal = (rect.width() * 0.03).clamp(16.0, 40.0);
         let down = Rect::from_min_size(pos2(rect.left() + horizontal, rect.top() + 16.0), Vec2::splat(36.0));
