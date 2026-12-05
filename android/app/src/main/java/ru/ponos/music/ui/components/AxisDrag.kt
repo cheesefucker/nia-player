@@ -13,13 +13,16 @@ private const val AXIS_RATIO = 2f
 
 /**
  * Drag along one axis that starts only when the finger clearly moves along it
- * (at least twice as far as across) and nothing else, such as a scrolling list, took the gesture first.
+ * (by default at least twice as far as across) and nothing else, such as a scrolling list, took the gesture first.
+ * Pass ratio = 1 to split gestures between two detectors by whichever axis dominates.
  */
 suspend fun PointerInputScope.detectAxisDrag(
     horizontal: Boolean,
     onDrag: (Float) -> Unit,
     onEnd: () -> Unit,
     onCancel: () -> Unit = onEnd,
+    ratio: Float = AXIS_RATIO,
+    onStart: () -> Unit = {},
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
@@ -38,12 +41,13 @@ suspend fun PointerInputScope.detectAxisDrag(
             }
             val along = if (horizontal) abs(total.x) else abs(total.y)
             val across = if (horizontal) abs(total.y) else abs(total.x)
-            if (along < across * AXIS_RATIO) {
+            if (along < across * ratio) {
                 return@awaitEachGesture
             }
             claimed = true
             change.consume()
         }
+        onStart()
         val completed = if (horizontal) {
             horizontalDrag(down.id) { change ->
                 onDrag(change.positionChange().x)

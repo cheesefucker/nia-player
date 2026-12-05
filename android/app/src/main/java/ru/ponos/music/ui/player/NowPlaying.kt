@@ -120,6 +120,7 @@ private const val SWIPE_OUT_MS = 160
 private const val SWIPE_IN_MS = 240
 private const val MINI_OPEN_THRESHOLD_DP = 24
 private const val MINI_DISMISS_SHARE = 0.35f
+private const val MINI_AXIS_RATIO = 1f
 private const val MINI_DISMISS_OUT_MS = 180
 private const val MINI_DISMISS_TILT = 4f
 private const val MINI_RING_DP = 2.5f
@@ -333,6 +334,7 @@ fun MiniPlayer(onOpen: () -> Unit, onOpenQueue: () -> Unit, modifier: Modifier =
     var lift by remember { mutableFloatStateOf(0f) }
     var opened by remember { mutableStateOf(false) }
     var width by remember { mutableIntStateOf(0) }
+    var settle by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val shape = RoundedCornerShape(18.dp)
     Box(
         modifier
@@ -353,6 +355,7 @@ fun MiniPlayer(onOpen: () -> Unit, onOpenQueue: () -> Unit, modifier: Modifier =
             .pointerInput(Unit) {
                 detectAxisDrag(
                     horizontal = false,
+                    ratio = MINI_AXIS_RATIO,
                     onDrag = { amount ->
                         lift += amount
                         if (!opened && lift < -openThreshold) {
@@ -369,19 +372,21 @@ fun MiniPlayer(onOpen: () -> Unit, onOpenQueue: () -> Unit, modifier: Modifier =
             .pointerInput(Unit) {
                 detectAxisDrag(
                     horizontal = true,
+                    ratio = MINI_AXIS_RATIO,
+                    onStart = { settle?.cancel() },
                     onDrag = { amount -> dismissX += amount },
                     onEnd = {
                         val start = dismissX
                         val limit = width * MINI_DISMISS_SHARE
                         if (width > 0 && abs(start) >= limit) {
                             val end = if (start > 0f) width.toFloat() else -width.toFloat()
-                            scope.launch {
+                            settle = scope.launch {
                                 animate(start, end, animationSpec = tween(MINI_DISMISS_OUT_MS)) { v, _ -> dismissX = v }
                                 PlayerController.clear()
                                 dismissX = 0f
                             }
                         } else {
-                            scope.launch {
+                            settle = scope.launch {
                                 animate(start, 0f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) { v, _ -> dismissX = v }
                             }
                         }
