@@ -1,5 +1,8 @@
 package ru.ponos.music.ui.components
 
+import android.app.Activity
+import android.graphics.drawable.ColorDrawable
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -28,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,6 +46,7 @@ private const val SPLASH_FADE_MS = 300
 private const val SPLASH_ZOOM = 0.06f
 private val SPLASH_BACKGROUND = Color(0xFF1E1E2E)
 private val SPLASH_TITLE = Color(0xFFCDD6F4)
+private val WINDOW_BACKGROUND = 0xFF0F1015.toInt()
 private val SPLASH_LINE_TINTS = listOf(Color(0xFFCDD6F4), Color(0xFFB4BEFE), Color(0xFFCBA6F7), Color(0xFF89B4FA))
 private const val SPLASH_LINES_MIN = 14
 private const val SPLASH_LINES_MAX = 22
@@ -94,7 +99,11 @@ private fun SplashPattern(modifier: Modifier = Modifier) {
 @Composable
 fun SplashOverlay() {
     var visible by rememberSaveable { mutableStateOf(true) }
+    val window = (LocalContext.current as? Activity)?.window
     if (!visible) {
+        LaunchedEffect(window) {
+            window?.setBackgroundDrawable(ColorDrawable(WINDOW_BACKGROUND))
+        }
         return
     }
     val progress = remember { Animatable(0f) }
