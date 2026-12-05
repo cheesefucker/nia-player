@@ -17,6 +17,7 @@ struct Root {
 #[zbus::interface(name = "org.mpris.MediaPlayer2")]
 impl Root {
     fn raise(&self) {
+        log::info!("mpris: raise");
         self.signals.send(Signal::Show);
     }
 

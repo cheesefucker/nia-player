@@ -45,6 +45,7 @@ mod platform {
         }
 
         fn activate(&mut self, _x: i32, _y: i32) {
+            log::info!("tray: activate");
             self.signals.send(Signal::Show);
         }
 
@@ -88,13 +89,19 @@ mod platform {
             .collect()
     }
 
-    pub fn spawn(player: Player, signals: Signals) -> bool {
-        let tray = PonosTray { player: player.clone(), signals, icons: icons() };
-        let handle = match tray.spawn() {
-            Ok(handle) => handle,
-            Err(error) => {
-                log::warn!("tray unavailable: {error}");
-                return false;
+    pub fn spawn(player: Player, signals: Signals, wait: bool) -> bool {
+        let started = std::time::Instant::now();
+        let handle = loop {
+            let tray = PonosTray { player: player.clone(), signals: signals.clone(), icons: icons() };
+            match tray.spawn() {
+                Ok(handle) => break handle,
+                Err(error) => {
+                    if !wait || started.elapsed() > Duration::from_secs(20) {
+                        log::warn!("tray unavailable: {error}");
+                        return false;
+                    }
+                    std::thread::sleep(Duration::from_millis(500));
+                }
             }
         };
         std::thread::Builder::new()
@@ -127,7 +134,7 @@ mod platform {
 
     use super::*;
 
-    pub fn spawn(player: Player, signals: Signals) -> bool {
+    pub fn spawn(player: Player, signals: Signals, _wait: bool) -> bool {
         let (ready_tx, ready_rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
             .name("tray".into())
@@ -200,11 +207,11 @@ mod platform {
 mod platform {
     use super::*;
 
-    pub fn spawn(_player: Player, _signals: Signals) -> bool {
+    pub fn spawn(_player: Player, _signals: Signals, _wait: bool) -> bool {
         false
     }
 }
 
-pub fn spawn(player: Player, signals: Signals) -> bool {
-    platform::spawn(player, signals)
+pub fn spawn(player: Player, signals: Signals, wait: bool) -> bool {
+    platform::spawn(player, signals, wait)
 }

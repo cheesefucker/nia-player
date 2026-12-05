@@ -24,18 +24,20 @@ pub enum Signal {
 }
 
 impl Signal {
-    fn parse(line: &str) -> Signal {
+    fn parse(line: &str) -> Option<Signal> {
         let line = line.trim();
         let (command, argument) = line.split_once(' ').unwrap_or((line, ""));
-        match command {
+        let signal = match command {
+            "show" => Signal::Show,
             "quit" => Signal::Quit,
             "toggle" => Signal::Toggle,
             "next" => Signal::Next,
             "previous" => Signal::Previous,
             "open" => Signal::Open(argument.trim().to_string()),
             "play" => Signal::Play(argument.trim().to_string()),
-            _ => Signal::Show,
-        }
+            _ => return None,
+        };
+        Some(signal)
     }
 }
 
@@ -98,7 +100,14 @@ pub fn listen_control(signals: Signals) -> bool {
                 let mut buffer = [0u8; 1024];
                 let read = stream.read(&mut buffer).unwrap_or(0);
                 let line = String::from_utf8_lossy(&buffer[..read]).to_string();
-                signals.send(Signal::parse(&line));
+                let peer = stream.peer_addr().map(|address| address.to_string()).unwrap_or_default();
+                match Signal::parse(&line) {
+                    Some(signal) => {
+                        log::info!("control {peer}: {signal:?}");
+                        signals.send(signal);
+                    }
+                    None => log::warn!("control {peer}: ignored {:?}", line.chars().take(64).collect::<String>()),
+                }
             }
         })
         .expect("control thread");
