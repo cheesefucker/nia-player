@@ -78,7 +78,15 @@ jobs:
           version="${GITHUB_REF_NAME#android-}"
           version="${version#v}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) version="0.0.0-dev" ;; esac
-          ./gradlew --no-daemon assembleRelease -PponosVersion="$version"
+          set +e
+          ./gradlew --no-daemon assembleRelease -PponosVersion="$version" 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            summary=$(grep -E -A12 "^e: |What went wrong|^ERROR|Exception:|error:" "$RUNNER_TEMP/gradle.log" | head -60 | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=gradle::${summary}"
+            exit "$status"
+          fi
           mkdir -p ../dist
           cp app/build/outputs/apk/release/app-release.apk "../dist/ponos-$version-android.apk"
       - uses: actions/upload-artifact@v4
