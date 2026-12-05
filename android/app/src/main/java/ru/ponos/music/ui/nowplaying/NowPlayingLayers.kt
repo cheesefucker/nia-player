@@ -3,6 +3,7 @@ package ru.ponos.music.ui.nowplaying
 import android.graphics.Paint
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.background
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.offset
@@ -62,6 +63,12 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
+private const val DECOR_ALPHA = 0.16f
+private const val DECOR_RESOLUTION = 0.5f
+private const val DECOR_SHAPE_ALPHA = 0.5f
+private const val DECOR_FADE_START = 0.35f
+private const val WAVE_TOP_ALPHA = 0.2f
+private const val WAVE_BOTTOM_ALPHA = 0.02f
 private const val WALL_REPETITIONS = 6
 private const val WALL_MIN_LINES = 30
 private const val WALL_LINE_GAP = 0.95f
@@ -191,6 +198,62 @@ fun SpectrumBars(
     }
 }
 
+@Composable
+fun SpectrumWave(
+    accent: Color,
+    active: Boolean,
+    visible: Boolean,
+    count: Int,
+    maxHeight: Float,
+    modifier: Modifier = Modifier,
+) {
+    val meter = remember(count) { BarsMeter(count) }
+    val frame = remember { SpectrumFrame() }
+    val tick = remember { mutableIntStateOf(0) }
+    val idle = remember { mutableIntStateOf(0) }
+    val path = remember { androidx.compose.ui.graphics.Path() }
+    AnalyserFrame(visible) {
+        if (!active && idle.intValue > BARS_IDLE_FRAMES) {
+            return@AnalyserFrame false
+        }
+        val total = meter.update(frame.refresh(active))
+        idle.intValue = if (total < 0.01f) idle.intValue + 1 else 0
+        tick.intValue += 1
+        true
+    }
+    Canvas(modifier.fillMaxSize()) {
+        tick.intValue
+        val levels = meter.levels
+        val width = size.width
+        val height = size.height
+        val step = width / (count - 1)
+        path.reset()
+        path.moveTo(0f, height)
+        path.lineTo(0f, waveY(levels[0], height, maxHeight))
+        for (i in 1 until count) {
+            val x0 = (i - 1) * step
+            val x1 = i * step
+            val y0 = waveY(levels[i - 1], height, maxHeight)
+            val y1 = waveY(levels[i], height, maxHeight)
+            path.cubicTo(x0 + step / 2f, y0, x1 - step / 2f, y1, x1, y1)
+        }
+        path.lineTo(width, height)
+        path.close()
+        drawPath(
+            path,
+            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(accent.copy(alpha = WAVE_TOP_ALPHA), accent.copy(alpha = WAVE_BOTTOM_ALPHA)),
+                startY = height * (1f - maxHeight),
+                endY = height,
+            ),
+        )
+    }
+}
+
+private fun waveY(level: Float, height: Float, maxHeight: Float): Float {
+    return height - height * max(BarsMeter.MIN_LEVEL, level) * maxHeight
+}
+
 private fun DrawScope.drawBars(levels: FloatArray, from: Color, to: Color, maxHeight: Float) {
     val count = levels.size
     val width = size.width
@@ -305,6 +368,81 @@ private fun mixFilter(base: Color, amount: Float): ColorFilter {
             ),
         ),
     )
+}
+
+@Composable
+fun CoverArtDecor(lines: CoverLines?, modifier: Modifier = Modifier, opacity: Float = DECOR_ALPHA, fadeBottom: Boolean = false) {
+    val density = LocalDensity.current.density
+    val accent = Accent.toArgb()
+    BoxWithConstraints(modifier) {
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val image by produceState<ImageBitmap?>(null, lines, width, height, accent) {
+            value = null
+            if (lines != null && width > 0 && height > 0) {
+                value = withContext(Dispatchers.Default) { renderDecor(lines, width, height, density, accent) }
+            }
+        }
+        val alpha by animateFloatAsState(if (image != null) opacity else 0f, tween(600), label = "coverDecor")
+        val ready = image ?: return@BoxWithConstraints
+        Image(
+            bitmap = ready,
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    this.alpha = alpha
+                    if (fadeBottom) {
+                        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                    }
+                }
+                .drawWithContent {
+                    drawContent()
+                    if (fadeBottom) {
+                        drawRect(
+                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                DECOR_FADE_START to Color.Black,
+                                1f to Color.Transparent,
+                            ),
+                            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                        )
+                    }
+                },
+        )
+    }
+}
+
+private fun renderDecor(lines: CoverLines, width: Int, height: Int, density: Float, accent: Int): ImageBitmap {
+    return renderLayer(lines, width, height, DECOR_RESOLUTION) { canvas, scale ->
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        fill.style = Paint.Style.FILL
+        for (shape in lines.shapes) {
+            fill.color = shape.fill ?: accent
+            fill.alpha = (DECOR_SHAPE_ALPHA * 255).toInt()
+            canvas.drawPath(shape.path.asAndroidPath(), fill)
+        }
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG)
+        stroke.style = Paint.Style.STROKE
+        stroke.strokeCap = Paint.Cap.ROUND
+        stroke.strokeJoin = Paint.Join.ROUND
+        for (line in lines.strokes) {
+            val widthDp = when (line.tier) {
+                0 -> 1.2f
+                1 -> 1.6f
+                else -> 2.2f
+            }
+            val alpha = when (line.tier) {
+                0 -> 0.45f
+                1 -> 0.65f
+                else -> 0.85f
+            }
+            stroke.color = line.stroke ?: accent
+            stroke.alpha = (alpha * 255).toInt()
+            stroke.strokeWidth = widthDp * density / scale
+            canvas.drawPath(line.path.asAndroidPath(), stroke)
+        }
+    }
 }
 
 private fun renderBackdrop(lines: CoverLines, width: Int, height: Int, density: Float): BackdropLayers {

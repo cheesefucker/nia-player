@@ -3,8 +3,8 @@
     <style name="Theme.PonosMusic" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#0F1015</item>
         <item name="android:statusBarColor">#0F1015</item>
-        <item name="android:windowSplashScreenBackground">#0F1015</item>
+        <item name="android:windowSplashScreenBackground">#1E1E2E</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#0F1015</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#1E1E2E</item>
     </style>
 </resources>

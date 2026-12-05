@@ -18,7 +18,7 @@ const KEEP_TEXTURES: usize = 600;
 const DISPLAY_FONT: &[u8] = include_bytes!("../assets/fonts/Unbounded.ttf");
 const LOGO: &str = include_str!("../assets/logo.svg");
 
-const ICONS: [(&str, &str); 28] = [
+const ICONS: [(&str, &str); 29] = [
     ("play", "M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"),
     ("pause", "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"),
     ("next", "M6 5.5v13l9-6.5zM16 5h2.5v14H16z"),
@@ -53,6 +53,7 @@ const ICONS: [(&str, &str); 28] = [
     ("back", "M15 6l-6 6 6 6"),
     ("forward", "M9 6l6 6-6 6"),
     ("more", "M5 12h.01M12 12h.01M19 12h.01"),
+    ("grip", "M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"),
 ];
 const FILLED: [&str; 4] = ["play", "pause", "next", "prev"];
 

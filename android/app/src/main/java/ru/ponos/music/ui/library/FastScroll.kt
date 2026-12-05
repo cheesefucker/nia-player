@@ -2,6 +2,16 @@ package ru.ponos.music.ui.library
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,10 +22,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,7 +47,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -49,7 +56,6 @@ import ru.ponos.music.ui.theme.Accent
 import ru.ponos.music.ui.theme.Border
 import ru.ponos.music.ui.theme.DisplayFont
 import ru.ponos.music.ui.theme.Elevated
-import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.OnAccent
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
@@ -58,6 +64,15 @@ import ru.ponos.music.ui.theme.TextPrimary
 class LetterIndex(val letter: String, val item: Int)
 
 private const val HIDE_DELAY_MS = 1500L
+private const val TOP_HIDE_ITEMS = 3
+private const val SCROLL_ITEM_WEIGHT = 10_000
+private const val SCROLL_DIRECTION_SLOP = 6
+private val THUMB_WIDTH = 4.dp
+private val THUMB_ACTIVE_WIDTH = 6.dp
+private val THUMB_HEIGHT = 44.dp
+private val TRACK_TOUCH_WIDTH = 28.dp
+private val BUBBLE_SIZE = 60.dp
+private val BUBBLE_SHAPE = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 30.dp, bottomEnd = 6.dp)
 
 fun letterOf(text: String): String {
     val first = text.trim().firstOrNull { it.isLetterOrDigit() } ?: return "#"
@@ -81,12 +96,15 @@ fun letterIndex(names: List<String>, columns: Int, firstItem: Int): List<LetterI
 }
 
 @Composable
-fun BoxScope.FastScroll(state: LazyListState, letters: List<LetterIndex>, top: androidx.compose.ui.unit.Dp, bottom: androidx.compose.ui.unit.Dp) {
+fun BoxScope.FastScroll(state: LazyListState, letters: List<LetterIndex>, top: Dp, bottom: Dp) {
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
     var dragging by remember { mutableStateOf(false) }
     var current by remember { mutableStateOf<String?>(null) }
+    var dragFraction by remember { mutableFloatStateOf(0f) }
     var shown by remember { mutableStateOf(false) }
-    var height by remember { mutableStateOf(1) }
+    var trackHeight by remember { mutableIntStateOf(1) }
+    var lastItem by remember { mutableIntStateOf(-1) }
     val scrolling = state.isScrollInProgress
     LaunchedEffect(scrolling, dragging) {
         if (scrolling || dragging) {
@@ -96,31 +114,48 @@ fun BoxScope.FastScroll(state: LazyListState, letters: List<LetterIndex>, top: a
             shown = false
         }
     }
-    val alpha by animateFloatAsState(if (shown && letters.size > 1) 1f else 0f, tween(if (shown) 150 else 400), label = "fastScroll")
+    val enabled = letters.size > 1
+    val alpha by animateFloatAsState(if (shown && enabled) 1f else 0f, tween(if (shown) 150 else 400), label = "fastScroll")
+    val progress by remember(state) {
+        derivedStateOf {
+            val info = state.layoutInfo
+            val total = info.totalItemsCount
+            val visible = info.visibleItemsInfo.size
+            if (total <= visible) {
+                0f
+            } else {
+                (state.firstVisibleItemIndex.toFloat() / (total - visible)).coerceIn(0f, 1f)
+            }
+        }
+    }
+    val thumbWidth by animateDpAsState(if (dragging) THUMB_ACTIVE_WIDTH else THUMB_WIDTH, tween(150), label = "thumbWidth")
+    val thumbPx = with(density) { THUMB_HEIGHT.toPx() }
+    val fraction = if (dragging) dragFraction else progress
+    val thumbY = fraction * (trackHeight - thumbPx).coerceAtLeast(0f)
 
     fun jump(y: Float) {
-        if (letters.isEmpty()) {
+        val total = state.layoutInfo.totalItemsCount
+        if (letters.isEmpty() || total == 0) {
             return
         }
-        val index = (y / height * letters.size).toInt().coerceIn(0, letters.size - 1)
-        val target = letters[index]
-        if (current != target.letter) {
-            current = target.letter
-            scope.launch { state.scrollToItem(target.item) }
+        dragFraction = ((y - thumbPx / 2f) / (trackHeight - thumbPx).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        val item = (dragFraction * (total - 1)).roundToInt()
+        current = (letters.lastOrNull { it.item <= item } ?: letters.first()).letter
+        if (item != lastItem) {
+            lastItem = item
+            scope.launch { state.scrollToItem(item) }
         }
     }
 
     if (alpha > 0f) {
-        Column(
+        Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = top, bottom = bottom, end = 2.dp)
+                .padding(top = top, bottom = bottom)
                 .fillMaxHeight()
-                .width(28.dp)
+                .width(TRACK_TOUCH_WIDTH)
                 .graphicsLayer { this.alpha = alpha }
-                .onSizeChanged { height = it.height.coerceAtLeast(1) }
-                .clip(RoundedCornerShape(14.dp))
-                .background(Elevated.copy(alpha = 0.72f))
+                .onSizeChanged { trackHeight = it.height.coerceAtLeast(1) }
                 .pointerInput(letters) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
@@ -137,59 +172,86 @@ fun BoxScope.FastScroll(state: LazyListState, letters: List<LetterIndex>, top: a
                         }
                         dragging = false
                         current = null
+                        lastItem = -1
                     }
-                }
-                .padding(vertical = 6.dp),
-            verticalArrangement = Arrangement.SpaceEvenly,
-            horizontalAlignment = Alignment.CenterHorizontally,
+                },
         ) {
-            for (entry in letters) {
-                Text(
-                    entry.letter,
-                    color = if (entry.letter == current) Accent else TextFaint,
-                    fontSize = if (letters.size > 30) 9.sp else 11.sp,
-                    lineHeight = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = MonoFont,
-                    textAlign = TextAlign.Center,
-                )
-            }
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 5.dp)
+                    .fillMaxHeight()
+                    .width(2.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(TextFaint.copy(alpha = 0.15f)),
+            )
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset { IntOffset(0, thumbY.roundToInt()) }
+                    .padding(end = 4.dp)
+                    .size(width = thumbWidth, height = THUMB_HEIGHT)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(if (dragging) Accent else TextFaint.copy(alpha = 0.7f)),
+            )
         }
     }
     val bubble = current
     if (dragging && bubble != null) {
+        val bubblePx = with(density) { BUBBLE_SIZE.toPx() }
+        val topPx = with(density) { top.toPx() }
         Box(
             Modifier
-                .align(Alignment.Center)
-                .size(88.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Elevated)
-                .border(1.dp, Border, RoundedCornerShape(24.dp)),
+                .align(Alignment.TopEnd)
+                .offset { IntOffset(0, (topPx + thumbY + thumbPx / 2f - bubblePx / 2f).roundToInt()) }
+                .padding(end = TRACK_TOUCH_WIDTH + 8.dp)
+                .size(BUBBLE_SIZE)
+                .shadow(10.dp, BUBBLE_SHAPE)
+                .clip(BUBBLE_SHAPE)
+                .background(Accent),
             contentAlignment = Alignment.Center,
         ) {
-            Text(bubble, color = TextPrimary, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, fontFamily = DisplayFont)
+            Text(bubble, color = OnAccent, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, fontFamily = DisplayFont)
         }
     }
 }
 
 @Composable
-fun BoxScope.ScrollToTopButton(state: LazyListState, bottom: androidx.compose.ui.unit.Dp) {
+fun BoxScope.ScrollToTopButton(state: LazyListState, bottom: Dp) {
     val scope = rememberCoroutineScope()
-    val visible by remember(state) { derivedStateOf { state.firstVisibleItemIndex > 3 } }
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        var previous = state.firstVisibleItemIndex * SCROLL_ITEM_WEIGHT + state.firstVisibleItemScrollOffset
+        snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }.collect { (index, offset) ->
+            val position = index * SCROLL_ITEM_WEIGHT + offset
+            val delta = position - previous
+            previous = position
+            if (index <= TOP_HIDE_ITEMS) {
+                visible = false
+            } else if (delta < -SCROLL_DIRECTION_SLOP) {
+                visible = true
+            } else if (delta > SCROLL_DIRECTION_SLOP) {
+                visible = false
+            }
+        }
+    }
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(200)) + scaleIn(tween(200), initialScale = 0.7f),
         exit = fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.7f),
         modifier = Modifier
             .align(Alignment.BottomEnd)
-            .padding(end = 40.dp, bottom = bottom),
+            .padding(end = 16.dp, bottom = bottom),
     ) {
         Box(
             Modifier
-                .size(48.dp)
+                .size(40.dp)
+                .shadow(10.dp, CircleShape)
                 .clip(CircleShape)
-                .background(Accent)
+                .background(Elevated.copy(alpha = 0.92f))
+                .border(1.dp, Border, CircleShape)
                 .clickable {
+                    visible = false
                     scope.launch {
                         if (state.firstVisibleItemIndex > 12) {
                             state.scrollToItem(6)
@@ -199,7 +261,7 @@ fun BoxScope.ScrollToTopButton(state: LazyListState, bottom: androidx.compose.ui
                 },
             contentAlignment = Alignment.Center,
         ) {
-            PIcon("up", 24.dp, OnAccent)
+            PIcon("up", 20.dp, TextPrimary)
         }
     }
 }

@@ -22,6 +22,7 @@ interface PlayerState {
   playNext: (tracks: Track[]) => void
   addToQueue: (tracks: Track[]) => void
   removeAt: (index: number) => void
+  moveAt: (from: number, to: number) => void
   toggle: () => void
   next: () => void
   prev: () => void
@@ -391,6 +392,37 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [index],
   )
 
+  const moveAt = useCallback(
+    (from: number, to: number) => {
+      if (from === to || from < 0 || from >= queue.length) {
+        return
+      }
+      const bounded = Math.min(Math.max(to, 0), queue.length - 1)
+      setQueue((items) => {
+        if (from < 0 || from >= items.length) {
+          return items
+        }
+        const next = [...items]
+        const [track] = next.splice(from, 1)
+        next.splice(bounded, 0, track)
+        return next
+      })
+      setIndex((i) => {
+        if (from === i) {
+          return bounded
+        }
+        if (from < i && i <= bounded) {
+          return i - 1
+        }
+        if (bounded < i && i <= from) {
+          return i + 1
+        }
+        return i
+      })
+    },
+    [queue.length],
+  )
+
   const toggle = useCallback(() => {
     const audio = audioRef.current
     if (!current) {
@@ -516,12 +548,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const state = useMemo<PlayerState>(
     () => ({
       queue, index, current, playing, shuffle, repeat, volume, quality,
-      playTracks, playAt, playNext, addToQueue, removeAt, toggle, next, prev, seek, setVolume,
+      playTracks, playAt, playNext, addToQueue, removeAt, moveAt, toggle, next, prev, seek, setVolume,
       toggleShuffle, cycleRepeat, setQuality, radioLoading, radioError, startRadio,
     }),
     [
       queue, index, current, playing, shuffle, repeat, volume, quality,
-      playTracks, playAt, playNext, addToQueue, removeAt, toggle, next, prev, seek, setVolume,
+      playTracks, playAt, playNext, addToQueue, removeAt, moveAt, toggle, next, prev, seek, setVolume,
       toggleShuffle, cycleRepeat, setQuality, radioLoading, radioError, startRadio,
     ],
   )

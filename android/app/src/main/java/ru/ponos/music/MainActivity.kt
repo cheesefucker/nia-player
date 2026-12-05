@@ -14,9 +14,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -121,7 +119,10 @@ class MainActivity : ComponentActivity() {
         handleDebugIntent(intent)
         setContent {
             PonosTheme {
-                RootContent()
+                Box(Modifier.fillMaxSize()) {
+                    RootContent()
+                    ru.ponos.music.ui.components.SplashOverlay()
+                }
             }
         }
     }
@@ -578,6 +579,7 @@ private fun RootContent() {
             ) {
                 MiniPlayer(
                     onOpen = { App.nowPlayingOpen.value = true },
+                    onOpenQueue = { App.queueOpen.value = true },
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
@@ -604,8 +606,8 @@ private fun RootContent() {
 
         AnimatedVisibility(
             visible = queueOpen && hasTrack,
-            enter = slideInHorizontally(tween(350)) { it } + fadeIn(tween(250)),
-            exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(200)),
+            enter = slideInVertically(tween(380)) { it / 3 } + fadeIn(tween(280)),
+            exit = slideOutVertically(tween(260)) { it / 3 } + fadeOut(tween(220)),
         ) {
             QueuePanel(onClose = { App.queueOpen.value = false })
         }

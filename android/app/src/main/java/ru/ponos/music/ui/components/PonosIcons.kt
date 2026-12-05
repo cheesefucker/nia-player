@@ -49,6 +49,7 @@ object PonosIcons {
         "phone" to "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
         "pc" to "M3 4h18v12H3zM8 20h8M12 16v4",
         "server" to "M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01",
+        "grip" to "M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01",
     )
 
     private val filled = setOf("play", "pause", "next", "prev")

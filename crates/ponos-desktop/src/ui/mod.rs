@@ -4,6 +4,7 @@ mod home;
 mod menu;
 mod now;
 mod pages;
+mod queue;
 mod spectrum;
 mod updates;
 mod widgets;
@@ -32,6 +33,7 @@ use widgets::{IconState, bezier};
 
 pub const SIDEBAR: f32 = 220.0;
 pub const PLAYER: f32 = 88.0;
+const PLAYER_WAVE_HEIGHT: f32 = 0.75;
 const NAV_TOP: f32 = 56.0;
 const NAV_BUTTON: f32 = 34.0;
 
@@ -710,6 +712,7 @@ impl<'a> PonosApp<'a> {
                 let right = Rect::from_min_max(pos2(center.right() + gap, inner.top()), inner.max);
                 let mut view = self.view_parts(time);
                 let view = &mut view.view(&palette, actions);
+                now::wave(ui, view, rect, PLAYER_WAVE_HEIGHT);
 
                 let track_rect = Rect::from_min_size(pos2(left.left(), left.center().y - 28.0), vec2(left.width(), 56.0));
                 let track_response = ui.interact(track_rect, ui.scope_id().with("track"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
@@ -828,6 +831,7 @@ impl<'a> PonosApp<'a> {
         let rect = Rect::from_min_max(pos2(screen.right() - width + offset, screen.top()), pos2(screen.right() + offset, screen.bottom() - bottom));
         let palette = self.palette;
         let player = self.shared.player.clone();
+        queue::finish_drag(ctx, &player);
         let (queue, index) = player.with(|state| (state.queue.clone(), state.index));
         let mut meta = std::mem::take(&mut self.meta);
         let mut parts = self.view_parts(time);
@@ -857,12 +861,10 @@ impl<'a> PonosApp<'a> {
             let line = body.cursor().min.y;
             body.painter().line_segment([pos2(rect.left(), line), pos2(rect.right(), line)], Stroke::new(1.0, palette.border()));
             body.add_space(8.0);
-            egui::ScrollArea::vertical().id_salt("queue-list").auto_shrink(false).show_rows(&mut body, 52.0, queue.len(), |ui, range| {
+            egui::ScrollArea::vertical().id_salt("queue-list").auto_shrink(false).show_rows(&mut body, queue::ROW, queue.len(), |ui, range| {
                 egui::Frame::new().inner_margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 }).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    for position in range {
-                        queue_item(ui, view, &queue[position], position, index, &player);
-                    }
+                    queue::rows(ui, view, &queue, range, index, &player);
                 });
             });
         });
@@ -1085,75 +1087,6 @@ pub fn progress_bar(ui: &mut Ui, view: &mut View, rect: Rect, position: f64, dur
         next = None;
     }
     next
-}
-
-fn queue_item(ui: &mut Ui, view: &mut View, track: &Track, position: usize, index: Option<usize>, player: &Player) {
-    let width = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(vec2(width, 52.0), Sense::click());
-    let current = Some(position) == index;
-    let past = index.is_some_and(|index| position < index);
-    let opacity = if past { 0.45 } else { 1.0 };
-    let hovered = response.hovered();
-    if hovered {
-        ui.painter().rect_filled(rect, CornerRadius::same(8), view.palette.hover());
-    }
-    let cover = Rect::from_min_size(pos2(rect.left() + 8.0, rect.center().y - 20.0), Vec2::splat(40.0));
-    widgets::paint_cover_zoom(ui, view, track.cover().as_deref(), cover, 10.0, if track.album.is_empty() { &track.title } else { &track.album }, 1.0, opacity);
-    let text_left = cover.right() + 10.0;
-    let remove_width = if current { 0.0 } else { 32.0 + 10.0 };
-    let time = widgets::galley(ui, &format_duration(track.duration), theme::mono(13.0, 400), alpha(view.palette.muted(), opacity), 0.0);
-    let time_right = rect.right() - 8.0 - remove_width;
-    ui.painter().galley(pos2(time_right - time.size().x, rect.center().y - time.size().y / 2.0), time.clone(), alpha(view.palette.muted(), opacity));
-    let text_right = time_right - time.size().x - 10.0;
-    let title_color = alpha(if current { view.palette.accent } else { view.palette.text }, opacity);
-    let title = widgets::elided(ui, &track.title, theme::mono(15.0, 500), title_color, text_right - text_left);
-    let mut artist_x = text_left;
-    let top = rect.center().y - title.size().y + 1.0;
-    if track.is_youtube() {
-        artist_x += yt_badge(ui, pos2(text_left, rect.center().y + 10.0)) + 6.0;
-    }
-    let artist = widgets::elided(ui, &track.artist, theme::mono(13.0, 400), alpha(view.palette.muted(), opacity), text_right - artist_x);
-    ui.painter().galley(pos2(text_left, top), title, title_color);
-    ui.painter().galley(pos2(artist_x, rect.center().y + 2.0), artist, alpha(view.palette.muted(), opacity));
-    let mut removed = false;
-    if !current {
-        let remove = Rect::from_center_size(pos2(rect.right() - 8.0 - 16.0, rect.center().y), Vec2::splat(32.0));
-        let remove_response = ui.interact(remove, response.id.with("remove"), Sense::click());
-        widgets::paint_icon_button(ui, view, &remove_response, remove, "close", 16.0, IconState { size: Some(32.0), ..Default::default() });
-        if remove_response.clicked() {
-            removed = true;
-            player.remove(position);
-        }
-    }
-    let response = response.on_hover_cursor(CursorIcon::PointingHand);
-    if response.clicked() && !removed {
-        player.jump(position);
-    }
-    let cover = track.cover();
-    let header = menu::Header { cover: cover.as_deref(), title: &track.title, subtitle: &track.artist, round: false };
-    menu::show(&response, view, header, |ui, view| {
-        if !current {
-            if menu::item(ui, view, "play", t("Играть")) {
-                player.jump(position);
-            }
-            let next = index.is_some_and(|current| position == current + 1);
-            if !next && menu::item(ui, view, "next", t("Играть следующим")) {
-                if let Some(current) = index {
-                    let target = if position > current { current + 1 } else { current };
-                    player.move_track(position, target);
-                }
-            }
-            if menu::item(ui, view, "close", t("Убрать из очереди")) {
-                player.remove(position);
-            }
-            menu::separator(ui, view);
-        }
-        widgets::track_menu_body(ui, view, track, false);
-        menu::separator(ui, view);
-        if menu::item(ui, view, "trash", t("Очистить следующие")) {
-            player.clear_upcoming();
-        }
-    });
 }
 
 impl eframe::App for PonosApp<'_> {

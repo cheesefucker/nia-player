@@ -18,6 +18,10 @@ const BAND_SIDE: f32 = 32.0;
 const DOCK_WIDTH: f32 = 560.0;
 const LAYER_SCALE: f32 = 0.035;
 const DOCK_EDGE: f32 = 90.0;
+const WAVE_TOP_ALPHA: f32 = 0.2;
+const WAVE_BOTTOM_ALPHA: f32 = 0.02;
+const WAVE_STEP: f32 = 6.0;
+const WAVE_MIN: f32 = 0.004;
 
 #[derive(Default)]
 pub struct NowState {
@@ -137,6 +141,42 @@ fn spectrum(ui: &Ui, view: &View, rect: Rect, colors: &[[u8; 3]]) {
         }
     }
     ui.painter().add(egui::Shape::mesh(mesh));
+}
+
+pub fn wave(ui: &Ui, view: &View, rect: Rect, height_share: f32) {
+    let bars = &view.spectrum.bars;
+    let count = bars.len();
+    if count < 2 || bars.iter().all(|level| *level < WAVE_MIN) {
+        return;
+    }
+    let level = |index: isize| bars[index.clamp(0, count as isize - 1) as usize];
+    let samples = (rect.width() / WAVE_STEP).ceil().max(1.0) as usize;
+    let top_color = alpha(view.palette.accent, WAVE_TOP_ALPHA);
+    let bottom_color = alpha(view.palette.accent, WAVE_BOTTOM_ALPHA);
+    let mut mesh = Mesh::default();
+    for sample in 0..=samples {
+        let along = sample as f32 / samples as f32;
+        let position = along * (count - 1) as f32;
+        let index = position.floor() as isize;
+        let fraction = position - index as f32;
+        let value = catmull_rom(level(index - 1), level(index), level(index + 1), level(index + 2), fraction).clamp(WAVE_MIN, 1.0);
+        let x = rect.left() + rect.width() * along;
+        let y = rect.bottom() - rect.height() * height_share * value;
+        mesh.colored_vertex(pos2(x, y), top_color);
+        mesh.colored_vertex(pos2(x, rect.bottom()), bottom_color);
+        if sample > 0 {
+            let last = (sample * 2) as u32;
+            mesh.add_triangle(last - 2, last - 1, last + 1);
+            mesh.add_triangle(last - 2, last + 1, last);
+        }
+    }
+    ui.painter().add(egui::Shape::mesh(mesh));
+}
+
+fn catmull_rom(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f32 {
+    let t2 = t * t;
+    let t3 = t2 * t;
+    0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3)
 }
 
 pub fn paint_layers(ui: &Ui, view: &mut View, url: &str, rect: Rect, opaque: bool, opacity: f32) -> bool {
