@@ -11,7 +11,7 @@ cargo build --release --locked -p ponos-desktop -p ponos-server
 packaging/bundle.sh linux
 rm -rf "$stage" && mkdir -p "$stage" "$root/dist"
 cp target/release/ponos target/release/ponos-server "$stage/"
-cp packaging/linux/install.sh packaging/linux/ponos.desktop packaging/linux/ponos-server.service "$stage/"
+cp packaging/linux/install.sh packaging/linux/ponos.desktop packaging/linux/ponos-server.service packaging/linux/ponos-server-enable.sh packaging/linux/ponos-server.install "$stage/"
 cp crates/ponos-desktop/assets/icon-512.png "$stage/ponos.png"
 cp -r target/bundle/linux/slskd "$stage/slskd"
 rm -f "$stage/slskd/.version"

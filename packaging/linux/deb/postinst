@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ]; then
+    if [ -x /usr/lib/ponos/ponos-server-enable.sh ]; then
+        /usr/lib/ponos/ponos-server-enable.sh || true
+    fi
+fi

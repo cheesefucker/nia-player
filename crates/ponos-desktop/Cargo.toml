@@ -51,12 +51,15 @@ maintainer = "ponos"
 section = "sound"
 depends = "libasound2, ffmpeg, yt-dlp"
 recommends = "xdg-desktop-portal"
+maintainer-scripts = "../../packaging/linux/deb"
 extended-description = "Personal music library: embedded HTTP server compatible with the ponos Android app, native player with queue, YouTube Music catalog, Soulseek and torrent downloads."
 assets = [
     ["target/release/ponos", "usr/bin/", "755"],
     ["target/release/ponos-server", "usr/bin/", "755"],
     ["../../packaging/linux/ponos.desktop", "usr/share/applications/", "644"],
     ["assets/icon-512.png", "usr/share/icons/hicolor/512x512/apps/ponos.png", "644"],
+    ["../../packaging/linux/ponos-server.service", "usr/lib/systemd/user/", "644"],
+    ["../../packaging/linux/ponos-server-enable.sh", "usr/lib/ponos/", "755"],
     ["../../target/bundle/linux/slskd/slskd", "usr/lib/ponos/slskd/", "755"],
     ["../../target/bundle/linux/slskd/wwwroot/**/*", "usr/lib/ponos/slskd/wwwroot/", "644"],
     ["../../target/bundle/linux/slskd/config/**/*", "usr/lib/ponos/slskd/config/", "644"],

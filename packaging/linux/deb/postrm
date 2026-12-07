@@ -1,0 +1,20 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "remove" ]; then
+    user="${SUDO_USER:-}"
+    if [ -z "$user" ]; then
+        user="$(logname 2>/dev/null || true)"
+    fi
+    if [ -n "$user" ] && [ "$user" != root ]; then
+        home="$(getent passwd "$user" | cut -d: -f6)"
+        if [ -n "$home" ] && [ -d "$home" ]; then
+            rm -f "$home/.config/systemd/user/default.target.wants/ponos-server.service"
+            uid="$(id -u "$user" 2>/dev/null || true)"
+            if [ -n "$uid" ] && [ -d "/run/user/$uid" ]; then
+                runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+                    systemctl --user stop ponos-server.service >/dev/null 2>&1 || true
+            fi
+        fi
+    fi
+fi

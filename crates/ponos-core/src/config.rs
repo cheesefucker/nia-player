@@ -23,6 +23,18 @@ fn text(name: &str, default: &str) -> String {
     env::var(format!("PONOS_{name}")).unwrap_or_else(|_| default.to_string())
 }
 
+fn home_dir() -> PathBuf {
+    dirs::home_dir().unwrap_or_else(|| PathBuf::from("."))
+}
+
+fn path(name: &str, fallback: impl FnOnce() -> PathBuf) -> PathBuf {
+    match env::var(format!("PONOS_{name}")) {
+        Ok(raw) if !raw.trim().is_empty() => PathBuf::from(raw),
+        Err(_) => fallback(),
+        Ok(_) => fallback(),
+    }
+}
+
 fn flag(name: &str, default: bool) -> bool {
     match env::var(format!("PONOS_{name}")) {
         Ok(raw) => matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"),
@@ -34,9 +46,9 @@ impl Settings {
     pub fn from_env() -> Settings {
         let _ = dotenvy::dotenv();
         Settings {
-            music_dir: PathBuf::from(text("MUSIC_DIR", "/mnt/data/music")),
-            data_dir: PathBuf::from(text("DATA_DIR", "data")),
-            downloads_dir: PathBuf::from(text("DOWNLOADS_DIR", "/mnt/data/downloads")),
+            music_dir: path("MUSIC_DIR", || dirs::audio_dir().unwrap_or_else(|| home_dir().join("Music"))),
+            data_dir: path("DATA_DIR", || dirs::data_dir().unwrap_or_else(home_dir).join("ponos")),
+            downloads_dir: path("DOWNLOADS_DIR", || dirs::download_dir().unwrap_or_else(|| home_dir().join("Downloads"))),
             frontend_dir: PathBuf::from(text("FRONTEND_DIR", "frontend/dist")),
             scan_on_startup: flag("SCAN_ON_STARTUP", true),
             musicbrainz_enabled: flag("MUSICBRAINZ_ENABLED", true),

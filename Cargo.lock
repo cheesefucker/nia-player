@@ -4290,6 +4290,7 @@ dependencies = [
  "base64",
  "caseless",
  "crc32fast",
+ "dirs",
  "dotenvy",
  "encoding_rs",
  "hex",

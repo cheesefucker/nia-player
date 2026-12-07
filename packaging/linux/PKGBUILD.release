@@ -7,6 +7,7 @@ pkgdesc="Личная музыкальная библиотека: сервер 
 arch=('x86_64')
 url="https://github.com/cheesefucker/ponos-music"
 license=('custom')
+install=ponos-server.install
 depends=('alsa-lib' 'ffmpeg' 'yt-dlp' 'gcc-libs' 'glibc')
 optdepends=('deno: JavaScript runtime for yt-dlp YouTube extraction'
             'xdg-desktop-portal: file and folder pickers'
@@ -35,6 +36,7 @@ package() {
     fi
     install -Dm644 ponos.desktop "$pkgdir/usr/share/applications/ponos.desktop"
     install -Dm644 ponos.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/ponos.png"
-    sed 's|%h/.local/bin/ponos-server|/usr/bin/ponos-server|; s|%h/.local/lib/ponos|/usr/lib/ponos|;' ponos-server.service \
+    install -Dm755 ponos-server-enable.sh "$pkgdir/usr/lib/ponos/ponos-server-enable.sh"
+    sed 's|%h/.local/bin/ponos-server|/usr/bin/ponos-server|;' ponos-server.service \
         | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/ponos-server.service"
 }

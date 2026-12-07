@@ -24,6 +24,7 @@ unit_file="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/ponos-server.service"
 if [ "$uninstall" = 1 ]; then
     "$bin/ponos" --quit 2>/dev/null || true
     "$bin/ponos" --autostart off >/dev/null 2>&1 || true
+    systemctl --user disable --now ponos-server.service >/dev/null 2>&1 || true
     rm -f "$bin/ponos" "$bin/ponos-server" "$applications/ponos.desktop" "$autostart_file" "$unit_file"
     rm -rf "$library"
     for size in 64 128 256 512; do
@@ -70,6 +71,12 @@ fi
 sed "s|^Exec=ponos|Exec=$bin/ponos|" "$assets/ponos.desktop" > "$applications/ponos.desktop"
 mkdir -p "$(dirname "$unit_file")"
 sed "s|%h/.local/bin|$bin|; s|%h/.local/lib/ponos|$library|g" "$assets/ponos-server.service" > "$unit_file"
+systemctl --user daemon-reload >/dev/null 2>&1 || true
+if systemctl --user enable ponos-server.service >/dev/null 2>&1; then
+    echo "сервер включён: запускается при загрузке (без входа в систему: sudo loginctl enable-linger $USER)"
+else
+    echo "включение сервера не удалось: systemctl --user enable --now ponos-server.service"
+fi
 for size in 64 128 256 512; do
     mkdir -p "$icons/${size}x${size}/apps"
     if command -v magick >/dev/null 2>&1; then

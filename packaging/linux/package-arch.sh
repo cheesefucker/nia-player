@@ -12,7 +12,7 @@ packaging/linux/build.sh
 stage="$root/target/linux-stage/ponos-$version-linux-x86_64"
 work="$root/target/arch-pkg"
 rm -rf "$work" && mkdir -p "$work"
-cp -r "$stage"/ponos "$stage"/ponos-server "$stage"/ponos.desktop "$stage"/ponos-server.service "$stage"/ponos.png "$stage"/slskd "$work/"
+cp -r "$stage"/ponos "$stage"/ponos-server "$stage"/ponos.desktop "$stage"/ponos-server.service "$stage"/ponos-server-enable.sh "$stage"/ponos-server.install "$stage"/ponos.png "$stage"/slskd "$work/"
 if [ -d "$stage/web" ]; then
     cp -r "$stage/web" "$work/web"
 fi
