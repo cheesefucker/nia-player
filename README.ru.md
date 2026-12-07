@@ -37,7 +37,8 @@
 | --- | --- |
 | Windows 10 / 11 | `ponos-setup-….exe` |
 | Ubuntu, Debian, Linux Mint | `ponos_…_amd64.deb` |
-| Другой Linux (Arch, Fedora, …) | `ponos-…-linux-x86_64.tar.gz` |
+| Arch Linux | `ponos-…-x86_64.pkg.tar.zst` |
+| Другой Linux (Fedora, …) | `ponos-…-linux-x86_64.tar.gz` |
 | Android 8 и новее | `ponos-…-android.apk` |
 
 ## Установка
@@ -59,6 +60,14 @@ sudo apt install ./ponos_*_amd64.deb
 ```
 
 После этого ponos появится в меню приложений. Для YouTube нужен ещё JavaScript-движок: `sudo apt install nodejs`.
+
+### Arch Linux
+
+```bash
+sudo pacman -U ./ponos-…-x86_64.pkg.tar.zst
+```
+
+ponos появится в меню приложений, зависимости (ffmpeg, yt-dlp и т.д.) поставятся автоматически. Для YouTube нужен ещё JavaScript-движок: `sudo pacman -S deno`.
 
 ### Другой Linux
 

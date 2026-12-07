@@ -37,7 +37,8 @@ Abre la [**última versión**](https://github.com/cheesefucker/ponos-music/relea
 | --- | --- |
 | Windows 10 / 11 | `ponos-setup-….exe` |
 | Ubuntu, Debian, Linux Mint | `ponos_…_amd64.deb` |
-| Otro Linux (Arch, Fedora, …) | `ponos-…-linux-x86_64.tar.gz` |
+| Arch Linux | `ponos-…-x86_64.pkg.tar.zst` |
+| Otro Linux (Fedora, …) | `ponos-…-linux-x86_64.tar.gz` |
 | Android 8 o más reciente | `ponos-…-android.apk` |
 
 ## Instalación
@@ -59,6 +60,14 @@ sudo apt install ./ponos_*_amd64.deb
 ```
 
 Después ponos aparecerá en el menú de aplicaciones. Para YouTube instala también un motor de JavaScript: `sudo apt install nodejs`.
+
+### Arch Linux
+
+```bash
+sudo pacman -U ./ponos-…-x86_64.pkg.tar.zst
+```
+
+ponos aparecerá en el menú de aplicaciones; sus dependencias (ffmpeg, yt-dlp, …) se instalan automáticamente. Para YouTube instala también un motor de JavaScript: `sudo pacman -S deno`.
 
 ### Otro Linux
 

@@ -47,9 +47,10 @@ Linux (нужны `ffmpeg`, `yt-dlp` и JS-движок для YouTube — `deno
 packaging/linux/install.sh              # сборка из исходников в ~/.local
 packaging/linux/install.sh --autostart  # плюс автозапуск в трей
 packaging/linux/build.sh                # архив dist/ponos-<версия>-linux-x86_64.tar.gz
+packaging/linux/package-arch.sh         # pacman-пакет dist/ponos-<версия>-1-x86_64.pkg.tar.zst (нужен Arch с makepkg)
 ```
 
-Arch Linux: `packaging/linux/PKGBUILD` (`makepkg -si`). Debian/Ubuntu: `cargo deb -p ponos-desktop` (метаданные в `crates/ponos-desktop/Cargo.toml`). Только сервер без окна: `systemctl --user enable --now ponos-server` (юнит `packaging/linux/ponos-server.service`, переменные в `~/.config/ponos/server.env`).
+Arch Linux: AUR-вариант — `packaging/linux/PKGBUILD` (pkgver из git), релизный — `packaging/linux/PKGBUILD.release` через `package-arch.sh` (pkgver из Cargo.toml, пакует готовые бинарники из stage). Debian/Ubuntu: `cargo deb -p ponos-desktop` (метаданные в `crates/ponos-desktop/Cargo.toml`). Только сервер без окна: `systemctl --user enable --now ponos-server` (юнит `packaging/linux/ponos-server.service`, переменные в `~/.config/ponos/server.env`).
 
 Windows: `packaging/windows/build.sh` кросс-компилирует (mingw в контейнере сборки — Docker нужен только для сборки, не для работы) и собирает установщик NSIS `dist/ponos-setup-<версия>.exe` с ffmpeg, yt-dlp, deno, slskd и веб-интерфейсом внутри. Установщик ставит в профиль пользователя без прав администратора, создаёт ярлыки и по желанию автозапуск в трей.
 
@@ -80,6 +81,7 @@ Windows: `packaging/windows/build.sh` кросс-компилирует (mingw �
 | --- | --- |
 | `ponos-<версия>-linux-x86_64.tar.gz` | Linux, архив с `install.sh` |
 | `ponos_<версия>-1_amd64.deb` | Debian / Ubuntu |
+| `ponos-<версия>-1-x86_64.pkg.tar.zst` | Arch Linux, pacman-пакет |
 | `ponos-setup-<версия>.exe` | Windows, установщик |
 | `ponos-<версия>-android.apk` | Android 8+ |
 

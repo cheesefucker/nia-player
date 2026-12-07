@@ -1,0 +1,40 @@
+# Официальный пакет для релизов: упаковывает готовые артефакты из
+# target/linux-stage (см. package-arch.sh). Для AUR — PKGBUILD рядом.
+pkgname=ponos
+pkgver=0.0.0
+pkgrel=1
+pkgdesc="Личная музыкальная библиотека: сервер и десктоп-плеер"
+arch=('x86_64')
+url="https://github.com/cheesefucker/ponos-music"
+license=('custom')
+depends=('alsa-lib' 'ffmpeg' 'yt-dlp' 'gcc-libs' 'glibc')
+optdepends=('deno: JavaScript runtime for yt-dlp YouTube extraction'
+            'xdg-desktop-portal: file and folder pickers'
+            'libayatana-appindicator: tray on some desktops')
+options=('!strip')
+source=()
+sha256sums=()
+
+prepare() {
+    :
+}
+
+build() {
+    :
+}
+
+package() {
+    cd "$startdir"
+    install -Dm755 ponos "$pkgdir/usr/bin/ponos"
+    install -Dm755 ponos-server "$pkgdir/usr/bin/ponos-server"
+    install -Dm755 slskd/slskd "$pkgdir/usr/lib/ponos/slskd/slskd"
+    cp -r slskd/wwwroot "$pkgdir/usr/lib/ponos/slskd/wwwroot"
+    cp -r slskd/config "$pkgdir/usr/lib/ponos/slskd/config"
+    if [ -d web ]; then
+        cp -r web "$pkgdir/usr/lib/ponos/web"
+    fi
+    install -Dm644 ponos.desktop "$pkgdir/usr/share/applications/ponos.desktop"
+    install -Dm644 ponos.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/ponos.png"
+    sed 's|%h/.local/bin/ponos-server|/usr/bin/ponos-server|; s|%h/.local/lib/ponos|/usr/lib/ponos|;' ponos-server.service \
+        | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/ponos-server.service"
+}
