@@ -113,4 +113,9 @@
   - [x] Настройки: карточка «Устройства» — список найденных пиров (scanUdp), toggle «раздавать библиотеку» (`shareLibrary` → startPeerSharing/stopPeerSharing); ручной ввод адреса сервера сохранён;
   - [x] `App.kt`: `NavTarget.PeerAlbum` + screenKey/`isDetail`/theme; `startPeerCatalogLoop()` — refresh каждые 60s;
   - Проверено: `./gradlew :app:compileDebugKotlin` — BUILD SUCCESSFUL (2 предупреждения — существующие, не от этих правок); ручной прогон на устройстве не выполнялся.
-- [ ] Этап 6
+- [x] Этап 6 — проверка (08.12.2026):
+  - [x] Rust: `cargo build --workspace` (0 предупреждений) + `cargo test --workspace` — 22 теста, 0 ошибок;
+  - [x] Smoke-тест Rust-сервера (временный каталог, порт 18765): `/api/health` ok; `/api/peers` возвращает `own_id` (постоянный UUID); `/api/sync/manifest` содержит `peer_id`; `/api/peers/refresh` → `{queued: true}`; `/api/artists`, `/api/search` — пустые (пустая библиотека) без ошибок; SPA `/` → 200; UDP-скан нашёл 2 реальных пира в LAN (discovery работает);
+  - [x] Android: `./gradlew :app:compileDebugKotlin` — BUILD SUCCESSFUL (2 предупреждения — существующие);
+  - [x] Обратная совместимость: web-фронтенд не тронут (SPA отдаётся), десктоп remote-режим не изменён;
+  - Ограничение: ручной прогон «два десктопа/десктоп+эмулятор» и ручной прогон Android на устройстве не выполнялся — проверено только компиляцией, тестами и smoke-запуском сервера.
