@@ -216,7 +216,7 @@ YouTube Music ничего не предложил		YouTube Music suggested noth
 Убрать из списка (файлы останутся)		Remove from the list (files stay)	Quitar de la lista (los archivos se quedan)	Тизмеден алып салуу (файлдар калат)
 Отменить и удалить скачанное		Cancel and delete what was downloaded	Cancelar y borrar lo descargado	Жокко чыгарып, жүктөлгөндү өчүрүү
 Добавлено из «Поделиться»		Added from Share	Añadido desde Compartir	«Бөлүшүү» аркылуу кошулду
-В том, чем поделились, нет magnet-ссылки или .torrent		What was shared has no magnet link or .torrent	Lo compartido no tiene enlace magnet ni .torrent	Бөлүшүлгөн нерседе magnet-шилтеме же .torrent жок
+В том, чем поделились, нет музыки, zip-архива, magnet-ссылки или .torrent		What was shared has no music, zip archive, magnet link or .torrent	Lo compartido no tiene música, archivo zip, enlace magnet ni .torrent	Бөлүшүлгөн нерседе музыка, zip-архив, magnet-шилтеме же .torrent жок
 Торрент-движок недоступен: {}		Torrent engine unavailable: {}	Motor de torrents no disponible: {}	Торрент кыймылдаткычы жеткиликсиз: {}
 Качаю на телефон		Downloading to phone	Descargando al teléfono	Телефонго жүктөп жатам
 Качаю на телефон · {}		Downloading to phone · {}	Descargando al teléfono · {}	Телефонго жүктөп жатам · {}
@@ -560,3 +560,17 @@ YouTube: {}		YouTube: {}	YouTube: {}	YouTube: {}
 не разрешает добавлять		does not allow adding	no permite añadir	кошууга уруксат бербейт
 Отправить		Send	Enviar	Жөнөтүү
 На устройство		To device	Al dispositivo	Түзмөккө
+Поделиться		Share	Compartir	Бөлүшүү
+Упаковываю…		Packing…	Empaquetando…	Таңгактап жатам…
+файлом в мессенджер или другое приложение		as a file to a messenger or another app	como archivo a un mensajero u otra app	файл катары мессенджерге же башка колдонмого
+zip-архивом в мессенджер или другое приложение		as a zip archive to a messenger or another app	como archivo zip a un mensajero u otra app	zip-архив катары мессенджерге же башка колдонмого
+Файл трека не найден		Track file not found	No se encontró el archivo de la canción	Тректин файлы табылган жок
+У альбома нет файлов на телефоне		The album has no files on the phone	El álbum no tiene archivos en el teléfono	Альбомдун телефондо файлдары жок
+Не удалось упаковать альбом		Could not pack the album	No se pudo empaquetar el álbum	Альбомду таңгактоо мүмкүн болгон жок
+Файлы		Files	Archivos	Файлдар
+{} и ещё {}		{} and {} more	{} y {} más	{} жана дагы {}
+Добавляю в библиотеку: {}		Adding to the library: {}	Añadiendo a la biblioteca: {}	Китепканага кошуп жатам: {}
+файлы больше недоступны — поделитесь ими ещё раз		the files are no longer available — share them again	los archivos ya no están disponibles: compártelos de nuevo	файлдар мындан ары жеткиликсиз — аларды кайра бөлүшүңүз
+копирую…		copying…	copiando…	көчүрүп жатам…
+в присланном нет аудиофайлов		there are no audio files in what was sent	lo enviado no contiene archivos de audio	жөнөтүлгөн нерседе аудиофайлдар жок
+В том, чем поделились, нет magnet-ссылки или .torrent		What was shared has no magnet link or .torrent	Lo compartido no tiene enlace magnet ni .torrent	Бөлүшүлгөн нерседе magnet-шилтеме же .torrent жок

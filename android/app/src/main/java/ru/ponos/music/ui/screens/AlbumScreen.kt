@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import ru.ponos.music.data.local.AlbumRemoval
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
@@ -146,6 +147,7 @@ private fun AlbumContent(page: AlbumPage, onReload: () -> Unit) {
                 },
                 actions = {
                     PlayActions(page.items) {
+                        ShareAlbumAction(page.localAlbumId)
                         SendToDeviceAction(page.localAlbumId, page.title)
                         DeleteAlbumAction(page, onReload)
                     }
@@ -207,7 +209,17 @@ private fun AlbumMeta(page: AlbumPage) {
 }
 
 @Composable
-private fun SendToDeviceAction(albumId: Long, title: String) {
+private fun androidx.compose.foundation.layout.RowScope.ShareAlbumAction(albumId: Long) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val packing by ru.ponos.music.data.share.LibraryShare.packingAlbum.collectAsState()
+    val busy = packing == albumId
+    ActionTile("share", if (busy) tr("Упаковываю…") else tr("Поделиться"), enabled = packing == null) {
+        ru.ponos.music.data.share.LibraryShare.shareAlbum(context, albumId)
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.SendToDeviceAction(albumId: Long, title: String) {
     ru.ponos.music.data.peers.PeerCatalog.revision.value
     ru.ponos.music.data.peers.Pairing.revision.intValue
     var open by remember { mutableStateOf(false) }
@@ -280,7 +292,7 @@ private fun SendToDeviceDialog(albumId: Long, title: String, onClose: () -> Unit
 }
 
 @Composable
-private fun DeleteAlbumAction(page: AlbumPage, onReload: () -> Unit) {
+private fun androidx.compose.foundation.layout.RowScope.DeleteAlbumAction(page: AlbumPage, onReload: () -> Unit) {
     val phoneCount by produceState(0, page.currentId) {
         value = withContext(Dispatchers.IO) { AlbumRemoval.phoneTrackCount(page.localAlbumId) }
     }

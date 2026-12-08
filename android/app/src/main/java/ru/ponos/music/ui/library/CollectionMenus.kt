@@ -17,6 +17,7 @@ import ru.ponos.music.player.PlayItem
 
 @Composable
 fun AlbumMenu(album: AlbumEntry, onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val meta = listOfNotNull(
         album.year?.toString(),
         album.trackCount.takeIf { it > 0 }?.let { ru.ponos.music.i18n.trn("{} треков", it) },
@@ -33,6 +34,13 @@ fun AlbumMenu(album: AlbumEntry, onDismiss: () -> Unit) {
         })
     }
     links.add(searchLink("${album.artist} ${album.title}".trim(), false, onDismiss))
+    val localId = album.localId
+    if (localId != null && !album.isPeer) {
+        links.add(MenuLinkItem("share", tr("Поделиться"), tr("zip-архивом в мессенджер или другое приложение"), false) {
+            onDismiss()
+            ru.ponos.music.data.share.LibraryShare.shareAlbum(context, localId)
+        })
+    }
     MenuSheet(
         onDismiss = onDismiss,
         header = { MenuHeader(album.cover, album.title, album.artist, meta) },

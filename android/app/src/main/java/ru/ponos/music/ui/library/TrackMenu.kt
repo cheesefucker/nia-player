@@ -194,6 +194,7 @@ fun collectionTiles(load: suspend () -> List<PlayItem>, onDismiss: () -> Unit): 
 
 @Composable
 fun TrackMenu(item: PlayItem, onDismiss: () -> Unit, queueIndex: Int? = null) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val current = PlayerController.state.collectAsState().value.index
     val meta = listOfNotNull(
         formatDuration(item.duration).takeIf { it != "—" },
@@ -203,7 +204,7 @@ fun TrackMenu(item: PlayItem, onDismiss: () -> Unit, queueIndex: Int? = null) {
         onDismiss = onDismiss,
         header = { MenuHeader(item.cover, item.title, item.artist, meta, youtube = item.isYoutube) },
         tiles = trackTiles(item, queueIndex, current, onDismiss),
-        links = trackLinks(item, onDismiss),
+        links = trackLinks(context, item, onDismiss),
     )
 }
 
@@ -243,7 +244,7 @@ private fun trackTiles(item: PlayItem, queueIndex: Int?, current: Int, onDismiss
     return tiles
 }
 
-private fun trackLinks(item: PlayItem, onDismiss: () -> Unit): List<MenuLinkItem> {
+private fun trackLinks(context: android.content.Context, item: PlayItem, onDismiss: () -> Unit): List<MenuLinkItem> {
     val links = ArrayList<MenuLinkItem>()
     val album = albumNav(item)
     if (album != null) {
@@ -264,6 +265,13 @@ private fun trackLinks(item: PlayItem, onDismiss: () -> Unit): List<MenuLinkItem
         links.add(MenuLinkItem("download", tr("Скачать в библиотеку"), null, false) {
             PlayerController.saveToLibrary(item) { }
             onDismiss()
+        })
+    }
+    val path = item.path
+    if (item.localId != null && path != null && ru.ponos.music.data.share.LibraryShare.canShareTrack(path, item.clipStart)) {
+        links.add(MenuLinkItem("share", tr("Поделиться"), tr("файлом в мессенджер или другое приложение"), false) {
+            onDismiss()
+            ru.ponos.music.data.share.LibraryShare.shareTrack(context, path, "${item.artist} — ${item.title}")
         })
     }
     return links

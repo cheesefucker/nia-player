@@ -145,30 +145,59 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_VIEW -> intent.dataString?.takeIf { it.startsWith("magnet:") }
             else -> null
         }
-        val stream = when (intent.action) {
-            Intent.ACTION_SEND -> if (magnet == null) androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java) else null
-            Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "content" || it.scheme == "file" }
-            else -> null
-        }
-        if (magnet == null && stream == null) {
-            return
-        }
-        App.goToRoot(NavTarget.Downloads)
         if (magnet != null) {
+            App.goToRoot(NavTarget.Downloads)
             ru.ponos.music.ui.screens.DownloadsInbox.addMagnet(magnet)
             return
         }
-        if (stream != null) {
+        val streams = sharedStreams(intent)
+        if (streams.isEmpty()) {
+            return
+        }
+        App.goToRoot(NavTarget.Downloads)
+        val described = streams.map { it to ru.ponos.music.data.share.SharedImport.describe(this, it) }
+        val files = described.mapNotNull { it.second }.filter { it.kind != ru.ponos.music.data.share.IncomingFile.Kind.TORRENT }
+        var accepted = false
+        for ((uri, file) in described) {
+            if (file != null && file.kind == ru.ponos.music.data.share.IncomingFile.Kind.TORRENT) {
+                val bytes = try {
+                    contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                } catch (e: Exception) {
+                    null
+                }
+                if (bytes != null) {
+                    ru.ponos.music.ui.screens.DownloadsInbox.addTorrent(file.name, bytes)
+                    accepted = true
+                }
+            }
+        }
+        val legacyTorrent = described.firstOrNull { it.second == null }
+        if (legacyTorrent != null && !accepted && files.isEmpty()) {
             val bytes = try {
-                contentResolver.openInputStream(stream)?.use { it.readBytes() }
+                contentResolver.openInputStream(legacyTorrent.first)?.use { it.readBytes() }
             } catch (e: Exception) {
                 null
             }
-            if (bytes == null) {
-                ru.ponos.music.ui.screens.DownloadsInbox.message.value = tr("В том, чем поделились, нет magnet-ссылки или .torrent") to true
-                return
+            if (bytes != null) {
+                ru.ponos.music.ui.screens.DownloadsInbox.addTorrent(legacyTorrent.first.lastPathSegment ?: "shared.torrent", bytes)
+                accepted = true
             }
-            ru.ponos.music.ui.screens.DownloadsInbox.addTorrent(stream.lastPathSegment ?: "shared.torrent", bytes)
+        }
+        if (files.any { it.kind != ru.ponos.music.data.share.IncomingFile.Kind.EXTRA }) {
+            ru.ponos.music.ui.screens.DownloadsInbox.addFiles(files)
+            accepted = true
+        }
+        if (!accepted) {
+            ru.ponos.music.ui.screens.DownloadsInbox.message.value = tr("В том, чем поделились, нет музыки, zip-архива, magnet-ссылки или .torrent") to true
+        }
+    }
+
+    private fun sharedStreams(intent: Intent): List<android.net.Uri> {
+        return when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> androidx.core.content.IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java).orEmpty()
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data?.takeIf { it.scheme == "content" || it.scheme == "file" })
+            else -> emptyList()
         }
     }
 

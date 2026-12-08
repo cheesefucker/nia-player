@@ -72,6 +72,7 @@ object PhoneDownloads {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val mutex = Mutex()
     private val running = HashMap<Long, Job>()
+    private val incoming = java.util.concurrent.ConcurrentHashMap<Long, List<ru.ponos.music.data.share.IncomingFile>>()
     private lateinit var context: Context
     private var nextId = 1L
 
@@ -149,10 +150,22 @@ object PhoneDownloads {
         add(PhoneJob(id = 0, kind = "torrent", title = name.removeSuffix(".torrent"), torrentFile = file.path))
     }
 
+    fun addFiles(title: String, files: List<ru.ponos.music.data.share.IncomingFile>) {
+        scope.launch {
+            mutex.withLock {
+                val created = PhoneJob(id = nextId++, kind = "files", title = title)
+                incoming[created.id] = files
+                update { list -> listOf(created) + list }
+            }
+            pump()
+        }
+    }
+
     fun remove(id: Long) {
         scope.launch {
             mutex.withLock {
                 running.remove(id)?.cancel()
+                incoming.remove(id)
                 val job = state.value.firstOrNull { it.id == id }
                 if (job != null && job.kind == "torrent" && job.active) {
                     TorrentEngine.cancel(job.id)
@@ -197,6 +210,8 @@ object PhoneDownloads {
                 downloadYoutube(job)
             } else if (job.kind == "soulseek") {
                 downloadSoulseek(job)
+            } else if (job.kind == "files") {
+                importIncoming(job)
             } else {
                 TorrentEngine.run(context, job) { progress, size, speed ->
                     patch(job.id) { it.copy(progress = progress, size = size, speed = speed) }
@@ -448,6 +463,38 @@ object PhoneDownloads {
         }
     }
 
+    private fun importIncoming(job: PhoneJob) {
+        val folder = File(File(context.filesDir, "incoming"), job.id.toString())
+        val files = incoming.remove(job.id)
+        if (files == null) {
+            folder.deleteRecursively()
+            throw IllegalStateException(tr("файлы больше недоступны — поделитесь ими ещё раз"))
+        }
+        try {
+            folder.deleteRecursively()
+            patch(job.id) { it.copy(note = tr("копирую…")) }
+            var lastTime = System.currentTimeMillis()
+            var lastBytes = 0L
+            var speed = 0.0
+            ru.ponos.music.data.share.SharedImport.stage(context, files, folder) { done, total, _ ->
+                val now = System.currentTimeMillis()
+                if (now - lastTime >= 1000) {
+                    speed = (done - lastBytes) * 1000.0 / (now - lastTime)
+                    lastBytes = done
+                    lastTime = now
+                    patch(job.id) { it.copy(progress = if (total != null && total > 0) done.toDouble() / total else 0.0, size = total ?: done, speed = speed) }
+                }
+            }
+            if (!ru.ponos.music.data.share.SharedImport.hasAudio(folder)) {
+                throw IllegalStateException(tr("в присланном нет аудиофайлов"))
+            }
+            patch(job.id) { it.copy(status = "importing", progress = 1.0, speed = null, note = null) }
+            importFolder(folder)
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
     private fun importFolder(folder: File, nameHint: String? = null) {
         val items = LocalScanner.scanFolder(context, folder, nameHint)
         if (items.isEmpty()) {
@@ -457,6 +504,12 @@ object PhoneDownloads {
         val result = App.db.importTracks(imported) { }
         if (result.added + result.updated == 0 && result.errors.isNotEmpty()) {
             throw IllegalStateException(result.errors.first())
+        }
+        for (item in imported.distinctBy { (it.albumArtist ?: it.artist) to it.album }) {
+            val source = item.sourceFile
+            if (source != null) {
+                CoverExtractor.importCover(context, source, item.albumArtist ?: item.artist, item.album, null)
+            }
         }
         rebuild()
     }

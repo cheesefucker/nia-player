@@ -85,7 +85,7 @@ private val statusLabels get() = mapOf(
 
 private const val FINISHED_PREVIEW = 3
 
-private val sourceLabels get() = mapOf("torrent" to tr("Торрент"), "soulseek" to "Soulseek", "youtube" to "YouTube")
+private val sourceLabels get() = mapOf("torrent" to tr("Торрент"), "soulseek" to "Soulseek", "youtube" to "YouTube", "files" to tr("Файлы"))
 
 object DownloadsInbox {
     val message = mutableStateOf<Pair<String, Boolean>?>(null)
@@ -98,6 +98,16 @@ object DownloadsInbox {
     fun addTorrent(name: String, bytes: ByteArray) {
         ru.ponos.music.data.local.PhoneDownloads.addTorrent(name, bytes)
         message.value = trf("Качаю на телефон: {}", name) to false
+    }
+
+    fun addFiles(files: List<ru.ponos.music.data.share.IncomingFile>) {
+        val title = if (files.size == 1) {
+            files.first().name
+        } else {
+            trf("{} и ещё {}", files.first().name, files.size - 1)
+        }
+        ru.ponos.music.data.local.PhoneDownloads.addFiles(title, files)
+        message.value = trf("Добавляю в библиотеку: {}", title) to false
     }
 }
 

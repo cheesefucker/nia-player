@@ -261,12 +261,13 @@ fun PlayActions(items: List<PlayItem>, tiles: @Composable androidx.compose.found
 
 /** Круглая кнопка-иконка с короткой подписью под ней. */
 @Composable
-fun ActionTile(icon: String, label: String, enabled: Boolean = true, tint: Color = TextPrimary, onClick: () -> Unit) {
+fun androidx.compose.foundation.layout.RowScope.ActionTile(icon: String, label: String, enabled: Boolean = true, tint: Color = TextPrimary, onClick: () -> Unit) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.88f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "tile-press")
     Column(
         Modifier
+            .weight(1f, fill = false)
             .width(76.dp)
             .clip(RoundedCornerShape(14.dp))
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
@@ -281,7 +282,7 @@ fun ActionTile(icon: String, label: String, enabled: Boolean = true, tint: Color
         ) {
             PIcon(icon, 20.dp, tint)
         }
-        Text(label, color = TextFaint, fontSize = 11.sp, fontFamily = MonoFont, maxLines = 1, textAlign = TextAlign.Center)
+        Text(label, color = TextFaint, fontSize = 11.sp, fontFamily = MonoFont, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 
