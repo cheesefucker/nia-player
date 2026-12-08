@@ -8,8 +8,8 @@ use super::home::HomePage;
 use super::widgets::{self, Button, CardOptions, GridOptions, IconState, TagKind, TrackColumns};
 use super::{Action, Collection, Route, Theme, View, menu};
 use crate::api::{
-    Album, AlbumDetails, Api, Artist, ArtistDetails, ArtistExternal, ArtistTop, Download, Edition, Fetch, MbStatus, ScanStatus, SourcesStatus, Track, YtmAlbum,
-    YtmAlbumCard, YtmArtist, YtmArtistCard, YtmSearch, encode, format_bytes, format_duration, format_long_duration, remote_image,
+    Album, AlbumDetails, Api, Artist, ArtistDetails, ArtistExternal, ArtistTop, Download, Edition, Fetch, MbStatus, PeerOrigin, PeersData, ScanStatus, SourcesStatus, Track, YtmAlbum,
+    YtmAlbumCard, YtmArtist, YtmArtistCard, YtmSearch, encode, format_bytes, format_duration, format_long_duration, peer_album_tracks, remote_image,
 };
 use crate::config::DesktopConfig;
 use crate::discovery::FoundServer;
@@ -22,9 +22,11 @@ pub enum Page {
     Artists(ArtistsPage),
     Album(Box<AlbumPage>),
     Artist(Box<ArtistPage>),
+    PeerAlbum(Box<PeerAlbumPage>),
     YtmArtist(YtmArtistPage),
     YtmAlbum(YtmAlbumPage),
     Downloads(DownloadsPage),
+    Peers(PeersPage),
     Settings(Box<SettingsPage>),
 }
 
@@ -41,9 +43,11 @@ impl Page {
             Route::Artists => Page::Artists(ArtistsPage { filter: String::new() }),
             Route::Album(id) => Page::Album(Box::new(AlbumPage::new(ctx, api, *id))),
             Route::Artist(id) => Page::Artist(Box::new(ArtistPage::new(ctx, api, *id))),
+            Route::PeerAlbum(origin, id) => Page::PeerAlbum(Box::new(PeerAlbumPage::new(ctx, api, origin, *id))),
             Route::YtmArtist(id) => Page::YtmArtist(YtmArtistPage::new(ctx, api, id)),
             Route::YtmAlbum(id) => Page::YtmAlbum(YtmAlbumPage::new(ctx, api, id)),
             Route::Downloads => Page::Downloads(DownloadsPage::new(ctx, api)),
+            Route::Peers => Page::Peers(PeersPage::new(ctx, api)),
             Route::Settings => Page::Settings(Box::new(SettingsPage::new(ctx, api, config))),
         }
     }
@@ -61,9 +65,11 @@ impl Page {
             Page::Artists(_) => Route::Artists,
             Page::Album(page) => Route::Album(page.id),
             Page::Artist(page) => Route::Artist(page.id),
+            Page::PeerAlbum(page) => Route::PeerAlbum(page.origin.clone(), page.album_id),
             Page::YtmArtist(page) => Route::YtmArtist(page.id.clone()),
             Page::YtmAlbum(page) => Route::YtmAlbum(page.id.clone()),
             Page::Downloads(_) => Route::Downloads,
+            Page::Peers(_) => Route::Peers,
             Page::Settings(_) => Route::Settings,
         }
     }
@@ -71,9 +77,10 @@ impl Page {
     pub fn section(&self) -> Route {
         match self {
             Page::Home(_) | Page::YtmArtist(_) | Page::YtmAlbum(_) => Route::Home,
-            Page::Albums(_) | Page::Album(_) => Route::Albums,
+            Page::Albums(_) | Page::Album(_) | Page::PeerAlbum(_) => Route::Albums,
             Page::Artists(_) | Page::Artist(_) => Route::Artists,
             Page::Downloads(_) => Route::Downloads,
+            Page::Peers(_) => Route::Peers,
             Page::Settings(_) => Route::Settings,
         }
     }
@@ -92,9 +99,11 @@ impl Page {
             Page::Artists(page) => page.show(ui, view),
             Page::Album(page) => page.show(ui, view),
             Page::Artist(page) => page.show(ui, view),
+            Page::PeerAlbum(page) => page.show(ui, view),
             Page::YtmArtist(page) => page.show(ui, view),
             Page::YtmAlbum(page) => page.show(ui, view),
             Page::Downloads(page) => page.show(ui, view),
+            Page::Peers(page) => page.show(ui, view),
             Page::Settings(page) => page.show(ui, view),
         }
     }
@@ -205,7 +214,7 @@ pub fn ytm_results(ui: &mut Ui, view: &mut View, fetch: &Fetch<YtmSearch>) {
     };
     if !result.songs.is_empty() {
         widgets::h2(ui, view, t("Треки"));
-        widgets::track_list(ui, view, &result.songs, TrackColumns { cover: true, album: true, header: false });
+        widgets::track_list(ui, view, &result.songs, TrackColumns { cover: true, album: true, header: false, origin: false });
     }
     if !result.artists.is_empty() {
         widgets::h2(ui, view, t("Артисты"));
@@ -483,7 +492,7 @@ impl AlbumPage {
             });
         });
         ui.add_space(36.0);
-        widgets::track_list(ui, view, &details.tracks, TrackColumns { cover: false, album: false, header: true });
+        widgets::track_list(ui, view, &details.tracks, TrackColumns { cover: false, album: false, header: true, origin: false });
         let Some(artist) = self.artist.as_ref().and_then(|fetch| fetch.get()) else {
             return;
         };
@@ -499,6 +508,160 @@ impl AlbumPage {
         });
         let remap = cover.as_deref().and_then(|url| view.vectors.lines(url)).map(|lines| lines.centers.clone());
         widgets::album_grid(ui, view, &more, GridOptions { show_artist: false, stylized: true, pop: false, remap: remap.as_deref() });
+    }
+}
+
+pub struct PeerAlbumPage {
+    pub origin: PeerOrigin,
+    pub album_id: i64,
+    data: Fetch<serde_json::Value>,
+}
+
+impl PeerAlbumPage {
+    fn new(ctx: &egui::Context, api: &Api, origin: &PeerOrigin, album_id: i64) -> PeerAlbumPage {
+        let api = api.clone();
+        let url = origin.url.clone();
+        PeerAlbumPage { origin: origin.clone(), album_id, data: Fetch::spawn(ctx, move || api.get(&format!("{}/api/sync/manifest", url))) }
+    }
+
+    fn show(&mut self, ui: &mut Ui, view: &mut View) {
+        let Some(manifest) = self.data.get() else {
+            if self.data.error().is_some() {
+                widgets::muted(ui, view, t("Альбом недоступен"));
+            }
+            return;
+        };
+        let mut album = manifest
+            .get("albums")
+            .and_then(|albums| albums.as_array())
+            .and_then(|albums| albums.iter().find(|row| row.get("id").and_then(|id| id.as_i64()) == Some(self.album_id)))
+            .and_then(|row| serde_json::from_value::<Album>(row.clone()).ok());
+        let Some(album) = &mut album else {
+            widgets::muted(ui, view, t("Альбом недоступен"));
+            return;
+        };
+        album.origin = Some(self.origin.clone());
+        let tracks = peer_album_tracks(&manifest, self.album_id, &self.origin);
+        if tracks.is_empty() {
+            widgets::muted(ui, view, t("Нет треков"));
+            return;
+        }
+        let cover = album.cover();
+        view.theme = Some(cover.clone().map(Theme::Cover).unwrap_or(Theme::Neutral));
+        if let Some(url) = &cover {
+            view.background = Background::Backdrop(url.clone());
+        }
+        ui.add_space(16.0);
+        let width = ui.available_width();
+        let gap = (view.viewport.width() * 0.03).clamp(24.0, 44.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let side = detail_cover(ui, view, cover.as_deref(), &album.title, false);
+            ui.add_space(gap);
+            let meta_width = width - side - gap;
+            widgets::bottom_aligned(ui, "peer-detail-meta", vec2(meta_width, side), |ui| {
+                {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    widgets::eyebrow(ui, view, t("Альбом"));
+                    detail_title(ui, view, &album.title, meta_width);
+                    let mut meta = vec![album.artist.clone(), tf("с устройства {}", &[&self.origin.peer_name])];
+                    if let Some(year) = album.year {
+                        meta.push(year.to_string());
+                    }
+                    meta.push(tn("{} треков", album.track_count.max(tracks.len() as i64) as u64));
+                    widgets::label(ui, &meta.join(" · "), theme::mono(15.0, 600), view.palette.text);
+                    ui.add_space(24.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
+                        if Button::new(Some("play"), t("Играть")).accent().padding(26.0, 12.0).show(ui, view).clicked() {
+                            view.actions.push(Action::Play(tracks.clone(), 0));
+                        }
+                        if Button::new(Some("shuffle"), t("Вперемешку")).show(ui, view).clicked() {
+                            view.actions.push(Action::Shuffle(tracks.clone()));
+                        }
+                        if Button::new(Some("next"), t("Следующим")).icon_size(16.0).show(ui, view).clicked() {
+                            view.actions.push(Action::PlayNext(tracks.clone()));
+                        }
+                        if Button::new(Some("plus"), t("В очередь")).show(ui, view).clicked() {
+                            view.actions.push(Action::Enqueue(tracks.clone()));
+                        }
+                    });
+                }
+            });
+        });
+        ui.add_space(36.0);
+        widgets::track_list(ui, view, &tracks, TrackColumns { cover: false, album: false, header: true, origin: false });
+    }
+}
+
+pub struct PeersPage {
+    data: Fetch<PeersData>,
+    refreshing: bool,
+}
+
+impl PeersPage {
+    fn new(ctx: &egui::Context, api: &Api) -> PeersPage {
+        let api = api.clone();
+        PeersPage { data: Fetch::spawn(ctx, move || api.get("/api/peers")), refreshing: false }
+    }
+
+    fn show(&mut self, ui: &mut Ui, view: &mut View) {
+        if self.refreshing && !self.data.is_busy() {
+            self.refreshing = false;
+        }
+        let Some(data) = self.data.get() else {
+            if let Some(error) = self.data.error() {
+                widgets::error(ui, view, &error);
+            }
+            widgets::loading(ui, view, t("Загружаю устройства…"));
+            return;
+        };
+        let api = view.api.clone();
+        let ctx = ui.ctx().clone();
+        let mut refresh_clicked = false;
+        ui.horizontal(|ui| {
+            widgets::h1(ui, view, t("Устройства"), Some(data.peers.len()));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if !self.refreshing && Button::new(Some("next"), t("Обновить")).show(ui, view).clicked() {
+                    refresh_clicked = true;
+                }
+            });
+        });
+        ui.add_space(14.0 + 8.0 - ui.spacing().item_spacing.y);
+        if refresh_clicked {
+            self.refreshing = true;
+            let fetch = self.data.clone();
+            std::thread::spawn(move || {
+                let starter = api.clone();
+                let _: Result<serde_json::Value, anyhow::Error> = starter.post("/api/peers/refresh", None);
+                std::thread::sleep(Duration::from_secs(5));
+                fetch.reload(&ctx, move || api.get("/api/peers"));
+            });
+        }
+        if data.peers.is_empty() {
+            widgets::muted(ui, view, t("Других устройств в сети не найдено. Установите Ponos Music на другом устройстве в этой сети."));
+            return;
+        }
+        for peer in &data.peers {
+            let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 64.0), Sense::hover());
+            ui.add_space(-ui.spacing().item_spacing.y);
+            let center_y = rect.center().y;
+            let name = widgets::elided(ui, &peer.name, theme::mono(16.0, 700), view.palette.text, rect.width() * 0.55);
+            ui.painter().galley(pos2(rect.left() + 12.0, center_y - name.size().y / 2.0 - 10.0), name, view.palette.text);
+            let url = widgets::elided(ui, &peer.base_url, theme::mono(13.0, 400), view.palette.muted(), rect.width() * 0.55);
+            ui.painter().galley(pos2(rect.left() + 12.0, center_y - url.size().y / 2.0 + 10.0), url, view.palette.muted());
+            let right = rect.right() - 12.0;
+            let count = tn("{} треков", peer.track_count.max(0) as u64);
+            let count_width = widgets::elided(ui, &count, theme::mono(14.0, 500), view.palette.text, 220.0);
+            ui.painter().galley(pos2(right - count_width.size().x, center_y - count_width.size().y / 2.0), count_width, view.palette.text);
+            let note = match &peer.last_error {
+                Some(error) => tm(error),
+                None => t("В сети").to_string(),
+            };
+            let note_color = if peer.last_error.is_some() { DANGER } else { view.palette.muted() };
+            let note_galley = widgets::elided(ui, &note, theme::mono(12.0, 400), note_color, 220.0);
+            ui.painter().galley(pos2(right - note_galley.size().x, center_y + 12.0), note_galley, note_color);
+        }
     }
 }
 
@@ -701,7 +864,7 @@ impl ArtistPage {
                     count_header(ui, view, t("Популярные треки"), popular.len(), 0.0);
                     let count = if self.popular_open { popular.len() } else { popular.len().min(5) };
                     let shown: Vec<Track> = popular.iter().take(count).cloned().collect();
-                    widgets::track_list(ui, view, &shown, TrackColumns { cover: true, album: true, header: false });
+                    widgets::track_list(ui, view, &shown, TrackColumns { cover: true, album: true, header: false, origin: false });
                     if popular.len() > 5 && panel_toggle(ui, view, self.popular_open, popular.len()) {
                         self.popular_open = !self.popular_open;
                     }
@@ -861,7 +1024,7 @@ impl YtmArtistPage {
         if !artist.songs.is_empty() {
             widgets::h2(ui, view, t("Треки"));
             let count = if self.songs_open { artist.songs.len() } else { artist.songs.len().min(10) };
-            widgets::track_list(ui, view, &artist.songs[..count], TrackColumns { cover: true, album: true, header: false });
+            widgets::track_list(ui, view, &artist.songs[..count], TrackColumns { cover: true, album: true, header: false, origin: false });
             if artist.songs.len() > 10 && panel_toggle(ui, view, self.songs_open, artist.songs.len()) {
                 self.songs_open = !self.songs_open;
             }
@@ -958,7 +1121,7 @@ impl YtmAlbumPage {
             });
         });
         ui.add_space(36.0);
-        widgets::track_list(ui, view, &album.tracks, TrackColumns { cover: false, album: false, header: true });
+        widgets::track_list(ui, view, &album.tracks, TrackColumns { cover: false, album: false, header: true, origin: false });
     }
 }
 

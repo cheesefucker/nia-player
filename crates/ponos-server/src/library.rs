@@ -19,8 +19,10 @@ use ponos_core::scanner::AUDIO_EXTS;
 use ponos_core::library_build::album_base_key;
 use ponos_core::{artist_info, artist_photos, artist_top, covers, musicbrainz, scanner};
 
+use crate::aggregate;
 use crate::error::{ApiError, ApiResult, blocking, json};
 use crate::files::bytes_response;
+use crate::peers;
 
 pub const ALBUM_COLUMNS: &str = "
     a.id, a.title, a.year, a.has_cover, substr(a.key, 1, 10) AS cover_v, a.added_at, a.artist_id,
@@ -113,7 +115,7 @@ async fn list_artists() -> ApiResult {
              GROUP BY ar.id ORDER BY ar.name COLLATE NOCASE",
             artist_cover()
         );
-        Ok(with_photos(db::query(&conn, &sql, [])?))
+        Ok(aggregate::artists(with_photos(db::query(&conn, &sql, [])?), peers::online_peers()))
     })
     .await
 }
@@ -297,7 +299,7 @@ async fn list_albums(Query(query): Query<AlbumsQuery>) -> ApiResult {
         }
         let conn = db::connect()?;
         let sql = format!("SELECT {ALBUM_COLUMNS} FROM albums a WHERE a.is_primary = 1 ORDER BY {order} LIMIT ? OFFSET ?");
-        Ok(rows_value(db::query(&conn, &sql, [limit, query.offset.unwrap_or(0)])?))
+        Ok(aggregate::albums(rows_value(db::query(&conn, &sql, [limit, query.offset.unwrap_or(0)])?), peers::online_peers()))
     })
     .await
 }
@@ -479,7 +481,9 @@ async fn search(Query(query): Query<SearchQuery>) -> ApiResult {
         if query.q.is_empty() {
             return Err(ApiError::new(422, "q is required"));
         }
-        search_library(&db::connect()?, &query.q, query.limit.unwrap_or(20).min(100))
+        let local = search_library(&db::connect()?, &query.q, query.limit.unwrap_or(20).min(100))?;
+        let words: Vec<String> = normalize(&[query.q.as_str()]).split_whitespace().map(str::to_string).collect();
+        Ok(aggregate::search(local, peers::online_peers(), &words))
     })
     .await
 }

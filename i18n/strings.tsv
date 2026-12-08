@@ -524,3 +524,9 @@ ponos установлен пакетом или собран из исходн�
 Альбом есть {}. Файлы удаляются насовсем.		The album is {}. Files are deleted permanently.	El álbum está {}. Los archivos se eliminan para siempre.	Альбом {} бар. Файлдар биротоло өчүрүлөт.
 Не удалось удалить файлов: {}		Files not deleted: {}	Archivos no eliminados: {}	Өчүрүлбөгөн файлдар: {}
 Нет треков		No tracks	Sin canciones	Тректер жок
+Альбом недоступен		Album unavailable	Álbum no disponible	Альбом жеткиликсиз
+с устройства {}		from {}	de {}	{} түзмөктөн
+Загружаю устройства…		Loading devices…	Cargando dispositivos…	Түзмөктөрдү жүктөп жатам…
+Устройства		Devices	Dispositivos	Түзмөктөр
+Других устройств в сети не найдено. Установите Ponos Music на другом устройстве в этой сети.		No other devices found on the network. Install Ponos Music on another device in this network.	No se encontraron otros dispositivos en la red. Instala Ponos Music en otro dispositivo de esta red.	Тармакта башка түзмөктөр табылган жок. Бул тармактагы башка түзмөккө Ponos Music орнотуңуз.
+В сети		Online	En línea	Онлайн

@@ -1,5 +1,6 @@
 package ru.ponos.music.data
 
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -9,15 +10,23 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONObject
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 object ServerDiscovery {
     private const val DEFAULT_PORT = 8765
+    private const val DISCOVERY_PORT = 8766
+    private const val MAGIC = "PONOS-DISCOVER"
     private const val PARALLEL = 64
     private val LAN_PREFIXES = listOf("wlan", "eth", "swlan", "ap", "wifi")
+
+    data class FoundPeer(val id: String, val name: String, val url: String)
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(700, TimeUnit.MILLISECONDS)
@@ -74,5 +83,91 @@ object ServerDiscovery {
                 response.isSuccessful && response.body?.string().orEmpty().contains("music_dir")
             }
         }.getOrDefault(false)
+    }
+
+    /** UDP-обнаружение по контракту Ponos: запрос MAGIC, ответ {"id","name","port"}. */
+    fun scanUdp(timeoutMillis: Long = 2500L): List<FoundPeer> {
+        val found = LinkedHashMap<String, FoundPeer>()
+        runCatching {
+            val socket = DatagramSocket().apply {
+                broadcast = true
+                reuseAddress = true
+                soTimeout = 300
+            }
+            try {
+                socket.send(
+                    DatagramPacket(
+                        MAGIC.toByteArray(),
+                        MAGIC.length,
+                        InetAddress.getByName("255.255.255.255"),
+                        DISCOVERY_PORT,
+                    ),
+                )
+                val own = AppSettings.deviceId
+                val deadline = System.currentTimeMillis() + timeoutMillis
+                val buffer = ByteArray(512)
+                while (System.currentTimeMillis() < deadline) {
+                    val packet = DatagramPacket(buffer, buffer.size)
+                    if (runCatching { socket.receive(packet) }.isFailure) {
+                        continue
+                    }
+                    val answer = runCatching { JSONObject(String(packet.data, 0, packet.length)) }.getOrNull() ?: continue
+                    val id = answer.optString("id", "")
+                    val port = answer.optInt("port", 0)
+                    val host = packet.address.hostAddress ?: continue
+                    if (port <= 0 || host.startsWith("127.") || host == "0.0.0.0") {
+                        continue
+                    }
+                    if (id.isNotEmpty() && id == own) {
+                        continue
+                    }
+                    val url = "http://$host:$port"
+                    val key = if (id.isNotEmpty()) id else url
+                    if (!found.containsKey(key)) {
+                        found[key] = FoundPeer(id, answer.optString("name", ""), url)
+                    }
+                }
+            } finally {
+                socket.close()
+            }
+        }
+        return found.values.sortedWith(compareBy({ it.name.lowercase() }, { it.url }))
+    }
+
+    private var responderThread: Thread? = null
+
+    /** Резпондер discovery: отвечает на MAGIC своим id, именем устройства и HTTP-портом. */
+    fun startResponder(httpPort: Int) {
+        if (responderThread != null) {
+            return
+        }
+        val thread = Thread({
+            runCatching {
+                val socket = DatagramSocket(DISCOVERY_PORT)
+                val name = Build.MODEL ?: "android"
+                val answer = JSONObject()
+                    .put("id", AppSettings.deviceId)
+                    .put("name", name)
+                    .put("port", httpPort)
+                    .toString()
+                    .toByteArray()
+                val buffer = ByteArray(64)
+                while (!Thread.currentThread().isInterrupted) {
+                    val packet = DatagramPacket(buffer, buffer.size)
+                    socket.receive(packet)
+                    if (String(packet.data, 0, packet.length) == MAGIC) {
+                        socket.send(DatagramPacket(answer, answer.size, packet.address, packet.port))
+                    }
+                }
+            }.onFailure { android.util.Log.w("ponos-discovery", "responder failed: $it") }
+        }, "ponos-discovery")
+        thread.isDaemon = true
+        responderThread = thread
+        thread.start()
+    }
+
+    fun stopResponder() {
+        responderThread?.interrupt()
+        responderThread = null
     }
 }

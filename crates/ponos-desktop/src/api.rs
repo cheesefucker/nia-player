@@ -10,6 +10,14 @@ use serde_json::Value;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
+pub struct PeerOrigin {
+    pub peer_id: String,
+    pub peer_name: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
 pub struct Track {
     pub id: i64,
     pub source: Option<String>,
@@ -30,6 +38,7 @@ pub struct Track {
     pub cover_v: Option<String>,
     pub album_artist_id: i64,
     pub album_artist: String,
+    pub origin: Option<PeerOrigin>,
 }
 
 impl Track {
@@ -49,6 +58,9 @@ impl Track {
             return remote_image(self.thumbnail.as_deref());
         }
         if self.has_cover != 0 {
+            if let Some(origin) = &self.origin {
+                return Some(format!("{}/api/sync/album/{}/cover", origin.url, self.album_id));
+            }
             return cover_url(self.album_id, self.cover_v.as_deref());
         }
         None
@@ -57,6 +69,9 @@ impl Track {
     pub fn stream_path(&self, quality: &str) -> String {
         if let (true, Some(video_id)) = (self.is_youtube(), &self.video_id) {
             return format!("/api/youtube/{video_id}/stream");
+        }
+        if let Some(origin) = &self.origin {
+            return format!("{}/api/sync/track/{}/file", origin.url, self.id);
         }
         format!("/api/tracks/{}/stream?quality={quality}", self.id)
     }
@@ -93,11 +108,15 @@ pub struct Album {
     pub track_count: i64,
     pub duration: f64,
     pub edition_count: Option<i64>,
+    pub origin: Option<PeerOrigin>,
 }
 
 impl Album {
     pub fn cover(&self) -> Option<String> {
         if self.has_cover != 0 {
+            if let Some(origin) = &self.origin {
+                return Some(format!("{}/api/sync/album/{}/cover", origin.url, self.id));
+            }
             return cover_url(self.id, self.cover_v.as_deref());
         }
         None
@@ -143,6 +162,25 @@ pub struct Artist {
     pub cover_album_id: Option<i64>,
     pub cover_v: Option<String>,
     pub has_photo: Option<bool>,
+    pub origin: Option<PeerOrigin>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct PeerInfo {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub track_count: i64,
+    pub last_seen: i64,
+    pub last_error: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct PeersData {
+    pub own_id: String,
+    pub peers: Vec<PeerInfo>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -375,6 +413,27 @@ pub struct Radio {
 #[serde(default)]
 pub struct ArtistTop {
     pub titles: Vec<String>,
+}
+
+pub fn peer_album_tracks(manifest: &Value, album_id: i64, origin: &PeerOrigin) -> Vec<Track> {
+    let mut tracks = Vec::new();
+    let Some(rows) = manifest.get("tracks").and_then(Value::as_array) else {
+        return tracks;
+    };
+    for row in rows {
+        if row.get("album_id").and_then(Value::as_i64) != Some(album_id) {
+            continue;
+        }
+        if !row.get("duplicate_of").map_or(true, Value::is_null) {
+            continue;
+        }
+        if let Ok(mut track) = serde_json::from_value::<Track>(row.clone()) {
+            track.origin = Some(origin.clone());
+            tracks.push(track);
+        }
+    }
+    tracks.sort_by_key(|track| (track.disc_no.unwrap_or(1), track.track_no.unwrap_or(0)));
+    tracks
 }
 
 pub fn cover_url(album_id: i64, version: Option<&str>) -> Option<String> {

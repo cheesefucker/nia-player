@@ -17,7 +17,7 @@ use egui::{Align2, Color32, CornerRadius, CursorIcon, Key, PointerButton, Rect, 
 use parking_lot::Mutex;
 use serde_json::json;
 
-use crate::api::{Album, AlbumDetails, Api, Artist, Fetch, ScanStatus, Stats, Track, format_duration};
+use crate::api::{Album, AlbumDetails, Api, Artist, Fetch, PeerOrigin, ScanStatus, Stats, Track, format_duration};
 use crate::config::DesktopConfig;
 use crate::i18n::{t, tf};
 use crate::images::Images;
@@ -45,9 +45,11 @@ pub enum Route {
     Artists,
     Album(i64),
     Artist(i64),
+    PeerAlbum(PeerOrigin, i64),
     YtmArtist(String),
     YtmAlbum(String),
     Downloads,
+    Peers,
     Settings,
     NowPlaying,
 }
@@ -61,6 +63,7 @@ pub fn parse_route(text: &str) -> Option<Route> {
         "albums" => Some(Route::Albums),
         "artists" => Some(Route::Artists),
         "downloads" => Some(Route::Downloads),
+        "peers" => Some(Route::Peers),
         "settings" => Some(Route::Settings),
         "now" => Some(Route::NowPlaying),
         "album" => number().map(Route::Album),
@@ -86,6 +89,7 @@ pub enum Action {
     DownloadYoutube(Track),
     PlayAlbum(i64, bool),
     PlayArtist(i64, bool),
+    PlayPeerAlbum(PeerOrigin, i64, bool),
     Background(Job),
     Toast(String),
     ToggleQueue,
@@ -433,6 +437,19 @@ impl<'a> PonosApp<'a> {
                 }
                 Ok(())
             }),
+            Action::PlayPeerAlbum(origin, album_id, shuffle) => self.run_player_job(ctx, move |api, player| {
+                let manifest: serde_json::Value = api.get(&format!("{}/api/sync/manifest", origin.url))?;
+                let tracks = crate::api::peer_album_tracks(&manifest, album_id, &origin);
+                if tracks.is_empty() {
+                    anyhow::bail!("{}", t("Нет треков"));
+                }
+                if shuffle {
+                    player.play_shuffled(tracks);
+                } else {
+                    player.play_tracks(tracks, 0);
+                }
+                Ok(())
+            }),
             Action::Background(job) => self.background(ctx, job),
             Action::Toast(message) => self.toast(message),
             Action::ToggleQueue => self.toggle_queue(!self.shared.show_queue),
@@ -511,7 +528,7 @@ impl<'a> PonosApp<'a> {
     }
 
     fn record_history(&mut self, track: Option<&Track>, playing: bool) {
-        let Some(track) = track.filter(|track| playing && !track.is_youtube() && track.album_id > 0) else {
+        let Some(track) = track.filter(|track| playing && !track.is_youtube() && track.origin.is_none() && track.album_id > 0) else {
             return;
         };
         if self.recorded == Some(track.album_id) {
@@ -633,6 +650,7 @@ impl<'a> PonosApp<'a> {
                     (Route::Home, "home", t("Главная")),
                     (Route::Albums, "albums", t("Альбомы")),
                     (Route::Artists, "artists", t("Артисты")),
+                    (Route::Peers, "radio", t("Устройства")),
                     (Route::Downloads, "download", t("Загрузки")),
                     (Route::Settings, "settings", t("Настройки")),
                 ];

@@ -672,11 +672,17 @@ fn tile(ui: &mut Ui, view: &mut View, rect: Rect, placement: &Placement, album: 
         widgets::paint_icon(ui, view, "play", center, icon_size, alpha(palette.on_accent, appear * fade));
         if play.clicked() {
             play_clicked = true;
-            view.actions.push(Action::PlayAlbum(album.id, false));
+            match &album.origin {
+                Some(origin) => view.actions.push(Action::PlayPeerAlbum(origin.clone(), album.id, false)),
+                None => view.actions.push(Action::PlayAlbum(album.id, false)),
+            }
         }
     }
     if response.clicked() && !play_clicked {
-        view.actions.push(Action::Open(Route::Album(album.id)));
+        match &album.origin {
+            Some(origin) => view.actions.push(Action::Open(Route::PeerAlbum(origin.clone(), album.id))),
+            None => view.actions.push(Action::Open(Route::Album(album.id))),
+        }
     }
     widgets::album_menu(&response, view, album);
 }
@@ -698,15 +704,16 @@ fn library_results(ui: &mut Ui, view: &mut View, fetch: &Fetch<SearchResult>, qu
                 ui.spacing_mut().item_spacing.x = 20.0;
                 for artist in &result.artists {
                     let url = widgets::artist_url(view, artist);
+                    let badge = artist.origin.as_ref().map(|origin| origin.peer_name.clone());
                     let card = widgets::album_card(
                         ui,
                         view,
                         url.as_deref(),
                         &artist.name,
                         184.0,
-                        widgets::CardOptions { artist: true, subtitle: String::new(), badge: None, stylized: false, remap: None, play: false, pop: None },
+                        widgets::CardOptions { artist: true, subtitle: String::new(), badge, stylized: false, remap: None, play: false, pop: None },
                     );
-                    if card.open {
+                    if card.open && artist.origin.is_none() {
                         view.actions.push(Action::Open(Route::Artist(artist.id)));
                     }
                 }
@@ -716,7 +723,7 @@ fn library_results(ui: &mut Ui, view: &mut View, fetch: &Fetch<SearchResult>, qu
     }
     if !result.tracks.is_empty() {
         widgets::h2(ui, view, t("Треки"));
-        widgets::track_list(ui, view, &result.tracks, TrackColumns { cover: true, album: true, header: false });
+        widgets::track_list(ui, view, &result.tracks, TrackColumns { cover: true, album: true, header: false, origin: true });
     }
     if !result.albums.is_empty() {
         widgets::h2(ui, view, t("Альбомы"));

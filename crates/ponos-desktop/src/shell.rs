@@ -158,6 +158,7 @@ pub fn start_backend(config: &DesktopConfig) -> Backend {
     };
     if config.lan_access {
         ponos_server::spawn_responder(config.port);
+        ponos_server::spawn_background();
     }
     let data = config::data_dir();
     let _ = std::fs::create_dir_all(&data);

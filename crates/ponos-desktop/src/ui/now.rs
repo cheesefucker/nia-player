@@ -361,7 +361,8 @@ pub fn track_meta(ui: &mut Ui, view: &mut View, state: &mut MetaState) {
         return;
     };
     let youtube = track.is_youtube();
-    let album_id = (!youtube && track.album_id > 0).then_some(track.album_id);
+    let peer = track.origin.clone();
+    let album_id = (!youtube && peer.is_none() && track.album_id > 0).then_some(track.album_id);
     if album_id != state.album.as_ref().map(|(id, _)| *id) {
         state.album = album_id.map(|id| {
             let api = view.api.clone();
@@ -416,11 +417,15 @@ pub fn track_meta(ui: &mut Ui, view: &mut View, state: &mut MetaState) {
         cx += rect.width() + 10.0;
         rect.height()
     };
-    let artist_route = (!youtube && track.album_artist_id > 0).then_some(Route::Artist(track.album_artist_id));
+    let artist_route = (!youtube && peer.is_none() && track.album_artist_id > 0).then_some(Route::Artist(track.album_artist_id));
     let height = part(ui, view, &track.artist, theme::mono(13.0, 700), palette.text, None, artist_route);
     if !track.album.is_empty() {
         part(ui, view, "/", credits_font.clone(), alpha(palette.accent, 0.7), None, None);
-        let album_route = (!youtube).then_some(Route::Album(track.album_id));
+        let album_route = match &peer {
+            Some(origin) if track.album_id > 0 => Some(Route::PeerAlbum(origin.clone(), track.album_id)),
+            None if !youtube && track.album_id > 0 => Some(Route::Album(track.album_id)),
+            _ => None,
+        };
         part(ui, view, &track.album, credits_font.clone(), palette.muted(), None, album_route);
     }
     if let Some(year) = year {
@@ -430,12 +435,14 @@ pub fn track_meta(ui: &mut Ui, view: &mut View, state: &mut MetaState) {
     y += height;
     ui.painter().rect_filled(Rect::from_min_max(top, pos2(top.x + 2.0, y)), CornerRadius::ZERO, palette.accent);
     let mut bx = top.x + width - 44.0;
-    let radio = Rect::from_min_size(pos2(bx, top.y), Vec2::splat(44.0));
-    let radio_response = ui.interact(radio, ui.scope_id().with("meta-radio"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text(t("Радио по треку"));
-    ui.painter().circle_filled(radio.center(), 22.0, alpha(palette.text, 0.08));
-    widgets::paint_icon_button(ui, view, &radio_response, radio, "radio", 20.0, IconState { color: Some(palette.text), ..Default::default() });
-    if radio_response.clicked() {
-        view.actions.push(Action::Radio(track.clone()));
+    if peer.is_none() {
+        let radio = Rect::from_min_size(pos2(bx, top.y), Vec2::splat(44.0));
+        let radio_response = ui.interact(radio, ui.scope_id().with("meta-radio"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text(t("Радио по треку"));
+        ui.painter().circle_filled(radio.center(), 22.0, alpha(palette.text, 0.08));
+        widgets::paint_icon_button(ui, view, &radio_response, radio, "radio", 20.0, IconState { color: Some(palette.text), ..Default::default() });
+        if radio_response.clicked() {
+            view.actions.push(Action::Radio(track.clone()));
+        }
     }
     if youtube {
         bx -= 48.0;

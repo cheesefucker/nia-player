@@ -1,8 +1,10 @@
+mod aggregate;
 mod discovery;
 mod downloads;
 mod error;
 mod files;
 mod library;
+mod peers;
 mod radio;
 mod stream;
 mod sync;
@@ -21,6 +23,7 @@ use ponos_core::config::settings;
 
 pub use discovery::{spawn_responder, DISCOVERY_PORT};
 pub use error::ApiError;
+pub use peers::spawn_background;
 
 pub fn router() -> Router {
     let api = Router::new()
@@ -29,7 +32,8 @@ pub fn router() -> Router {
         .merge(stream::routes())
         .merge(sync::routes())
         .merge(downloads::routes())
-        .merge(radio::routes());
+        .merge(radio::routes())
+        .merge(peers::routes());
     let settings = settings();
     if settings.serve_frontend && settings.frontend_dir.exists() {
         return api.fallback(spa);
@@ -54,6 +58,7 @@ pub fn start_core() -> anyhow::Result<()> {
 
 pub async fn serve(address: SocketAddr) -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(address).await?;
+    peers::spawn_background();
     log::info!("ponos server listening on http://{address}");
     axum::serve(listener, router()).await?;
     Ok(())

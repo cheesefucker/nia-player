@@ -17,6 +17,8 @@ pub struct FoundServer {
 
 #[derive(Deserialize)]
 struct Answer {
+    #[serde(default)]
+    id: String,
     name: String,
     port: u16,
 }
@@ -27,6 +29,7 @@ pub fn scan() -> anyhow::Result<Vec<FoundServer>> {
     socket.set_read_timeout(Some(READ_SLICE))?;
     socket.send_to(MAGIC, format!("255.255.255.255:{DISCOVERY_PORT}"))?;
     let own = hostname::get().map(|name| name.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let own_id = ponos_core::config::device_id();
     let deadline = Instant::now() + COLLECT;
     let mut found: Vec<FoundServer> = Vec::new();
     let mut seen: Vec<String> = Vec::new();
@@ -39,7 +42,12 @@ pub fn scan() -> anyhow::Result<Vec<FoundServer>> {
                 if host.starts_with("127.") || host == "0.0.0.0" {
                     continue;
                 }
-                if !own.is_empty() && answer.name.to_lowercase() == own {
+                let same_device = if answer.id.is_empty() {
+                    !own.is_empty() && answer.name.to_lowercase() == own
+                } else {
+                    answer.id == own_id
+                };
+                if same_device {
                     continue;
                 }
                 let url = format!("http://{host}:{}", answer.port);
@@ -47,7 +55,10 @@ pub fn scan() -> anyhow::Result<Vec<FoundServer>> {
                     continue;
                 }
                 seen.push(url.clone());
-                found.push(FoundServer { name: answer.name, url });
+                found.push(FoundServer {
+                    name: answer.name,
+                    url,
+                });
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
             Err(error) => return Err(error.into()),

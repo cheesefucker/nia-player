@@ -7,7 +7,7 @@ use egui::{
 };
 
 use super::{Action, Collection, Route, View, menu};
-use crate::api::{Album, Artist, Track, format_duration};
+use crate::api::{Album, Artist, Track, encode, format_duration};
 use crate::art::Rgb;
 use crate::i18n::{t, tf};
 use crate::theme::{self, DANGER, alpha, mix_colors};
@@ -720,7 +720,10 @@ pub fn album_grid(ui: &mut Ui, view: &mut View, albums: &[Album], options: GridO
         } else {
             album.year.map(|year| year.to_string()).unwrap_or_default()
         };
-        let badge = album.edition_count.filter(|count| *count > 1).map(|count| tf("{} изд.", &[&count]));
+        let badge = match &album.origin {
+            Some(origin) => Some(origin.peer_name.clone()),
+            None => album.edition_count.filter(|count| *count > 1).map(|count| tf("{} изд.", &[&count])),
+        };
         let card = album_card(
             ui,
             view,
@@ -738,10 +741,18 @@ pub fn album_grid(ui: &mut Ui, view: &mut View, albums: &[Album], options: GridO
             },
         );
         if card.open {
-            view.actions.push(Action::Open(Route::Album(album.id)));
+            if let Some(origin) = &album.origin {
+                view.actions.push(Action::Open(Route::PeerAlbum(origin.clone(), album.id)));
+            } else {
+                view.actions.push(Action::Open(Route::Album(album.id)));
+            }
         }
         if card.play {
-            view.actions.push(Action::PlayAlbum(album.id, false));
+            if let Some(origin) = &album.origin {
+                view.actions.push(Action::PlayPeerAlbum(origin.clone(), album.id, false));
+            } else {
+                view.actions.push(Action::PlayAlbum(album.id, false));
+            }
         }
         album_menu(&card.response, view, album);
     });
@@ -755,6 +766,26 @@ pub fn album_menu(response: &Response, view: &mut View, album: &Album) {
     };
     let header = menu::Header { cover: cover.as_deref(), title: &album.title, subtitle: &subtitle, round: false };
     menu::show(response, view, header, |ui, view| {
+        if album.origin.is_some() {
+            if menu::item(ui, view, "play", t("Играть")) {
+                if let Some(origin) = &album.origin {
+                    view.actions.push(Action::PlayPeerAlbum(origin.clone(), album.id, false));
+                }
+            }
+            if menu::item(ui, view, "shuffle", t("Вперемешку")) {
+                if let Some(origin) = &album.origin {
+                    view.actions.push(Action::PlayPeerAlbum(origin.clone(), album.id, true));
+                }
+            }
+            menu::separator(ui, view);
+            if menu::item(ui, view, "albums", t("К альбому")) {
+                if let Some(origin) = &album.origin {
+                    view.actions.push(Action::Open(Route::PeerAlbum(origin.clone(), album.id)));
+                }
+            }
+            menu::find(ui, view, &format!("{} {}", album.artist, album.title), false);
+            return;
+        }
         menu::collection(ui, view, &Collection::Album(album.id));
         menu::separator(ui, view);
         if menu::item(ui, view, "albums", t("К альбому")) {
@@ -768,6 +799,13 @@ pub fn album_menu(response: &Response, view: &mut View, album: &Album) {
 }
 
 pub fn artist_url(view: &View, artist: &Artist) -> Option<String> {
+    if artist.origin.is_some() {
+        let photo = format!("/api/artist-photo?name={}", encode(&artist.name));
+        if artist.has_photo == Some(true) && !view.images.failed(&photo) {
+            return Some(photo);
+        }
+        return None;
+    }
     let photo = format!("/api/artists/{}/photo", artist.id);
     if artist.has_photo == Some(true) && !view.images.failed(&photo) {
         return Some(photo);
@@ -835,24 +873,27 @@ pub fn artist_grid(ui: &mut Ui, view: &mut View, artists: &[Artist], pop: bool) 
     grid(ui, artists, 176.0, vec2(22.0, 28.0), card_height, |ui, _, artist, width| {
         let url = artist_url(view, artist);
         let subtitle = tf("{} альб.", &[&artist.album_count.unwrap_or(0)]);
+        let badge = artist.origin.as_ref().map(|origin| origin.peer_name.clone());
         let card = album_card(
             ui,
             view,
             url.as_deref(),
             &artist.name,
             width,
-            CardOptions { artist: true, subtitle, badge: None, stylized: view.stylized && url.is_some(), remap: None, play: false, pop: pop.then(|| pop_delay(artist.id)) },
+            CardOptions { artist: true, subtitle, badge, stylized: view.stylized && url.is_some(), remap: None, play: false, pop: pop.then(|| pop_delay(artist.id)) },
         );
-        if card.open {
+        if card.open && artist.origin.is_none() {
             view.actions.push(Action::Open(Route::Artist(artist.id)));
         }
         let subtitle = tf("{} альб.", &[&artist.album_count.unwrap_or(0)]);
         let header = menu::Header { cover: url.as_deref(), title: &artist.name, subtitle: &subtitle, round: true };
         menu::show(&card.response, view, header, |ui, view| {
-            menu::collection(ui, view, &Collection::Artist(artist.id));
-            menu::separator(ui, view);
-            if menu::item(ui, view, "artists", t("К артисту")) {
-                view.actions.push(Action::Open(Route::Artist(artist.id)));
+            if artist.origin.is_none() {
+                menu::collection(ui, view, &Collection::Artist(artist.id));
+                menu::separator(ui, view);
+                if menu::item(ui, view, "artists", t("К артисту")) {
+                    view.actions.push(Action::Open(Route::Artist(artist.id)));
+                }
             }
             menu::find(ui, view, &artist.name, false);
         });
@@ -864,6 +905,7 @@ pub struct TrackColumns {
     pub cover: bool,
     pub album: bool,
     pub header: bool,
+    pub origin: bool,
 }
 
 fn equalizer(ui: &Ui, view: &View, center: Pos2) {
@@ -935,17 +977,19 @@ pub fn track_list(ui: &mut Ui, view: &mut View, tracks: &[Track], columns: Track
         let mut cursor = right - 64.0 - 14.0;
         let mut action_clicked = false;
         for (icon, kind) in [("plus", 1), ("radio", 0)] {
-            let button = Rect::from_min_size(pos2(cursor - 36.0, center_y - 18.0), Vec2::splat(36.0));
-            let button_response = ui.interact(button, response.id.with(icon), Sense::click());
-            if hovered || button_response.hovered() {
-                paint_icon_button(ui, view, &button_response, button, icon, 18.0, IconState::default());
-            }
-            if button_response.clicked() {
-                action_clicked = true;
-                if kind == 1 {
-                    view.actions.push(Action::Enqueue(vec![track.clone()]));
-                } else {
-                    view.actions.push(Action::Radio(track.clone()));
+            if icon == "plus" || track.origin.is_none() {
+                let button = Rect::from_min_size(pos2(cursor - 36.0, center_y - 18.0), Vec2::splat(36.0));
+                let button_response = ui.interact(button, response.id.with(icon), Sense::click());
+                if hovered || button_response.hovered() {
+                    paint_icon_button(ui, view, &button_response, button, icon, 18.0, IconState::default());
+                }
+                if button_response.clicked() {
+                    action_clicked = true;
+                    if kind == 1 {
+                        view.actions.push(Action::Enqueue(vec![track.clone()]));
+                    } else {
+                        view.actions.push(Action::Radio(track.clone()));
+                    }
                 }
             }
             cursor -= 36.0 + 14.0;
@@ -961,7 +1005,12 @@ pub fn track_list(ui: &mut Ui, view: &mut View, tracks: &[Track], columns: Track
         let title_color = if current { view.palette.accent } else { view.palette.text };
         let available = (text_right - x).max(40.0);
         let title = elided_spaced(ui, &track.title, theme::mono(15.0, 600), title_color, available, -0.01);
-        let sub_text = if columns.album && !track.album.is_empty() { format!("{} · {}", track.artist, track.album) } else { track.artist.clone() };
+        let mut sub_text = if columns.album && !track.album.is_empty() { format!("{} · {}", track.artist, track.album) } else { track.artist.clone() };
+        if columns.origin {
+            if let Some(origin) = &track.origin {
+                sub_text = format!("{} · {}", sub_text, origin.peer_name);
+            }
+        }
         let sub = elided(ui, &sub_text, theme::mono(13.0, 400), view.palette.muted(), available);
         let top = center_y - (title.size().y + sub.size().y) / 2.0;
         ui.painter().galley(pos2(x, top), title.clone(), title_color);
@@ -992,14 +1041,18 @@ pub fn track_menu_body(ui: &mut Ui, view: &mut View, track: &Track, queue_action
             view.actions.push(Action::Enqueue(vec![track.clone()]));
         }
     }
-    if menu::item(ui, view, "radio", t("Радио по треку")) {
+    if track.origin.is_none() && menu::item(ui, view, "radio", t("Радио по треку")) {
         view.actions.push(Action::Radio(track.clone()));
     }
     if track.is_youtube() && menu::item(ui, view, "download", t("Скачать в библиотеку")) {
         view.actions.push(Action::DownloadYoutube(track.clone()));
     }
     menu::separator(ui, view);
-    if !track.is_youtube() {
+    if let Some(origin) = &track.origin {
+        if track.album_id > 0 && menu::item(ui, view, "albums", t("К альбому")) {
+            view.actions.push(Action::Open(Route::PeerAlbum(origin.clone(), track.album_id)));
+        }
+    } else if !track.is_youtube() {
         if track.album_id > 0 && menu::item(ui, view, "albums", t("К альбому")) {
             view.actions.push(Action::Open(Route::Album(track.album_id)));
         }

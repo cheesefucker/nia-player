@@ -19,6 +19,8 @@ pub struct Settings {
 
 static SETTINGS: OnceLock<Settings> = OnceLock::new();
 
+static DEVICE_ID: OnceLock<String> = OnceLock::new();
+
 fn text(name: &str, default: &str) -> String {
     env::var(format!("PONOS_{name}")).unwrap_or_else(|_| default.to_string())
 }
@@ -91,4 +93,24 @@ pub fn init(settings: Settings) {
 
 pub fn settings() -> &'static Settings {
     SETTINGS.get_or_init(Settings::from_env)
+}
+
+pub fn device_id() -> String {
+    DEVICE_ID
+        .get_or_init(|| {
+            let directory = settings().data_dir.clone();
+            let path = directory.join("id");
+            if let Ok(raw) = std::fs::read_to_string(&path) {
+                let trimmed = raw.trim().to_string();
+                if !trimmed.is_empty() {
+                    return trimmed;
+                }
+            }
+            let generated = uuid::Uuid::new_v4().to_string();
+            let _ = std::fs::create_dir_all(&directory);
+            let _ = std::fs::write(&path, format!("{generated}\n"));
+            log::info!("config: generated device id {generated}");
+            generated
+        })
+        .clone()
 }

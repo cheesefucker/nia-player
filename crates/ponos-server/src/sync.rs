@@ -7,7 +7,7 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use serde_json::{Value, json};
 
-use ponos_core::config::settings;
+use ponos_core::config::{device_id, settings};
 use ponos_core::db::{self, normalize, now};
 use ponos_core::library_build::rebuild;
 use ponos_core::scanner::{self, UNKNOWN_ARTIST};
@@ -68,6 +68,7 @@ async fn manifest() -> ApiResult {
         let artists = db::query(&conn, "SELECT id, name FROM artists ORDER BY name COLLATE NOCASE", [])?;
         Ok(json!({
             "schema": 1,
+            "peer_id": device_id(),
             "music_dir": music_dir,
             "generated_at": now(),
             "stats": stats_row(&conn)?,
