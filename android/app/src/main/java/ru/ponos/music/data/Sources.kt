@@ -11,12 +11,6 @@ import ru.ponos.music.i18n.tr
 object Sources {
 
     suspend fun ytmSearch(query: String): YtmSearchResponse {
-        if (ServerStatus.current()) {
-            val remote = runCatching { Api.ytmSearch(query) }.getOrNull()
-            if (remote != null) {
-                return remote
-            }
-        }
         return LocalYoutube.search(query)
     }
 
@@ -51,9 +45,6 @@ object Sources {
     }
 
     fun youtubeStream(videoId: String): String {
-        if (ServerStatus.current()) {
-            return Api.youtubeStreamUrl(videoId)
-        }
         return LocalYoutube.resolve(videoId).url
     }
 }
