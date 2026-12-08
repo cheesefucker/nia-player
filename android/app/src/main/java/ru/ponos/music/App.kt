@@ -6,11 +6,13 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
 import ru.ponos.music.data.AppSettings
+import ru.ponos.music.data.ServerDiscovery
 import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.Album
 import ru.ponos.music.data.api.Artist
 import ru.ponos.music.data.api.Track
 import ru.ponos.music.data.db.LocalDb
+import ru.ponos.music.data.peers.PeerServer
 import ru.ponos.music.data.scan.LocalScanner
 import ru.ponos.music.data.scan.ScanProgress
 import ru.ponos.music.player.PlayItem
@@ -78,6 +80,7 @@ object App {
 
     lateinit var context: Context
     lateinit var db: LocalDb
+    lateinit var peerServer: PeerServer
     val stack = mutableStateOf<List<NavTarget>>(listOf(NavTarget.Albums))
     val nowPlayingOpen = mutableStateOf(false)
     val queueOpen = mutableStateOf(false)
@@ -202,6 +205,23 @@ object App {
         ru.ponos.music.data.local.PhoneDownloads.init(context)
         PlayerController.init(context)
         PlayerController.onPlay { ru.ponos.music.ui.library.History.record(it) }
+        peerServer = PeerServer(context.applicationContext)
+        startPeerSharing()
+    }
+
+    /** Запускает локальный P2P-сервер и UDP-резпондер, если раздача включена. */
+    fun startPeerSharing() {
+        if (!AppSettings.shareLibrary) {
+            return
+        }
+        if (peerServer.start()) {
+            ServerDiscovery.startResponder(peerServer.port)
+        }
+    }
+
+    fun stopPeerSharing() {
+        ServerDiscovery.stopResponder()
+        peerServer.stop()
     }
 
     fun navigate(target: NavTarget) {

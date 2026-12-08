@@ -17,6 +17,9 @@ object AppSettings {
     private const val KEY_LAST_PUSH = "last_push"
     private const val KEY_STYLIZED_COVERS = "ponos.stylizedCovers"
     private const val KEY_LANGUAGE = "ponos.language"
+    private const val KEY_DEVICE_ID = "ponos.deviceId"
+    private const val KEY_SHARE_LIBRARY = "ponos.shareLibrary"
+    private const val KEY_PEER_SERVER_PORT = "ponos.peerServerPort"
 
     private const val KEY_SLSK_USER = "slsk_user"
     private const val KEY_SLSK_PASSWORD = "slsk_password"
@@ -59,6 +62,28 @@ object AppSettings {
     var serverUrl: String
         get() = prefs.getString(KEY_SERVER, DEFAULT_SERVER) ?: DEFAULT_SERVER
         set(value) = prefs.edit().putString(KEY_SERVER, value).apply()
+
+    /** Стабильный идентификатор устройства для P2P-обнаружения; генерируется один раз. */
+    val deviceId: String
+        get() {
+            val stored = prefs.getString(KEY_DEVICE_ID, null)
+            if (!stored.isNullOrBlank()) {
+                return stored
+            }
+            val generated = java.util.UUID.randomUUID().toString()
+            prefs.edit().putString(KEY_DEVICE_ID, generated).apply()
+            return generated
+        }
+
+    /** Раздавать библиотеку другим пирам по локальной сети. */
+    var shareLibrary: Boolean
+        get() = prefs.getBoolean(KEY_SHARE_LIBRARY, true)
+        set(value) = prefs.edit().putBoolean(KEY_SHARE_LIBRARY, value).apply()
+
+    /** HTTP-порт собственного P2P-сервера; сохраняется при старте. */
+    var peerServerPort: Int
+        get() = prefs.getInt(KEY_PEER_SERVER_PORT, 8765)
+        set(value) = prefs.edit().putInt(KEY_PEER_SERVER_PORT, value).apply()
 
     var streamQuality: String
         get() = prefs.getString(KEY_QUALITY, "original") ?: "original"

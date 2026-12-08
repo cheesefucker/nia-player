@@ -1,32 +1,108 @@
-# Задача: горизонтальный скролл альбомов в поиске YouTube (мобильное приложение)
+# Задача: P2P-сеть устройств — равноправный обмен музыкой по локальной сети
 
 ## Цель
-В Android-приложении в поиске по YouTube Music список найденных альбомов отображать горизонтальным скроллом (LazyRow), как сейчас сделана секция артистов; остальная верстка поиска не меняется.
+Заменить архитектуру «сервер-клиент» (телефон подключается к одному серверу) на горизонтальную P2P-сеть: каждое устройство (десктоп, Android) само раздаёт свою библиотеку, само находит другие устройства в LAN и подключается к нескольким сразу. Модель обмена — **автоматическая сводная библиотека** (решение пользователя): поиск, альбомы и артисты показывают и локальные треки, и треки всех найденных устройств; трек с чужого устройства играет/скачивается напрямую оттуда, без отдельного шага «копирование».
+
+Старый сценарий «телефон к одному серверу» остаётся частным случаем P2P (десктоп всё ещё может работать отдельным сервером для web-клиентов).
 
 ## Контекст (разведка)
-- Мобильное приложение — `android/` (Kotlin, Jetpack Compose). Web-фронтенд не трогаем (решение пользователя).
-- Поиск YouTube: `YtmSearch(query)` в `android/app/src/main/java/ru/ponos/music/ui/screens/HomeScreen.kt` (стр. ~605).
-- Артисты уже горизонтальный скролл: `YtmArtistRow` → `LazyRow`, карточки 120dp, отступы 16dp, spacedBy(16.dp).
-- Альбомы сейчас — сетка по 2 в ряд: `ytmAlbumRows` (chunked(2)) → используется **только** в `YtmSearch`. На экране Ytm-артиста своя реализация (`ytmDiscography` в `YtmScreens.kt`) — не трогаем.
-- Карточка альбома `YtmAlbumCardView` (cover + title + sub «артист · тип · год», long-click меню) переиспользуется как есть.
+- **Сервер** `crates/ponos-server`: axum-роутер (`lib.rs`: library, stream, sync, downloads, radio, health, spa); `sync.rs` — каталог (manifest), отдача файлов/обложек, multipart-загрузка; `discovery.rs` — UDP-резпондер на 8766 (магия `PONOS-DISCOVER`, ответ `{name, port}`); дедуп треков по file path; SQLite + music_dir — источник правды.
+- **Десктоп** `crates/ponos-desktop`: `shell.rs::start_backend` — встроенный сервер (bind 0.0.0.0 при `lan_access`) либо подключение к `remote_url`; `discovery.rs::scan` — UDP-скан (COLLECT 2500ms, исключение себя по hostname); `config.rs` — `DesktopConfig` (use_remote, remote_url, port 8765).
+- **Android** (Kotlin/Compose, без WebView): `Api.kt` — OkHttp-клиент к одному `baseUrl`; `App.remoteAlbumsCache` + `LibraryData.albums()` — уже объединяют локальную БД и «удалённые» альбомы в один список (флаг `onPc`); `PlayItem` — `remoteId` + `Api.streamUrl(remoteId)`; `SyncManager` — pull альбомов и push записанных треков на сервер (дедуп album+title+duration, допуск 3.0s); `ServerDiscovery` — TCP-скан порта 8765; `AppSettings` — `server_url`; `Transfers`/`AlbumRemoval` — загрузки и удаление.
+- **Web** `frontend/src/api.ts` — тот же HTTP API, работает с любой нодой.
+- Устройства равноправны: десктоп и Android могут быть и источником, и потребителем.
 
-## Что меняю
-- `android/app/src/main/java/ru/ponos/music/ui/screens/HomeScreen.kt`:
-  - В `YtmSearch`: секцию «Альбомы и синглы» (`ytmAlbumRows(data.albums, "yt-albums")`) заменяю на `LazyRow` по образцу `YtmArtistRow` — новый composable `YtmAlbumRow(albums)`: contentPadding horizontal 16dp, spacedBy(16.dp), карточки `YtmAlbumCardView` шириной **150dp** (решение пользователя: чуть шире артистов, диапазон 140–160dp), keys по `browse_id`.
-  - Удаляю ставшую неиспользуемой функцию `ytmAlbumRows` (единственный вызов — в `YtmSearch`).
-  - `YtmAlbumCardView` и остальной поиск (артисты, треки, заголовки секций) не меняются.
+## Ключевые решения
+- Топология: «все со всеми», устройства равноправны (подтверждено пользователем).
+- Модель обмена: автоматическая сводная библиотека (вариант 1, подтверждён пользователем).
+- Сводная библиотека объединяется **на стороне приложения, показывающего каталог**:
+  - десктоп — в Rust (ponos-server, новый модуль peers + агрегация в library-эндпоинтах), UI десктопа при этом почти не меняется;
+  - Android — в Kotlin (расширение существующего паттерна merge в `LibraryData`/`HomeScreen`).
+- Web-фронтенд не трогаем: он продолжает работать с одной нодой как раньше (её локальная база + при желании агрегация с пирами на стороне этой ноды).
+- Пуш-синхронизация `SyncManager` (запись с телефона → сервер) в P2P не нужна: телефон и так раздаёт свою библиотеку всем пирам.
 
-## Как проверю
-- Компиляция: `./gradlew :app:compileDebugKotlin` из каталога `android` (SDK: `~/Android/Sdk`, при необходимости через `ANDROID_HOME`). Ошибок компиляции нет — значит правка валидна.
-- Визуально на устройстве/эмуляторе не проверяю (скажу об этом в итоге).
+## Протокол и идентификация
+- Discovery-ответ расширяется: `{"id": "<stable-uuid>", "name": "...", "port": 8765}`. `id` генерируется один раз и хранится в конфиге устройства (десктоп: `~/.config/ponos/desktop.json` или рядом; Android: SharedPreferences). UUID позволяет отличать устройства с одинаковым hostname и переживать смену имени.
+- Каталог пира: существующий `GET /api/sync/manifest` (треки/альбомы/артисты метаданных) + новые поля `peer_id` у записей.
+- Файлы/обложки чужого устройства: прямой запрос к пиру (`/api/sync/track/{id}/file`, `/api/album/{id}/cover`) по его base URL.
+- Дедуп между устройствами: ключ (artist, album, title, duration ±3s) — тот же, что уже использует Android; локальная копия всегда приоритетнее чужой; из двух чужих — первый найденный (стабильный порядок: id пира).
+
+## План работ (шаги)
+### Этап 1. Discovery и идентичность (Rust)
+- `ponos-server/src/discovery.rs`: в ответ добавить `id`; `id` принимать из `ponos_core::config` (постоянный UUID в конфиг-каталоге ноды).
+- `ponos-desktop/src/discovery.rs` / `config.rs`: скан возвращает `FoundServer { id, name, url }`; исключение себя — по `id`, а не hostname.
+- Android `ServerDiscovery.kt`: UDP-резпондер и скан на 8766 с тем же контрактом (`id` из AppSettings). TCP-скан 8765 остаётся как fallback для совместимости.
+
+### Этап 2. Реестр пиров и агрегация каталога (Rust, ponos-server)
+- Новый модуль `ponos-server/src/peers.rs`: фоновый цикл (раз в ~30s) сканирует LAN, хранит список пиров `{id, name, base_url, last_seen}`, кэширует их manifest (с периодическим обновлением), помечает недоступных.
+- Новый эндпоинт `GET /api/peers` — список онлайн-пиров + свой `id`/`name`.
+- Агрегация в library-эндпоинтах (`/api/library/*`, поиск, `/api/sync/manifest`): локальные записи + записи пиров с дедупом; каждая запись получает поле `origin: null | {"peer_id","peer_name","url"}`.
+- Стриминг/обложки чужих треков: клиент ходит напрямую в пира (origin.url), проксирование через свою ноду не добавляем.
+
+### Этап 3. Десктоп
+- `shell.rs`: при `use_remote=false` (встроенный сервер) запускать реестр пиров; `remote_url`-режим не трогаем.
+- UI: раздел/панель «Устройства» — список пиров (имя, адрес, число треков, онлайн/офлайн); пометка «с устройства X» у чужих треков в списках; проигрывание чужого трека через его URL (расширение `api.rs::Track::stream_path` с учётом origin).
+
+### Этап 4. Android — серверная часть (раздача своей библиотеки)
+- Новый модуль `data/peers/`: лёгкий HTTP-сервер на `ServerSocket` (без новых зависимостей; в dependencies уже только OkHttp как клиент) с эндпоинтами:
+  - `GET /api/sync/manifest` — свой каталог из LocalDb (те же поля, что отдаёт Rust-сервер, + `peer_id`);
+  - `GET /api/sync/track/{id}/file` — отдача файла трека с поддержкой Range (для стриминга Media3);
+  - `GET /api/album/{id}/cover` — обложка;
+  - UDP-резпондер/сканер discovery (из этапа 1).
+- Порт: по умолчанию 8765 (совпадение с десктопным — при конфликте auto-increment + сохранение выбранного).
+- Запуск/остановка сервера: lifecycle приложения (`App.kt`), настройка «раздавать библиотеку по сети» в `AppSettings` (по умолчанию вкл., когда LAN доступен).
+
+### Этап 5. Android — клиентская часть (сводная библиотека)
+- `PeerCatalog` (новый): кэш manifest каждого пира + его base URL; обновление по событиям (изменение сети, вход в экраны, периодический refresh).
+- `LibraryData.albums()` / `HomeScreen` (треки и артисты): три источника — LocalDb + все пиры; дедуп по (artist, album, title, duration±3s); чужая копия показывает бейдж «на устройстве X» (аналог текущего `onPc`).
+- `PlayItem`: поле `peerUrl` (или origin) вместо жёсткой привязки к `Api.baseUrl`; `streamUrl` строится по пиру-источнику; для локальных треков — как сейчас.
+- `ServerStatus`/настройки: вместо «адрес сервера» — список найденных устройств (с возможность вручную ввести адрес — старый сценарий «телефон к десктопу-серверу» сохраняется).
+- `SyncManager` (push записей на сервер): отключить — телефон раздаёт свою библиотеку сам; pull-альбомов из «папки сервера» больше нет (треки приходят через сводную библиотеку и копирование по требованию… см. вопрос ниже про авто-скачивание).
+
+### Этап 6. Проверка
+- Rust: `cargo build` + `cargo test` (workspace); ручной прогон: два десктопа (или десктоп+эмулятор) видят друг друга, сводный поиск показывает треки с обоих, чужой трек играет.
+- Android: `./gradlew :app:compileDebugKotlin` (ANDROID_HOME=~/Android/Sdk); ручной прогон на устройстве не гарантирую — скажу об этом в итоге.
+- Обратная совместимость: web-клиент и десктоп-в-режиме-remote продолжают работать.
+
+## Что НЕ делаем
+- Не трогаем web-фронтенд (`frontend/`).
+- Не добавляем NAT traversal / интернет — только LAN.
+- Не делаем шифрование/авторизацию сети (LAN, как и сейчас).
+- Не трогаем SoulSeek/YouTube-интеграции.
 
 ## Решения (шаг 2)
-- Где менять: только Android-приложение, web-фронтенд не трогаем.
-- Ширина карточки альбома: 150dp (чуть шире артистовских 120dp, внутри выбранного диапазона 140–160dp).
+- Модель обмена: автоматическая сводная библиотека (вариант 1).
+- Чужие треки: как сейчас — играются стримингом с устройства-источника по требованию; отдельная кнопка «скачать» копирует на устройство.
+- Раздел синхронизации Android (push записей на сервер): убрать — телефон раздаёт свою библиотеку сам через свой сервер.
+- План согласован пользователем: «Да, начинай».
 
 ## Прогресс
 - [x] Разведка кода
-- [x] Уточнение (вопросы заданы, ответы получены)
-- [x] План записан
-- [x] Правка HomeScreen.kt (YtmAlbumRow + замена вызова + удаление ytmAlbumRows)
-- [x] Проверка компиляции gradle (`./gradlew :app:compileDebugKotlin`, ANDROID_HOME=~/Android/Sdk — BUILD SUCCESSFUL)
+- [x] Уточнение (модель обмена выбрана: автоматическая сводная библиотека)
+- [x] План согласован
+- [x] Этап 1 — discovery и идентичность:
+  - `ponos-core/src/config.rs`: `device_id()` — постоянный UUID в `{data_dir}/id`;
+  - `ponos-server/src/discovery.rs`: резпондер отвечает `{"id","name","port"}`;
+  - `ponos-desktop/src/discovery.rs`: `FoundServer { id, name, url }`, исключение себя по `id` (fallback — hostname для старых серверов без id);
+  - Android `ServerDiscovery.kt`: `scanUdp` + `startResponder/stopResponder` на 8766, `AppSettings.deviceId`; TCP-скан 8765 остался;
+  - Проверено: `cargo build/test --workspace` — ok, `:app:compileDebugKotlin` — BUILD SUCCESSFUL (исправлена ошибка компиляции: `socket.receive()` возвращает Unit).
+- [x] Этап 2 — реестр пиров и агрегация каталога (проверено по коду 08.12.2026):
+  - [x] `ponos-server/src/peers.rs`: фоновый цикл 30s (scan UDP + manifest-кэш, timeout 60s), `GET /api/peers`, `POST /api/peers/refresh`;
+  - [x] модуль подключён в `ponos-server/src/lib.rs` (`mod peers`, роуты смёржены, `spawn_background()` вызывается в `serve()`);
+  - [x] агрегация в library-эндпоинтах (`/api/artists`, `/api/albums`, `/api/search`) через `aggregate.rs` (дедуп ±3s, `origin`); `/api/sync/manifest` остаётся сырым (с `peer_id`) — пиры кэшируют чужие манифесты через него;
+  - [x] `/api/sync/track/{id}/file` и `/api/sync/album/{id}/cover` в `sync.rs` — для стриминга чужих треков по origin.url.
+  - Проверено: `cargo build/test --workspace` — ok.
+- [x] Этап 3 — десктоп (проверено 08.12.2026):
+  - [x] `shell.rs`: реестр пиров запускается при встроенном сервере под `config.lan_access`; remote-режим не тронут;
+  - [x] `api.rs`: `PeerOrigin`/`PeerInfo`/`PeersData`, поле `origin` у `Track`/`Album`/`Artist`, `Track::stream_path`/`cover` и `Album::cover` с учётом origin (прямой запрос к пиру), хелпер `peer_album_tracks`;
+  - [x] UI: `Route::Peers` + `PeersPage` (список пиров, имя/адрес/треки, онлайн-статус, кнопка «Обновить» → POST `/api/peers/refresh`), `Route::PeerAlbum` + `PeerAlbumPage` (треки с пира через его `/api/sync/manifest`, играет напрямую);
+  - [x] бейдж «с устройства X» в строках треков (включён для результатов поиска), origin-ветки в `album_grid`/`album_menu`/`track_menu_body`/`artist_grid`/tile home/`now.rs` (без радио и ссылок на локальных артистов с коллидирующими id), peer-альбом id не попадает в историю (`record_history`);
+  - Проверено: `cargo build --workspace` (0 предупреждений) + `cargo test --workspace` — ok; origin-артисты не открываются локально (id коллидируют).
+- [x] Этап 4 — Android серверная часть (проверено компиляцией 08.12.2026):
+  - [x] `data/peers/PeerServer.kt`: HTTP-сервер на `ServerSocket` без новых зависимостей; эндпоинты `GET /api/health` (`music_dir` — для TCP-скана), `GET /api/sync/manifest` (формат 1-в-1 как Rust `sync.rs::manifest`: schema/peer_id/music_dir/generated_at/stats/artists/albums/tracks, `duplicate_of`/`album_id`/`cue`/`rel_path`/`cover_v` из substr(key,1,10)), `GET /api/sync/track/{id}/file` (Range-поддержка, 410 если файл пропал), `GET /api/sync/album/{id}/cover`;
+  - [x] `AppSettings`: `shareLibrary` (по умолчанию вкл.) и `peerServerPort` (8765, при конфликте auto-increment до +19 и сохранение выбранного);
+  - [x] `App.kt`: `peerServer` + `startPeerSharing()/stopPeerSharing()` — запуск сервера и `ServerDiscovery.startResponder(port)` при `shareLibrary` в `init()`;
+  - Примечание: `/api/artist-photo` на Android не реализуем (нет хранилища фото артистов, а fallback на обложку запрещён решением) — десктоп для origin-артистов с Android просто не покажет фото; клипы (clip_start/clip_end) отдаются как полный файл.
+  - Проверено: `./gradlew :app:compileDebugKotlin` — ok; ручной прогон на устройстве не выполнялся.
+- [ ] Этап 5
+- [ ] Этап 6
