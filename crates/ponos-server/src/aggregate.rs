@@ -313,7 +313,7 @@ mod tests {
             track_count: 0,
             album_count: 0,
             last_error: None,
-            received: vec!["listen".into()],
+            permissions: vec!["listen".into()],
         }
     }
 

@@ -1,10 +1,21 @@
 package ru.ponos.music.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,10 +23,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,11 +55,13 @@ import ru.ponos.music.i18n.tr
 import ru.ponos.music.i18n.trf
 import ru.ponos.music.i18n.trn
 import ru.ponos.music.ui.components.LoadingView
+import ru.ponos.music.ui.components.PIcon
 import ru.ponos.music.ui.library.AlbumEntry
 import ru.ponos.music.ui.library.PonosButton
 import ru.ponos.music.ui.library.screenPadding
 import ru.ponos.music.ui.theme.Accent
 import ru.ponos.music.ui.theme.Danger
+import ru.ponos.music.ui.theme.Elevated
 import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.Surface1
 import ru.ponos.music.ui.theme.TextFaint
@@ -65,6 +79,8 @@ fun DevicesScreen() {
     val nearby = PeerCatalog.nearby.toList()
     var dialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     var manual by remember { mutableStateOf("") }
+    var manualOpen by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(AppSettings.shareLibrary) }
 
     fun refresh() {
         if (refreshing) {
@@ -78,65 +94,81 @@ fun DevicesScreen() {
     dialog?.let { (name, url) -> OutgoingPairingDialog(name, url) { dialog = null } }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
-        item(key = "title") { PageTitle(tr("Устройства"), devices.size, back = true) }
-        item(key = "intro") {
-            Box(Modifier.padding(horizontal = 16.dp)) {
-                Muted(tr("Спаренные устройства объединяются в общую сеть: их библиотеки видны в поиске и альбомах, треки играют напрямую, а синхронизация копирует недостающие треки к себе. Спаривать можно и свои устройства, и устройства друзей — каждому выдаются свои права."))
-            }
-        }
-        item(key = "self") { ThisDeviceCard() }
-        item(key = "actions") {
-            FlowRow(
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                PonosButton(if (refreshing) tr("Ищу…") else tr("Найти устройства"), "search", accent = true, enabled = !refreshing) { refresh() }
-            }
-        }
-        item(key = "paired-title") { SectionTitle(tr("Спаренные устройства")) }
-        if (devices.isEmpty()) {
-            item(key = "paired-empty") {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    Muted(tr("Пока нет спаренных устройств. Нажмите «Найти устройства», чтобы подключить своё устройство или устройство друга."))
+        item(key = "title") { PageTitle(tr("Устройства"), devices.size.takeIf { it > 0 }, back = true) }
+        item(key = "self") {
+            ThisDeviceCard(sharing) {
+                sharing = it
+                AppSettings.shareLibrary = it
+                if (it) {
+                    App.startPeerSharing()
+                } else {
+                    App.stopPeerSharing()
                 }
             }
-        } else {
-            items(devices, key = { "device:" + it.id }) { device -> DeviceCard(device) }
         }
-        item(key = "nearby-title") { SectionTitle(tr("Рядом")) }
+        if (!sharing) {
+            return@LazyColumn
+        }
+        if (devices.isEmpty()) {
+            item(key = "empty") { EmptyDevices() }
+        } else {
+            item(key = "paired-title") { SectionTitle(tr("Мои устройства")) }
+            items(devices, key = { "device:" + it.id }) { device ->
+                Box(Modifier.animateItem()) { DeviceCard(device) }
+            }
+        }
+        item(key = "nearby-title") {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(tr("Рядом"), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFont)
+                if (refreshing) {
+                    Radar(22.dp)
+                }
+                Spacer(Modifier.weight(1f))
+                Row(
+                    Modifier.clip(RoundedCornerShape(999.dp)).clickable(enabled = !refreshing) { refresh() }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PIcon("search", 16.dp, if (refreshing) TextFaint else Accent)
+                    Text(if (refreshing) tr("Ищу…") else tr("Найти"), color = if (refreshing) TextFaint else Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
+                }
+            }
+        }
         if (nearby.isEmpty()) {
             item(key = "nearby-empty") {
                 Box(Modifier.padding(horizontal = 16.dp)) {
-                    if (refreshing) {
-                        LoadingView(Modifier.padding(vertical = 16.dp))
-                    } else {
-                        val subnets = ServerDiscovery.localSubnets().joinToString { "$it.*" }.ifEmpty { tr("(нет Wi-Fi)") }
-                        Muted(trf("Новых устройств в сети не найдено. На другом устройстве должен быть запущен ponos с включённым участием в сети. Сеть: {}", subnets))
-                    }
+                    Muted(if (refreshing) tr("Ищу устройства в сети…") else tr("Никого не видно. На другом устройстве должен быть открыт ponos."))
                 }
             }
         } else {
             items(nearby, key = { "nearby:" + it.url }) { peer ->
-                val pairable = !peer.id.startsWith("http")
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(peer.name.ifBlank { tr("Без имени") }, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
-                        Muted(if (pairable) peer.url else trf("{} · старая версия ponos — обновите, чтобы спарить", peer.url))
-                    }
-                    PonosButton(tr("Подключить"), "plus", enabled = pairable) { dialog = peer.name to peer.url }
-                }
+                Box(Modifier.animateItem()) { NearbyRow(peer) { dialog = peer.name to peer.url } }
             }
         }
         item(key = "manual") {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                InputField(manual, tr("Адрес устройства, например 192.168.1.20:8765")) { manual = it }
-                PonosButton(tr("Подключить по адресу"), "plus", enabled = manual.isNotBlank()) {
-                    val raw = manual.trim().trimEnd('/')
-                    val withScheme = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "http://$raw"
-                    val hasPort = withScheme.substringAfter("//").contains(':')
-                    val url = if (hasPort) withScheme else "$withScheme:8765"
-                    dialog = url to url
+                Text(
+                    if (manualOpen) tr("Скрыть") else tr("Подключить по адресу"),
+                    color = TextFaint,
+                    fontSize = 13.sp,
+                    fontFamily = MonoFont,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { manualOpen = !manualOpen }.padding(vertical = 6.dp),
+                )
+                AnimatedVisibility(visible = manualOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        InputField(manual, "192.168.1.20:8765") { manual = it }
+                        PonosButton(tr("Подключить"), "link", enabled = manual.isNotBlank()) {
+                            val raw = manual.trim().trimEnd('/')
+                            val withScheme = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "http://$raw"
+                            val hasPort = withScheme.substringAfter("//").contains(':')
+                            val url = if (hasPort) withScheme else "$withScheme:8765"
+                            dialog = url to url
+                        }
+                    }
                 }
             }
         }
@@ -155,32 +187,87 @@ private fun SectionTitle(text: String) {
     )
 }
 
+/** Карточка с плавным появлением. */
 @Composable
-private fun ThisDeviceCard() {
-    var sharing by remember { mutableStateOf(AppSettings.shareLibrary) }
+private fun Card(content: @Composable () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val amount by animateFloatAsState(if (shown) 1f else 0f, tween(420), label = "card-appear")
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .graphicsLayer {
+                alpha = amount
+                translationY = (1f - amount) * 36f
+            }
+            .clip(RoundedCornerShape(20.dp))
+            .background(Elevated)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun ThisDeviceCard(sharing: Boolean, onSharing: (Boolean) -> Unit) {
     val address = remember(sharing) { ServerDiscovery.localAddress() }
-    SettingsCard(tr("Это устройство")) {
-        Text(Pairing.ownName(), color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
-        val details = listOfNotNull(
-            if (sharing && address != null && App.peerServer.isRunning) "http://$address:${App.peerServer.port}" else null,
-            "id " + AppSettings.deviceId.take(8),
-        )
-        Muted(details.joinToString(" · "))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            DeviceAvatar(52.dp, "wifi", sharing)
             Column(Modifier.weight(1f)) {
-                Text(tr("Участвовать в сети устройств"), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
-                Muted(tr("Телефон виден в локальной сети и может спариваться с другими устройствами. Без спаривания к библиотеке никто не получит доступ."))
-            }
-            PonosSwitch(sharing) {
-                sharing = it
-                AppSettings.shareLibrary = it
-                if (it) {
-                    App.startPeerSharing()
-                } else {
-                    App.stopPeerSharing()
+                Text(Pairing.ownName(), color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFont, maxLines = 1)
+                val line = when {
+                    !sharing -> tr("скрыт от других устройств")
+                    address != null && App.peerServer.isRunning -> trf("виден в сети · {}:{}", address, App.peerServer.port)
+                    else -> tr("виден в сети")
                 }
+                Text(line, color = if (sharing) Accent else TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
             }
+            PonosSwitch(sharing, onSharing)
         }
+    }
+}
+
+@Composable
+private fun EmptyDevices() {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        DeviceAvatar(72.dp, "link", false)
+        Text(tr("Пока ни одного устройства"), color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFont)
+        Muted(tr("Найдите телефон или компьютер рядом и подключите его"))
+    }
+}
+
+@Composable
+private fun NearbyRow(peer: ServerDiscovery.FoundPeer, onConnect: () -> Unit) {
+    val pairable = !peer.id.startsWith("http")
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DeviceAvatar(40.dp, "peer", false)
+            Column(Modifier.weight(1f)) {
+                Text(peer.name.ifBlank { tr("Без имени") }, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1)
+                Muted(if (pairable) tr("готово к подключению") else tr("старая версия — обновите ponos"))
+            }
+            PonosButton(tr("Подключить"), "link", accent = true, enabled = pairable) { onConnect() }
+        }
+    }
+}
+
+@Composable
+private fun IconAction(icon: String, on: Boolean = false, busy: Boolean = false, onClick: () -> Unit) {
+    val transition = rememberInfiniteTransition(label = "spin")
+    val angle by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "spin-angle")
+    val spin = if (busy) angle else 0f
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(if (on) Accent.copy(alpha = 0.16f) else Surface1.copy(alpha = 0f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.graphicsLayer { rotationZ = -spin }) { PIcon(icon, 20.dp, if (on) Accent else TextFaint) }
     }
 }
 
@@ -190,100 +277,93 @@ private fun DeviceCard(device: Pairing.Device) {
     val online = peer != null
     val url = peer?.url ?: device.url
     val found = peer ?: ServerDiscovery.FoundPeer(device.id, device.name, device.url)
-    var enabled by remember(device.id) { mutableStateOf(PeerSync.isEnabled(device.id)) }
-    var editing by remember(device.id) { mutableStateOf(false) }
+    var syncOn by remember(device.id) { mutableStateOf(PeerSync.isEnabled(device.id)) }
     var confirm by remember(device.id) { mutableStateOf(false) }
     val state = PeerSync.states[device.id]
     val tracks = if (online) PeerCatalog.trackCount(url) else null
-    val albums = if (online) PeerCatalog.albumsOf(url) else emptyList()
     val error = if (online) PeerCatalog.errorOf(url) else null
-    SettingsCard("") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(if (online) Accent else TextFaint))
-            Spacer(Modifier.width(8.dp))
-            Text(device.name.ifBlank { tr("Без имени") }, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, modifier = Modifier.weight(1f))
-            Text(if (online) tr("в сети") else tr("не в сети"), color = if (online) Accent else TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
-        }
-        val meta = listOfNotNull(
-            url,
-            tracks?.let { trn("{} треков", it) },
-            if (tracks != null) trn("{} альбомов", albums.size) else null,
-        )
-        Muted(meta.joinToString(" · "))
-        if (error != null) {
-            Muted(error, Danger)
-        }
-        Muted(trf("Вы разрешаете: {}", permissionList(device.granted)))
-        Muted(trf("Устройство разрешает вам: {}", permissionList(device.received)))
-        if (editing) {
-            PermissionSwitches(device.granted) { Pairing.setGrant(device.id, it) }
-        }
-        if (device.receives("download")) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(tr("Синхронизация"), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
-                    Muted(tr("Скачивать на телефон треки этого устройства, которых здесь нет. Удалённые на телефоне треки повторно не скачиваются."))
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DeviceAvatar(46.dp, "peer", online)
+            Column(Modifier.weight(1f)) {
+                Text(device.name.ifBlank { tr("Без имени") }, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFont, maxLines = 1)
+                val status = when {
+                    online && tracks != null -> trf("в сети · {}", trn("{} треков", tracks))
+                    online -> tr("в сети")
+                    else -> tr("не в сети")
                 }
-                PonosSwitch(enabled) {
-                    enabled = it
-                    PeerSync.setEnabled(found, it)
-                }
+                Text(status, color = if (online) Accent else TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
             }
-        }
-        when {
-            state?.running == true -> {
-                val fraction = if (state.total > 0) state.done.toFloat() / state.total else 0f
-                val progress = when (state.mode) {
-                    "push" -> trf("Отправляю «{}» — {} из {}", state.current, minOf(state.done + 1, state.total), state.total)
-                    "delete" -> trf("Удаляю «{}» — {} из {}", state.current, minOf(state.done + 1, state.total), state.total)
-                    else -> trf("Скачиваю «{}» — {} из {}", state.current, minOf(state.done + 1, state.total), state.total)
-                }
-                Text(progress, color = Accent, fontSize = 13.sp, fontFamily = MonoFont)
-                Spacer(Modifier.height(4.dp))
-                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Surface1)
-            }
-            state != null && state.lastSync > 0 -> {
-                val parts = mutableListOf(trf("Последняя операция: {}", DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(state.lastSync))))
-                if (state.downloaded > 0) {
-                    parts.add(
-                        when (state.mode) {
-                            "push" -> trn("отправлено {} треков", state.downloaded)
-                            "delete" -> trn("удалено {} треков", state.downloaded)
-                            else -> trn("скачано {} треков", state.downloaded)
-                        },
-                    )
-                }
-                Muted(parts.joinToString(" · "))
-            }
-        }
-        val syncError = state?.lastError
-        if (state?.running != true && syncError != null) {
-            Muted(if (state.errors > 1) trf("Ошибок: {}. Последняя: {}", state.errors, syncError) else syncError, Danger)
-        }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (device.receives("listen")) {
-                PonosButton(tr("Библиотека устройства"), "albums", enabled = tracks != null) {
-                    App.navigate(NavTarget.PeerLibrary(device.id, device.name, url))
-                }
+            if (device.receives("listen") && tracks != null) {
+                IconAction("albums") { App.navigate(NavTarget.PeerLibrary(device.id, device.name, url)) }
             }
             if (device.receives("download")) {
-                val running = state?.running == true
-                PonosButton(if (running) tr("Синхронизируется…") else tr("Синхронизировать сейчас"), "download", enabled = tracks != null && !running) {
-                    PeerSync.sync(found)
+                IconAction("sync", on = syncOn, busy = state?.running == true) {
+                    syncOn = !syncOn
+                    PeerSync.setEnabled(found, syncOn)
+                    if (syncOn && online) {
+                        PeerSync.sync(found)
+                    }
                 }
             }
-            PonosButton(if (editing) tr("Готово") else tr("Изменить права"), "check") { editing = !editing }
-            if (confirm) {
-                PonosButton(tr("Да, разорвать пару"), "trash", accent = true) {
+            IconAction("unlink", on = confirm) { confirm = !confirm }
+        }
+        val pending = device.proposed.orEmpty()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PermissionIcons(device.permissions, pending) { permission ->
+                val base = device.proposed ?: device.permissions
+                val had = permission in device.permissions || permission in pending
+                Pairing.changePermissions(device.id, if (had) base - permission else base + permission)
+            }
+            AnimatedVisibility(visible = device.proposed != null, enter = fadeIn(), exit = fadeOut()) {
+                Muted(tr("ждёт подтверждения"))
+            }
+        }
+        val offered = device.offered
+        AnimatedVisibility(visible = offered != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Accent.copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(tr("Предлагает:"), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
+                for (permission in Pairing.PERMISSIONS.filter { it in offered.orEmpty() }) {
+                    PIcon(permissionIcon(permission), 16.dp, Accent)
+                }
+                Spacer(Modifier.weight(1f))
+                IconAction("close") { Pairing.rejectOffer(device.id) }
+                IconAction("check", on = true) { Pairing.changePermissions(device.id, offered.orEmpty()) }
+            }
+        }
+        if (state?.running == true) {
+            val fraction = if (state.total > 0) state.done.toFloat() / state.total else 0f
+            val shown by animateFloatAsState(fraction, tween(400), label = "sync-progress")
+            val progress = when (state.mode) {
+                "push" -> trf("Отправляю «{}» — {} из {}", state.current, minOf(state.done + 1, state.total), state.total)
+                "delete" -> trf("Удаляю «{}» — {} из {}", state.current, minOf(state.done + 1, state.total), state.total)
+                else -> trf("Скачиваю «{}» — {} из {}", state.current, minOf(state.done + 1, state.total), state.total)
+            }
+            Text(progress, color = Accent, fontSize = 13.sp, fontFamily = MonoFont, maxLines = 1)
+            LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(2.dp)), color = Accent, trackColor = Surface1)
+        } else if (state != null && state.lastSync > 0 && state.downloaded > 0) {
+            val done = when (state.mode) {
+                "push" -> trn("отправлено {} треков", state.downloaded)
+                "delete" -> trn("удалено {} треков", state.downloaded)
+                else -> trn("скачано {} треков", state.downloaded)
+            }
+            Muted(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(state.lastSync)) + " · " + done)
+        }
+        val shownError = error ?: state?.lastError?.takeIf { state.running != true }
+        if (shownError != null && online) {
+            Muted(shownError, Danger)
+        }
+        AnimatedVisibility(visible = confirm, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr("Разорвать пару?"), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, modifier = Modifier.weight(1f))
+                PonosButton(tr("Разорвать"), "unlink", accent = true) {
                     confirm = false
                     Pairing.unpair(device.id)
                 }
-                PonosButton(tr("Отмена"), "close") { confirm = false }
-            } else {
-                PonosButton(tr("Разорвать пару"), "trash") { confirm = true }
             }
         }
     }

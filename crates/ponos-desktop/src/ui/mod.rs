@@ -655,7 +655,7 @@ impl<'a> PonosApp<'a> {
                     (Route::Home, "home", t("Главная")),
                     (Route::Albums, "albums", t("Альбомы")),
                     (Route::Artists, "artists", t("Артисты")),
-                    (Route::Peers, "radio", t("Устройства")),
+                    (Route::Peers, "peer", t("Устройства")),
                     (Route::Downloads, "download", t("Загрузки")),
                     (Route::Settings, "settings", t("Настройки")),
                 ];

@@ -1,13 +1,13 @@
 use std::net::UdpSocket;
 use std::time::{Duration, Instant};
 
-use egui::{Align, Id, Layout, Ui, vec2};
+use egui::{Align, CornerRadius, Id, Layout, Stroke, Ui, vec2};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::pages::switch_row;
-use super::pairing::{code_block, edit_permissions, modal_frame, permission_list};
-use super::widgets::{self, Button, GridOptions, TagKind};
+use super::pairing::{self, appear, avatar, code_block, dialog_header, modal_frame, ordered, permission_icons, permission_tiles, radar, waiting_dots};
+use super::widgets::{self, Button, GridOptions, IconState, SPRING, bezier};
 use super::{Action, Route, View};
 use crate::api::{Album, Api, Fetch, NearbyDevice, OutgoingPairings, PeerInfo, PeerOrigin, PeersData, encode};
 use crate::i18n::{t, tf, tm, tn};
@@ -25,7 +25,7 @@ enum Stage {
     Choose,
     Starting(Fetch<StartedPairing>),
     Waiting { started: StartedPairing, status: Fetch<OutgoingPairings>, polled: Instant },
-    Finished(String, Option<String>),
+    Finished(String, Option<String>, f64),
 }
 
 struct OutgoingDialog {
@@ -41,9 +41,28 @@ pub struct PeersPage {
     polled: Instant,
     address: Option<String>,
     dialog: Option<OutgoingDialog>,
-    editing: Option<String>,
     unpairing: Option<String>,
     manual_url: String,
+    manual_open: bool,
+    advanced: bool,
+}
+
+fn card_frame(view: &View) -> egui::Frame {
+    egui::Frame::new()
+        .fill(view.palette.elevated())
+        .stroke(Stroke::new(1.0, view.palette.border()))
+        .corner_radius(CornerRadius::same(18))
+        .inner_margin(egui::Margin::same(18))
+}
+
+/// Плавное появление блока: прозрачность и небольшой сдвиг снизу вверх.
+fn appearing(ui: &mut Ui, view: &mut View, id: Id, delay: f64, add: impl FnOnce(&mut Ui, &mut View)) {
+    let amount = appear(ui, view, id, delay);
+    ui.scope(|ui| {
+        ui.set_opacity(amount);
+        ui.add_space(12.0 * (1.0 - amount));
+        add(ui, view);
+    });
 }
 
 impl PeersPage {
@@ -55,9 +74,10 @@ impl PeersPage {
             polled: Instant::now(),
             address: lan_address(),
             dialog: None,
-            editing: None,
             unpairing: None,
             manual_url: String::new(),
+            manual_open: false,
+            advanced: false,
         }
     }
 
@@ -95,24 +115,21 @@ impl PeersPage {
         let ctx = ui.ctx().clone();
         let data = self.data.get();
         let count = data.as_ref().map(|data| data.devices.len());
+        let network = !view.backend_embedded || view.running.lan_access;
         let mut search_clicked = false;
         ui.horizontal(|ui| {
-            widgets::h1(ui, view, t("Устройства"), count);
+            widgets::h1(ui, view, t("Устройства"), count.filter(|count| *count > 0));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let label = if self.refreshing { t("Ищу…") } else { t("Найти устройства") };
-                if Button::new(Some("search"), label).accent().enabled(!self.refreshing).show(ui, view).clicked() {
+                let label = if self.refreshing { t("Ищу…") } else { t("Найти") };
+                if network && Button::new(Some("search"), label).accent().enabled(!self.refreshing).show(ui, view).clicked() {
                     search_clicked = true;
                 }
             });
         });
-        widgets::muted(
-            ui,
-            view,
-            t("Спаренные устройства объединяются в общую сеть: их библиотеки видны в поиске и альбомах, треки играют напрямую, а синхронизация копирует недостающие треки к себе. Спаривать можно и свои устройства, и устройства друзей — каждому выдаются свои права."),
-        );
         if search_clicked {
             self.search(&ctx, &api);
         }
+        ui.add_space(8.0);
         self.this_device(ui, view, data.as_ref());
         let Some(data) = data else {
             match self.data.error() {
@@ -121,120 +138,176 @@ impl PeersPage {
             }
             return;
         };
-        let busy = data.devices.iter().any(|peer| peer.sync_state.running) || self.dialog.is_some();
-        let interval = if busy { Duration::from_secs(2) } else { Duration::from_secs(10) };
+        let busy = data.devices.iter().any(|peer| peer.sync_state.running || peer.proposed.is_some()) || self.dialog.is_some();
+        let interval = if busy { Duration::from_secs(2) } else { Duration::from_secs(8) };
         if !self.data.is_busy() && self.polled.elapsed() >= interval {
             self.reload(&ctx, &api, Duration::ZERO);
         }
         ui.ctx().request_repaint_after(interval);
         self.outgoing_dialog(&ctx, view);
-        if view.backend_embedded && !view.running.lan_access {
-            widgets::notice(ui, view, t("Сеть устройств выключена. Включите участие в сети выше, чтобы спариваться с другими устройствами."), false);
+        if !network {
             return;
         }
-        widgets::h2(ui, view, t("Спаренные устройства"));
         if data.devices.is_empty() {
-            widgets::muted(ui, view, t("Пока нет спаренных устройств. Нажмите «Найти устройства», чтобы подключить своё устройство или устройство друга."));
-        }
-        for peer in &data.devices {
-            self.peer_card(ui, view, peer);
+            self.empty(ui, view);
+        } else {
+            widgets::h2(ui, view, t("Мои устройства"));
+            for (index, peer) in data.devices.iter().enumerate() {
+                appearing(ui, view, Id::unique(("peer-card", &peer.id)), index as f64 * 0.05, |ui, view| self.peer_card(ui, view, peer));
+                ui.add_space(10.0);
+            }
         }
         self.nearby(ui, view, &data.nearby);
         ui.add_space(30.0);
+    }
+
+    fn empty(&mut self, ui: &mut Ui, view: &mut View) {
+        appearing(ui, view, Id::unique("peers-empty"), 0.0, |ui, view| {
+            ui.add_space(18.0);
+            ui.vertical_centered(|ui| {
+                avatar(ui, view, 72.0, "link", false);
+                ui.add_space(12.0);
+                widgets::label(ui, t("Пока ни одного устройства"), theme::mono(17.0, 700), view.palette.text);
+                widgets::small(ui, view, t("Найдите телефон или компьютер рядом и подключите его"));
+            });
+            ui.add_space(8.0);
+        });
     }
 
     fn this_device(&mut self, ui: &mut Ui, view: &mut View, data: Option<&PeersData>) {
         let name = data.map(|data| data.own_name.clone()).filter(|name| !name.is_empty()).unwrap_or_else(|| {
             hostname::get().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
         });
-        let own_id = data.map(|data| data.own_id.clone()).unwrap_or_default();
         let address = self.address.clone();
-        widgets::card(ui, view, t("Это устройство"), |ui, view| {
-            widgets::label(ui, &name, theme::mono(18.0, 700), view.palette.text);
-            if !view.backend_embedded {
-                widgets::muted(ui, view, &view.api.base());
-                return;
-            }
-            let mut details = Vec::new();
-            if let (true, Some(address)) = (view.running.lan_access, &address) {
-                details.push(format!("http://{address}:{}", view.running.port));
-            }
-            if !own_id.is_empty() {
-                details.push(format!("id {}", own_id.chars().take(8).collect::<String>()));
-            }
-            if !details.is_empty() {
-                widgets::muted(ui, view, &details.join(" · "));
-            }
-            ui.add_space(12.0);
-            let mut sharing = view.config.lan_access;
-            if switch_row(ui, view, &mut sharing, t("Участвовать в сети устройств"), t("Этот компьютер виден в локальной сети и может спариваться с другими устройствами. Без спаривания к библиотеке никто не получит доступ.")) {
-                view.config.lan_access = sharing;
-                if let Err(error) = view.config.save() {
-                    view.actions.push(Action::Toast(tf("Не удалось сохранить: {}", &[&error])));
-                }
-            }
-            let mut open = view.config.lan_open;
-            if switch_row(ui, view, &mut open, t("Открытый доступ без спаривания"), t("Любое устройство в локальной сети получит полный доступ без подтверждения — это нужно для веб-интерфейса и приложений, подключённых к этому компьютеру как к серверу. Не включайте в чужих сетях.")) {
-                view.config.lan_open = open;
-                if let Err(error) = view.config.save() {
-                    view.actions.push(Action::Toast(tf("Не удалось сохранить: {}", &[&error])));
-                }
-            }
-            if view.config.needs_restart(view.running) {
+        let sharing_now = view.running.lan_access;
+        appearing(ui, view, Id::unique("this-device"), 0.0, |ui, view| {
+            card_frame(view).show(ui, |ui| {
+                ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 12.0;
-                    widgets::muted(ui, view, t("Изменения сервера применятся после перезапуска."));
-                    if Button::new(Some("repeat"), t("Перезапустить")).accent().show(ui, view).clicked() {
-                        view.actions.push(Action::Restart);
+                    ui.spacing_mut().item_spacing.x = 16.0;
+                    avatar(ui, view, 56.0, "wifi", view.backend_embedded && sharing_now);
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 3.0;
+                        widgets::label(ui, &name, theme::mono(19.0, 700), view.palette.text);
+                        let line = match (view.backend_embedded, sharing_now, &address) {
+                            (false, _, _) => view.api.base(),
+                            (true, true, Some(address)) => tf("виден в сети · {}:{}", &[address, &view.running.port]),
+                            (true, true, None) => t("виден в сети").to_string(),
+                            (true, false, _) => t("скрыт от других устройств").to_string(),
+                        };
+                        widgets::small(ui, view, &line);
+                    });
+                    if view.backend_embedded {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let mut sharing = view.config.lan_access;
+                            if widgets::switch(ui, view, &mut sharing).on_hover_text(t("Участвовать в сети устройств")).changed() {
+                                view.config.lan_access = sharing;
+                                if let Err(error) = view.config.save() {
+                                    view.actions.push(Action::Toast(tf("Не удалось сохранить: {}", &[&error])));
+                                }
+                            }
+                        });
                     }
                 });
-            }
+                if !view.backend_embedded {
+                    return;
+                }
+                if view.config.needs_restart(view.running) {
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 12.0;
+                        widgets::small(ui, view, t("Применится после перезапуска"));
+                        if Button::new(Some("repeat"), t("Перезапустить")).accent().show(ui, view).clicked() {
+                            view.actions.push(Action::Restart);
+                        }
+                    });
+                }
+                ui.add_space(10.0);
+                let label = if self.advanced { t("Скрыть дополнительное") } else { t("Дополнительно") };
+                if widgets::link(ui, label, theme::mono(13.0, 500), view.palette.muted(), view.palette.text).clicked() {
+                    self.advanced = !self.advanced;
+                }
+                let open = ui.ctx().animate_bool_with_time(Id::unique("devices-advanced"), self.advanced, 0.25);
+                if open > 0.0 {
+                    ui.scope(|ui| {
+                        ui.set_opacity(open);
+                        ui.add_space(10.0);
+                        let mut lan_open = view.config.lan_open;
+                        if switch_row(ui, view, &mut lan_open, t("Открытый доступ"), t("Пускать всех в сети без спаривания. Только для своей сети.")) {
+                            view.config.lan_open = lan_open;
+                            if let Err(error) = view.config.save() {
+                                view.actions.push(Action::Toast(tf("Не удалось сохранить: {}", &[&error])));
+                            }
+                        }
+                    });
+                }
+            });
         });
     }
 
     fn nearby(&mut self, ui: &mut Ui, view: &mut View, nearby: &[NearbyDevice]) {
-        widgets::h2(ui, view, t("Рядом"));
-        if nearby.is_empty() {
-            let text = if self.refreshing { t("Ищу устройства в сети…") } else { t("Новых устройств в сети не найдено. На другом устройстве должен быть запущен ponos с включённым участием в сети.") };
-            widgets::muted(ui, view, text);
-        }
-        let mut connect: Option<(String, String)> = None;
-        for device in nearby {
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 10.0;
-                ui.vertical(|ui| {
-                    ui.set_width((ui.available_width() - 180.0).max(160.0));
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    widgets::label(ui, &device.name, theme::mono(16.0, 700), view.palette.text);
-                    let hint = if device.pairable { device.base_url.clone() } else { tf("{} · старая версия ponos — обновите, чтобы спарить", &[&device.base_url]) };
-                    widgets::small(ui, view, &hint);
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if Button::new(Some("plus"), t("Подключить")).enabled(device.pairable).show(ui, view).clicked() {
-                        connect = Some((device.name.clone(), device.base_url.clone()));
-                    }
-                });
-            });
-        }
         ui.add_space(14.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
-            widgets::input(ui, view, &mut self.manual_url, t("Адрес устройства, например 192.168.1.20:8765"), 360.0, true, false);
-            let valid = !self.manual_url.trim().is_empty();
-            if Button::new(Some("plus"), t("Подключить по адресу")).enabled(valid).show(ui, view).clicked() {
-                let raw = self.manual_url.trim().trim_end_matches('/').to_string();
-                let with_scheme = if raw.starts_with("http://") || raw.starts_with("https://") { raw } else { format!("http://{raw}") };
-                let url = if with_scheme.rsplit_once(':').is_some_and(|(head, tail)| head.contains("//") && tail.chars().all(|ch| ch.is_ascii_digit())) {
-                    with_scheme
-                } else {
-                    format!("{with_scheme}:8765")
-                };
-                connect = Some((url.clone(), url));
+            widgets::h2_inline(ui, view, t("Рядом"));
+            if self.refreshing {
+                radar(ui, view, 22.0);
             }
         });
+        ui.add_space(6.0);
+        let mut connect: Option<(String, String)> = None;
+        if nearby.is_empty() {
+            let text = if self.refreshing { t("Ищу устройства в сети…") } else { t("Никого не видно. На другом устройстве должен быть открыт ponos.") };
+            widgets::small(ui, view, text);
+        }
+        for (index, device) in nearby.iter().enumerate() {
+            appearing(ui, view, Id::unique(("nearby", &device.base_url)), index as f64 * 0.05, |ui, view| {
+                card_frame(view).inner_margin(egui::Margin::symmetric(16, 12)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 14.0;
+                        avatar(ui, view, 40.0, "peer", false);
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            widgets::label(ui, &device.name, theme::mono(16.0, 700), view.palette.text);
+                            let hint = if device.pairable { t("готово к подключению") } else { t("старая версия — обновите ponos") };
+                            widgets::small(ui, view, hint);
+                        });
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if Button::new(Some("link"), t("Подключить")).accent().enabled(device.pairable).show(ui, view).clicked() {
+                                connect = Some((device.name.clone(), device.base_url.clone()));
+                            }
+                        });
+                    });
+                });
+            });
+            ui.add_space(8.0);
+        }
+        ui.add_space(8.0);
+        let label = if self.manual_open { t("Скрыть") } else { t("Подключить по адресу") };
+        if widgets::link(ui, label, theme::mono(13.0, 500), view.palette.muted(), view.palette.text).clicked() {
+            self.manual_open = !self.manual_open;
+        }
+        if self.manual_open {
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                widgets::input(ui, view, &mut self.manual_url, "192.168.1.20:8765", 260.0, true, false);
+                let valid = !self.manual_url.trim().is_empty();
+                if Button::new(Some("link"), t("Подключить")).enabled(valid).show(ui, view).clicked() {
+                    let raw = self.manual_url.trim().trim_end_matches('/').to_string();
+                    let with_scheme = if raw.starts_with("http://") || raw.starts_with("https://") { raw } else { format!("http://{raw}") };
+                    let url = if with_scheme.rsplit_once(':').is_some_and(|(head, tail)| head.contains("//") && tail.chars().all(|ch| ch.is_ascii_digit())) {
+                        with_scheme
+                    } else {
+                        format!("{with_scheme}:8765")
+                    };
+                    connect = Some((url.clone(), url));
+                }
+            });
+        }
         if let Some((name, url)) = connect {
-            self.dialog = Some(OutgoingDialog { name, url, grant: vec!["listen".to_string()], stage: Stage::Choose });
+            self.dialog = Some(OutgoingDialog { name, url, grant: vec!["listen".to_string(), "download".to_string()], stage: Stage::Choose });
         }
     }
 
@@ -242,26 +315,24 @@ impl PeersPage {
         let Some(dialog) = &mut self.dialog else {
             return;
         };
-        advance(dialog, ctx, view.api);
+        advance(dialog, ctx, view);
         let mut close = false;
         let mut start = false;
         egui::Modal::new(Id::unique("pairing-outgoing")).frame(modal_frame(view)).show(ctx, |ui| {
-            ui.set_width(460.0);
-            widgets::eyebrow(ui, view, t("Спаривание"));
-            ui.add_space(6.0);
-            widgets::label(ui, &dialog.name, theme::mono(22.0, 700), view.palette.text);
-            widgets::muted(ui, view, &dialog.url);
-            ui.add_space(14.0);
+            ui.set_width(480.0);
+            let waiting = matches!(dialog.stage, Stage::Waiting { .. });
+            dialog_header(ui, view, t("Подключение"), &dialog.name, waiting);
             match &dialog.stage {
                 Stage::Choose => {
-                    widgets::label(ui, t("Разрешить этому устройству:"), theme::mono(16.0, 700), view.palette.text);
-                    ui.add_space(8.0);
-                    edit_permissions(ui, view, &mut dialog.grant);
-                    widgets::small(ui, view, t("На другом устройстве появится окно с кодом сверки — там решат, какие права дать вам."));
-                    ui.add_space(12.0);
+                    widgets::label(ui, t("Общий доступ"), theme::mono(15.0, 700), view.palette.text);
+                    widgets::small(ui, view, t("Одинаков для обоих устройств"));
+                    ui.add_space(10.0);
+                    let all: Vec<String> = pairing::PERMISSIONS.iter().map(|item| item.to_string()).collect();
+                    permission_tiles(ui, view, Id::unique(("outgoing-tiles", &dialog.url)), &all, &mut dialog.grant);
+                    ui.add_space(20.0);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-                        if Button::new(Some("check"), t("Отправить запрос")).accent().show(ui, view).clicked() {
+                        if Button::new(Some("link"), t("Отправить запрос")).accent().show(ui, view).clicked() {
                             start = true;
                         }
                         if Button::new(Some("close"), t("Отмена")).show(ui, view).clicked() {
@@ -270,28 +341,42 @@ impl PeersPage {
                     });
                 }
                 Stage::Starting(_) => {
-                    widgets::loading(ui, view, t("Отправляю запрос…"));
+                    waiting_dots(ui, view, t("Связываюсь с устройством"));
                 }
                 Stage::Waiting { started, .. } => {
-                    code_block(ui, view, &started.code);
-                    widgets::muted(ui, view, t("Подтвердите запрос на другом устройстве и сверьте код. Окно закроется само."));
-                    ui.add_space(12.0);
+                    let code = started.code.clone();
+                    code_block(ui, view, &code);
+                    waiting_dots(ui, view, t("Подтвердите на другом устройстве"));
+                    ui.add_space(16.0);
                     if Button::new(Some("close"), t("Отмена")).show(ui, view).clicked() {
                         close = true;
                     }
                 }
-                Stage::Finished(state, error) => {
+                Stage::Finished(state, error, at) => {
                     let (text, failed) = match state.as_str() {
-                        "accepted" => (tf("Готово: {} спарено.", &[&dialog.name]), false),
-                        "rejected" => (t("Запрос отклонён на другом устройстве.").to_string(), true),
-                        "expired" => (t("Запрос истёк — на другом устройстве его не подтвердили.").to_string(), true),
-                        _ => (error.as_deref().map(tm).unwrap_or_else(|| t("Не удалось спарить устройства.").to_string()), true),
+                        "accepted" => (t("Готово, устройства связаны").to_string(), false),
+                        "rejected" => (t("Запрос отклонён").to_string(), true),
+                        "expired" => (t("Время ожидания вышло").to_string(), true),
+                        _ => (error.as_deref().map(tm).unwrap_or_else(|| t("Не удалось подключиться").to_string()), true),
                     };
-                    widgets::label(ui, &text, theme::mono(16.0, 600), if failed { DANGER } else { view.palette.accent });
-                    ui.add_space(12.0);
-                    if Button::new(Some("check"), t("Закрыть")).accent().show(ui, view).clicked() {
-                        close = true;
+                    let amount = bezier(SPRING, ((view.time - at) / 0.5).clamp(0.0, 1.0) as f32);
+                    if view.time - at < 0.5 {
+                        ui.ctx().request_repaint_after(Duration::from_millis(16));
                     }
+                    ui.vertical_centered(|ui| {
+                        let (rect, _) = ui.allocate_exact_size(vec2(64.0, 64.0), egui::Sense::hover());
+                        let color = if failed { DANGER } else { view.palette.accent };
+                        ui.painter().circle_filled(rect.center(), 30.0 * amount, theme::alpha(color, 0.18));
+                        widgets::paint_icon_scaled(ui, view, if failed { "close" } else { "check" }, rect.center(), 30.0, amount, 0.0, color);
+                        ui.add_space(10.0);
+                        widgets::label(ui, &text, theme::mono(16.0, 600), view.palette.text);
+                    });
+                    ui.add_space(16.0);
+                    ui.vertical_centered(|ui| {
+                        if Button::new(Some("check"), t("Закрыть")).accent().show(ui, view).clicked() {
+                            close = true;
+                        }
+                    });
                 }
             }
         });
@@ -313,115 +398,136 @@ impl PeersPage {
         let api = view.api.clone();
         let ctx = ui.ctx().clone();
         let mut toggled: Option<bool> = None;
-        let mut sync_now = false;
-        let mut new_grant: Option<Vec<String>> = None;
+        let mut new_permissions: Option<Vec<String>> = None;
+        let mut reject_offer = false;
         let mut unpair = false;
-        let editing = self.editing.as_deref() == Some(peer.id.as_str());
         let confirming = self.unpairing.as_deref() == Some(peer.id.as_str());
-        let mut toggle_edit = false;
         let mut toggle_confirm = false;
-        widgets::card(ui, view, "", |ui, view| {
-            let online = peer.online;
+        let online = peer.online;
+        let state = &peer.sync_state;
+        card_frame(view).show(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
-                widgets::dot(ui, if online { view.palette.accent } else { view.palette.muted() });
-                widgets::label(ui, &peer.name, theme::mono(18.0, 700), view.palette.text);
-                widgets::tag(ui, view, if online { t("в сети") } else { t("не в сети") }, if online { TagKind::Accent } else { TagKind::Dim });
+                ui.spacing_mut().item_spacing.x = 14.0;
+                avatar(ui, view, 48.0, "peer", online);
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 3.0;
+                    widgets::label(ui, &peer.name, theme::mono(17.0, 700), view.palette.text);
+                    let status = if online {
+                        if peer.library { tf("в сети · {}", &[&tn("{} треков", peer.track_count.max(0) as u64)]) } else { t("в сети").to_string() }
+                    } else if peer.last_seen > 0 {
+                        tf("был в сети {}", &[&format_time(peer.last_seen as u64)])
+                    } else {
+                        t("не в сети").to_string()
+                    };
+                    widgets::label(ui, &status, theme::mono(13.0, 500), if online { view.palette.accent } else { view.palette.muted() });
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    if widgets::icon_button(ui, view, "unlink", 18.0, IconState { on: confirming, ..Default::default() }).on_hover_text(t("Разорвать пару")).clicked() {
+                        toggle_confirm = true;
+                    }
+                    if peer.can("download") {
+                        let state_icon = IconState { on: peer.sync, busy: state.running, ..Default::default() };
+                        let hint = if peer.sync { t("Синхронизация включена") } else { t("Синхронизация выключена") };
+                        if widgets::icon_button(ui, view, "sync", 18.0, state_icon).on_hover_text(hint).clicked() {
+                            toggled = Some(!peer.sync);
+                        }
+                    }
+                    if peer.can("listen") && peer.library {
+                        if widgets::icon_button(ui, view, "albums", 18.0, IconState::default()).on_hover_text(t("Библиотека устройства")).clicked() {
+                            let origin = PeerOrigin { peer_id: peer.id.clone(), peer_name: peer.name.clone(), url: peer.base_url.clone(), auth: String::new() };
+                            view.actions.push(Action::Open(Route::PeerLibrary(origin)));
+                        }
+                    }
+                });
             });
-            let mut meta = vec![peer.base_url.clone()];
-            if online {
-                meta.push(tn("{} треков", peer.track_count.max(0) as u64));
-                meta.push(tn("{} альбомов", peer.album_count.max(0) as u64));
-            } else if peer.last_seen > 0 {
-                meta.push(tf("был в сети {}", &[&format_time(peer.last_seen as u64)]));
-            }
-            widgets::muted(ui, view, &meta.join(" · "));
-            if let Some(error) = &peer.last_error {
-                widgets::label(ui, &tm(error), theme::mono(14.0, 400), DANGER);
-            }
-            ui.add_space(10.0);
-            widgets::small(ui, view, &tf("Вы разрешаете: {}", &[&permission_list(&peer.granted)]));
-            widgets::small(ui, view, &tf("Устройство разрешает вам: {}", &[&permission_list(&peer.received)]));
-            if editing {
-                ui.add_space(10.0);
-                let mut grant = peer.granted.clone();
-                if edit_permissions(ui, view, &mut grant) {
-                    new_grant = Some(grant);
-                }
-            }
             ui.add_space(12.0);
-            if peer.can("download") {
-                let mut enabled = peer.sync;
-                if switch_row(ui, view, &mut enabled, t("Синхронизация"), t("Скачивать на этот компьютер треки этого устройства, которых здесь нет. Удалённые здесь треки повторно не скачиваются.")) {
-                    toggled = Some(enabled);
+            let pending: Vec<String> = peer.proposed.clone().unwrap_or_default();
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                if let Some(permission) = permission_icons(ui, view, Id::unique(("peer-permissions", &peer.id)), &peer.permissions, &pending) {
+                    let base = peer.proposed.clone().unwrap_or_else(|| peer.permissions.clone());
+                    let mut next: Vec<String> = base.into_iter().filter(|item| *item != permission).collect();
+                    let had = peer.permissions.contains(&permission) || pending.contains(&permission);
+                    if !had {
+                        next.push(permission.clone());
+                    }
+                    new_permissions = Some(ordered(&next));
                 }
+                if peer.proposed.is_some() {
+                    widgets::small(ui, view, t("ждёт подтверждения"));
+                }
+            });
+            if let Some(offered) = &peer.offered {
+                ui.add_space(12.0);
+                egui::Frame::new().fill(view.palette.accent_soft()).corner_radius(CornerRadius::same(12)).inner_margin(egui::Margin::symmetric(14, 10)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        widgets::label(ui, t("Предлагает:"), theme::mono(14.0, 600), view.palette.accent);
+                        for permission in pairing::PERMISSIONS.iter().filter(|permission| offered.iter().any(|item| item == *permission)) {
+                            let (rect, _) = ui.allocate_exact_size(vec2(22.0, 22.0), egui::Sense::hover());
+                            widgets::paint_icon(ui, view, pairing::permission_icon(permission), rect.center(), 18.0, view.palette.accent);
+                        }
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.spacing_mut().item_spacing.x = 8.0;
+                            if Button::new(Some("close"), t("Нет")).show(ui, view).clicked() {
+                                reject_offer = true;
+                            }
+                            if Button::new(Some("check"), t("Принять")).accent().show(ui, view).clicked() {
+                                new_permissions = Some(ordered(offered));
+                            }
+                        });
+                    });
+                });
             }
-            let state = &peer.sync_state;
             if state.running {
+                ui.add_space(12.0);
                 let fraction = if state.total > 0 { state.done as f32 / state.total as f32 } else { 0.0 };
                 let template = match state.mode.as_str() {
                     "push" => t("Отправляю «{}» — {} из {}"),
                     "delete" => t("Удаляю «{}» — {} из {}"),
                     _ => t("Скачиваю «{}» — {} из {}"),
                 };
-                widgets::label(ui, &tf(template, &[&state.current, &(state.done + 1).min(state.total), &state.total]), theme::mono(14.0, 500), view.palette.accent);
+                widgets::label(ui, &tf(template, &[&state.current, &(state.done + 1).min(state.total), &state.total]), theme::mono(13.0, 500), view.palette.accent);
                 ui.add_space(6.0);
-                widgets::bar(ui, view, fraction, ui.available_width());
-                ui.add_space(6.0);
-            } else if state.last_sync > 0 {
-                let mut parts = vec![tf("Последняя операция: {}", &[&format_time(state.last_sync)])];
-                if state.downloaded > 0 {
-                    let done = match state.mode.as_str() {
-                        "push" => tn("отправлено {} треков", state.downloaded),
-                        "delete" => tn("удалено {} треков", state.downloaded),
-                        _ => tn("скачано {} треков", state.downloaded),
-                    };
-                    parts.push(done);
-                }
-                widgets::small(ui, view, &parts.join(" · "));
+                let shown = ui.ctx().animate_value_with_time(Id::unique(("sync-bar", &peer.id)), fraction, 0.4);
+                widgets::bar(ui, view, shown, ui.available_width());
             }
-            if let (false, Some(error)) = (state.running, &state.last_error) {
-                let text = if state.errors > 1 { tf("Ошибок: {}. Последняя: {}", &[&state.errors, error]) } else { error.clone() };
-                widgets::label(ui, &text, theme::mono(13.0, 400), DANGER);
+            let error = peer.last_error.clone().or_else(|| if state.running { None } else { state.last_error.clone() });
+            if let (true, Some(error)) = (online, error) {
+                ui.add_space(8.0);
+                widgets::label(ui, &tm(&error), theme::mono(13.0, 400), DANGER);
             }
-            ui.add_space(10.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-                let origin = PeerOrigin { peer_id: peer.id.clone(), peer_name: peer.name.clone(), url: peer.base_url.clone(), auth: String::new() };
-                if Button::new(Some("albums"), t("Библиотека устройства")).enabled(online && peer.can("listen")).show(ui, view).clicked() {
-                    view.actions.push(Action::Open(Route::PeerLibrary(origin)));
-                }
-                if peer.can("download") {
-                    let label = if state.running { t("Синхронизируется…") } else { t("Синхронизировать сейчас") };
-                    if Button::new(Some("download"), label).enabled(online && !state.running).show(ui, view).clicked() {
-                        sync_now = true;
-                    }
-                }
-                let edit_label = if editing { t("Готово") } else { t("Изменить права") };
-                if Button::new(Some("check"), edit_label).show(ui, view).clicked() {
-                    toggle_edit = true;
-                }
-                if confirming {
-                    if Button::new(Some("trash"), t("Да, разорвать пару")).accent().show(ui, view).clicked() {
+            if confirming {
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
+                    widgets::label(ui, t("Разорвать пару?"), theme::mono(14.0, 600), view.palette.text);
+                    if Button::new(Some("unlink"), t("Разорвать")).accent().show(ui, view).clicked() {
                         unpair = true;
                     }
                     if Button::new(Some("close"), t("Отмена")).show(ui, view).clicked() {
                         toggle_confirm = true;
                     }
-                } else if Button::new(Some("trash"), t("Разорвать пару")).show(ui, view).clicked() {
-                    toggle_confirm = true;
-                }
-            });
+                });
+            }
         });
-        if toggle_edit {
-            self.editing = if editing { None } else { Some(peer.id.clone()) };
-        }
         if toggle_confirm {
             self.unpairing = if confirming { None } else { Some(peer.id.clone()) };
         }
-        if let Some(grant) = new_grant {
-            Self::post(&api, format!("/api/pair/devices/{}/grant", encode(&peer.id)), Some(json!({"grant": grant})));
-            self.reload(&ctx, &api, Duration::from_millis(300));
+        if let Some(permissions) = new_permissions {
+            let adds = permissions.iter().any(|item| !peer.permissions.contains(item));
+            Self::post(&api, format!("/api/pair/devices/{}/permissions", encode(&peer.id)), Some(json!({"permissions": permissions})));
+            if adds && peer.offered.is_none() {
+                view.actions.push(Action::Toast(tf("Предложение отправлено — права появятся, когда {} согласится", &[&peer.name])));
+            }
+            self.reload(&ctx, &api, Duration::from_millis(400));
+        }
+        if reject_offer {
+            Self::post(&api, format!("/api/pair/devices/{}/offer/reject", encode(&peer.id)), None);
+            self.reload(&ctx, &api, Duration::from_millis(400));
         }
         if unpair {
             self.unpairing = None;
@@ -431,29 +537,29 @@ impl PeersPage {
         }
         if let Some(enabled) = toggled {
             Self::post(&api, format!("/api/peers/{}/sync?enabled={enabled}", encode(&peer.id)), None);
+            if enabled {
+                Self::post(&api, format!("/api/peers/{}/pull", encode(&peer.id)), None);
+            }
             self.reload(&ctx, &api, Duration::from_millis(500));
-        }
-        if sync_now {
-            Self::post(&api, format!("/api/peers/{}/pull", encode(&peer.id)), None);
-            self.reload(&ctx, &api, Duration::from_millis(800));
         }
     }
 }
 
-fn advance(dialog: &mut OutgoingDialog, ctx: &egui::Context, api: &Api) {
+fn advance(dialog: &mut OutgoingDialog, ctx: &egui::Context, view: &View) {
+    let api = view.api;
     let next = match &mut dialog.stage {
         Stage::Starting(fetch) => match (fetch.get(), fetch.error()) {
             (Some(started), _) => {
                 let status_api = api.clone();
                 Some(Stage::Waiting { started, status: Fetch::spawn(ctx, move || status_api.get("/api/pair/outgoing")), polled: Instant::now() })
             }
-            (None, Some(error)) => Some(Stage::Finished("failed".into(), Some(error))),
+            (None, Some(error)) => Some(Stage::Finished("failed".into(), Some(error), view.time)),
             _ => None,
         },
         Stage::Waiting { started, status, polled } => {
             let current = status.get().and_then(|list| list.pairings.into_iter().find(|item| item.pairing_id == started.pairing_id));
             match current {
-                Some(item) if item.state != "waiting" => Some(Stage::Finished(item.state, item.error)),
+                Some(item) if item.state != "waiting" => Some(Stage::Finished(item.state, item.error, view.time)),
                 _ => {
                     if !status.is_busy() && polled.elapsed() >= Duration::from_millis(1500) {
                         *polled = Instant::now();

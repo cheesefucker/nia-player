@@ -202,7 +202,6 @@ object PeerCatalog {
     fun fetchManifest(peerUrl: String): SyncManifest {
         val manifest = Api.json.decodeFromString<SyncManifest>(readManifest(peerUrl))
         manifestsByPeer[peerUrl] = manifest
-        Pairing.deviceForUrl(peerUrl)?.let { device -> manifest.permissions?.let { Pairing.setReceived(device.id, it) } }
         return manifest
     }
 
@@ -214,10 +213,11 @@ object PeerCatalog {
     fun peerByUrl(peerUrl: String): ServerDiscovery.FoundPeer? = peers.toList().firstOrNull { it.url.trimEnd('/') == peerUrl.trimEnd('/') }
 
     private fun fetchAlbums(peer: ServerDiscovery.FoundPeer): List<PeerAlbum> {
+        Pairing.syncPermissions(peer.id)
+        check(Pairing.device(peer.id)?.receives("listen") == true) { "the device does not allow listening to its library" }
         val text = readManifest(peer.url)
         val manifest = Api.json.decodeFromString<SyncManifest>(text)
         manifestsByPeer[peer.url] = manifest
-        manifest.permissions?.let { Pairing.setReceived(peer.id, it) }
         val root = JSONObject(text)
         val stats = HashMap<Long, DoubleArray>()
         val tracks = root.optJSONArray("tracks") ?: org.json.JSONArray()

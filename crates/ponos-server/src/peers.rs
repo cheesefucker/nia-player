@@ -26,12 +26,12 @@ pub struct Peer {
     pub track_count: u64,
     pub album_count: u64,
     pub last_error: Option<String>,
-    pub received: Vec<String>,
+    pub permissions: Vec<String>,
 }
 
 impl Peer {
     pub fn can(&self, permission: &str) -> bool {
-        self.received.iter().any(|item| item == permission)
+        self.permissions.iter().any(|item| item == permission)
     }
 
     pub fn token(&self) -> String {
@@ -99,7 +99,8 @@ fn device_json(device: &PairedDevice, online: &[Peer], current: u64) -> Value {
     let peer = online.iter().find(|peer| peer.id == device.id && current.saturating_sub(peer.last_seen) <= PEER_TIMEOUT_SECS);
     let mut value = device.public_json();
     let map = value.as_object_mut().expect("object");
-    map.insert("online".into(), json!(peer.is_some_and(|peer| peer.manifest.is_some())));
+    map.insert("online".into(), json!(peer.is_some()));
+    map.insert("library".into(), json!(peer.is_some_and(|peer| peer.manifest.is_some())));
     map.insert("reachable".into(), json!(peer.is_some()));
     map.insert("base_url".into(), json!(peer.map(|peer| peer.base_url.clone()).unwrap_or_else(|| device.url.clone())));
     map.insert("track_count".into(), json!(peer.map(|peer| peer.track_count).unwrap_or(0)));
@@ -258,10 +259,6 @@ pub fn fetch_manifest(base_url: &str, peer_id: &str) -> Result<Value, String> {
     response.json().map_err(|error| error.to_string())
 }
 
-fn received_from(manifest: &Value) -> Option<Vec<String>> {
-    manifest.get("permissions").and_then(Value::as_array).map(|items| items.iter().filter_map(Value::as_str).map(str::to_string).collect())
-}
-
 fn probe(device: &PairedDevice, base_url: &str, name: &str, force: bool) {
     let current = now();
     let previous = known(&device.id).filter(|peer| peer.base_url == base_url && peer.manifest.is_some());
@@ -270,11 +267,15 @@ fn probe(device: &PairedDevice, base_url: &str, name: &str, force: bool) {
         upsert(Peer { last_seen: current, ..previous });
         return;
     }
-    let received_before = device.received.clone();
-    match fetch_manifest(base_url, &device.id) {
+    let synced = pairing::sync_permissions(&device.id);
+    let permissions = pairing::device(&device.id).map(|stored| stored.permissions).unwrap_or_default();
+    let fetched = match synced {
+        Err(error) => Err(error),
+        Ok(()) if !permissions.iter().any(|item| item == "listen") => Err("the device does not allow listening to its library".to_string()),
+        Ok(()) => fetch_manifest(base_url, &device.id),
+    };
+    match fetched {
         Ok(manifest) => {
-            let received = received_from(&manifest).unwrap_or(received_before);
-            pairing::set_received(&device.id, received.clone());
             let track_count = manifest
                 .get("tracks")
                 .and_then(Value::as_array)
@@ -295,7 +296,7 @@ fn probe(device: &PairedDevice, base_url: &str, name: &str, force: bool) {
                 track_count,
                 album_count,
                 last_error: None,
-                received,
+                permissions,
             });
         }
         Err(error) => {
@@ -310,7 +311,7 @@ fn probe(device: &PairedDevice, base_url: &str, name: &str, force: bool) {
                 track_count: 0,
                 album_count: 0,
                 last_error: Some(error),
-                received: received_before,
+                permissions,
             });
         }
     }

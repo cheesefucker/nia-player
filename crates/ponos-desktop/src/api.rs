@@ -190,15 +190,16 @@ pub struct PeerInfo {
     pub sync: bool,
     pub sync_state: PeerSyncState,
     pub online: bool,
-    pub reachable: bool,
-    pub granted: Vec<String>,
-    pub received: Vec<String>,
+    pub library: bool,
+    pub permissions: Vec<String>,
+    pub proposed: Option<Vec<String>>,
+    pub offered: Option<Vec<String>>,
     pub paired_at: i64,
 }
 
 impl PeerInfo {
     pub fn can(&self, permission: &str) -> bool {
-        self.received.iter().any(|item| item == permission)
+        self.permissions.iter().any(|item| item == permission)
     }
 }
 
@@ -228,6 +229,16 @@ pub struct PairingRequest {
 #[serde(default)]
 pub struct PendingPairings {
     pub requests: Vec<PairingRequest>,
+    pub changes: Vec<PermissionChange>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct PermissionChange {
+    pub id: String,
+    pub name: String,
+    pub offered: Vec<String>,
+    pub permissions: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

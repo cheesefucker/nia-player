@@ -18,7 +18,7 @@ const KEEP_TEXTURES: usize = 600;
 const DISPLAY_FONT: &[u8] = include_bytes!("../assets/fonts/Unbounded.ttf");
 const LOGO: &str = include_str!("../assets/logo.svg");
 
-const ICONS: [(&str, &str); 29] = [
+const ICONS: [(&str, &str); 36] = [
     ("play", "M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"),
     ("pause", "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"),
     ("next", "M6 5.5v13l9-6.5zM16 5h2.5v14H16z"),
@@ -54,6 +54,13 @@ const ICONS: [(&str, &str); 29] = [
     ("forward", "M9 6l6 6-6 6"),
     ("more", "M5 12h.01M12 12h.01M19 12h.01"),
     ("grip", "M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"),
+    ("headphones", "M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H5a1 1 0 0 1-1-1zM20 15h-3v5h2a1 1 0 0 0 1-1z"),
+    ("upload", "M12 20V9M7 14l5-5 5 5M5 4h14"),
+    ("peer", "M3 5h12v8H3zM7 17h4M9 13v4M16 8h5v12h-5M18.5 17h.01"),
+    ("sync", "M20 7a8 8 0 0 0-14.3-2.3L4 7M4 3v4h4M4 17a8 8 0 0 0 14.3 2.3L20 17M20 21v-4h-4"),
+    ("unlink", "M15 5.6l.7-.7a4 4 0 0 1 5.6 5.6l-.7.7M9 18.4l-.7.7a4 4 0 0 1-5.6-5.6l.7-.7M4 4l16 16"),
+    ("wifi", "M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"),
+    ("link", "M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"),
 ];
 const FILLED: [&str; 4] = ["play", "pause", "next", "prev"];
 

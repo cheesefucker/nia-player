@@ -184,6 +184,7 @@ class PeerServer(private val context: Context) {
             get && path.startsWith("/api/sync/album/") && path.endsWith("/cover") -> "listen"
             get && path.startsWith("/api/sync/track/") && path.endsWith("/file") -> if (request.query["download"] == "1") "download" else "listen"
             post && path == "/api/pair/remove" -> ""
+            (get || post) && path == "/api/pair/permissions" -> ""
             post && path.startsWith("/api/peer/upload") -> "upload"
             post && path.startsWith("/api/sync/delete/track/") -> "delete"
             else -> null
@@ -244,6 +245,26 @@ class PeerServer(private val context: Context) {
                     handleAlbumCover(sock, id)
                 } else {
                     sendSimple(out, 404, "Not Found")
+                }
+            }
+            path == "/api/pair/permissions" && request.method == "GET" -> {
+                val device = caller?.let { Pairing.device(it.id) }
+                if (device == null) {
+                    sendJson(out, 400, JSONObject().put("detail", "only a paired device can read shared permissions").toString())
+                } else {
+                    sendJson(out, 200, JSONObject().put("permissions", JSONArray(device.permissions)).put("proposed", device.proposed?.let { JSONArray(it) }).toString())
+                }
+            }
+            path == "/api/pair/permissions" && request.method == "POST" -> {
+                val device = caller
+                if (device == null) {
+                    sendJson(out, 400, JSONObject().put("detail", "only a paired device can change shared permissions").toString())
+                } else {
+                    val body = runCatching { JSONObject(String(request.readBody(16 * 1024), Charsets.UTF_8)) }.getOrDefault(JSONObject())
+                    val list = body.optJSONArray("permissions")
+                    val permissions = if (list == null) emptyList() else (0 until list.length()).map { list.optString(it) }
+                    val applied = Pairing.applyRemote(device.id, permissions)
+                    sendJson(out, 200, JSONObject().put("state", if (applied) "applied" else "pending").toString())
                 }
             }
             path == "/api/pair/remove" && request.method == "POST" -> {
@@ -501,7 +522,7 @@ class PeerServer(private val context: Context) {
             put("schema", 1)
             put("peer_id", AppSettings.deviceId)
             put("name", Pairing.ownName())
-            put("permissions", JSONArray(caller?.granted ?: Pairing.PERMISSIONS))
+            put("permissions", JSONArray(caller?.permissions ?: Pairing.PERMISSIONS))
             put("music_dir", musicDir)
             put("generated_at", System.currentTimeMillis() / 1000.0)
             put("stats", statsRow)

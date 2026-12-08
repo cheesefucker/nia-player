@@ -55,12 +55,13 @@ object Pairing {
         val name: String,
         val url: String,
         val secret: String,
-        val granted: List<String>,
-        val received: List<String>,
+        val permissions: List<String>,
         val pairedAt: Long,
+        val proposed: List<String>? = null,
+        val offered: List<String>? = null,
     ) {
-        fun grants(permission: String): Boolean = permission in granted
-        fun receives(permission: String): Boolean = permission in received
+        fun grants(permission: String): Boolean = permission in permissions
+        fun receives(permission: String): Boolean = permission in permissions
     }
 
     data class Incoming(
@@ -116,9 +117,14 @@ object Pairing {
                 name = item.optString("name"),
                 url = item.optString("url"),
                 secret = item.optString("secret"),
-                granted = strings(item.optJSONArray("granted")),
-                received = strings(item.optJSONArray("received")),
+                permissions = if (item.has("permissions")) {
+                    clean(strings(item.optJSONArray("permissions")))
+                } else {
+                    intersect(strings(item.optJSONArray("granted")), strings(item.optJSONArray("received")))
+                },
                 pairedAt = item.optLong("paired_at"),
+                proposed = item.optJSONArray("proposed")?.let { clean(strings(it)) },
+                offered = item.optJSONArray("offered")?.let { clean(strings(it)) },
             )
             if (device.id.isNotEmpty() && device.secret.isNotEmpty()) {
                 devices[device.id] = device
@@ -146,8 +152,9 @@ object Pairing {
                     .put("name", device.name)
                     .put("url", device.url)
                     .put("secret", device.secret)
-                    .put("granted", JSONArray(device.granted))
-                    .put("received", JSONArray(device.received))
+                    .put("permissions", JSONArray(device.permissions))
+                    .put("proposed", device.proposed?.let { JSONArray(it) })
+                    .put("offered", device.offered?.let { JSONArray(it) })
                     .put("paired_at", device.pairedAt),
             )
         }
@@ -177,20 +184,115 @@ object Pairing {
         save()
     }
 
-    fun setReceived(id: String, received: List<String>) {
-        val device = devices[id] ?: return
-        val cleaned = clean(received)
-        if (device.received == cleaned) {
-            return
+    fun intersect(left: Collection<String>, right: Collection<String>): List<String> = clean(left.filter { it in right })
+
+    private fun union(left: Collection<String>, right: Collection<String>): List<String> = clean(left + right)
+
+    private fun subset(part: Collection<String>, whole: Collection<String>): Boolean = whole.containsAll(part)
+
+    /** Устройства, которые предлагают расширить общие права и ждут решения. */
+    fun offers(): List<Device> = devices().filter { it.offered != null }
+
+    private fun update(id: String, change: (Device) -> Device): Device? {
+        val device = devices[id] ?: return null
+        val next = change(device)
+        if (next != device) {
+            devices[id] = next
+            save()
         }
-        devices[id] = device.copy(received = cleaned)
-        save()
+        return next
     }
 
-    fun setGrant(id: String, grant: List<String>) {
+    /**
+     * Права, присланные спаренным устройством: сужение и согласие на наше предложение применяются сразу,
+     * расширение сверх общих прав ждёт решения пользователя.
+     */
+    fun applyRemote(id: String, permissions: List<String>): Boolean {
+        val wanted = clean(permissions)
+        var applied = false
+        update(id) { device ->
+            val agreed = device.proposed?.let { subset(wanted, union(it, device.permissions)) } == true
+            if (agreed || subset(wanted, device.permissions)) {
+                applied = true
+                device.copy(permissions = wanted, proposed = null, offered = null)
+            } else {
+                device.copy(permissions = intersect(device.permissions, wanted), offered = wanted)
+            }
+        }
+        return applied
+    }
+
+    /**
+     * Изменение прав на этом телефоне: отзыв действует сразу на обе стороны,
+     * новые права уходят второму устройству предложением.
+     */
+    fun changePermissions(id: String, permissions: List<String>) {
+        val wanted = clean(permissions)
+        val device = update(id) { device ->
+            val acceptsOffer = device.offered?.let { subset(wanted, union(it, device.permissions)) } == true
+            if (acceptsOffer || subset(wanted, device.permissions)) {
+                device.copy(permissions = wanted, proposed = null, offered = null)
+            } else {
+                device.copy(permissions = intersect(device.permissions, wanted), proposed = wanted)
+            }
+        } ?: return
+        scope.launch { notify(device, wanted) }
+    }
+
+    fun rejectOffer(id: String) {
+        val device = update(id) { it.copy(offered = null) } ?: return
+        changePermissions(id, device.permissions)
+    }
+
+    private fun notify(device: Device, permissions: List<String>) {
+        val answer = runCatching {
+            val request = Request.Builder()
+                .url("${device.url.trimEnd('/')}/api/pair/permissions")
+                .header(AUTH_HEADER, token(device))
+                .post(JSONObject().put("permissions", JSONArray(permissions)).toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(request).execute().use { response ->
+                check(response.isSuccessful) { "HTTP ${response.code}" }
+                JSONObject(response.body?.string().orEmpty())
+            }
+        }.getOrNull() ?: return
+        if (answer.optString("state") == "applied") {
+            update(device.id) { stored -> if (stored.proposed == permissions) stored.copy(permissions = permissions, proposed = null) else stored }
+        }
+    }
+
+    /** Сверка с тем, что о паре знает второе устройство: догоняет пропущенные отзывы, согласия и предложения. */
+    fun syncPermissions(id: String) {
         val device = devices[id] ?: return
-        devices[id] = device.copy(granted = clean(grant))
-        save()
+        val answer = runCatching {
+            val request = Request.Builder().url("${device.url.trimEnd('/')}/api/pair/permissions").header(AUTH_HEADER, token(device)).get().build()
+            client.newCall(request).execute().use { response ->
+                if (response.code == 401) {
+                    throw IllegalStateException("the device does not recognize this pairing; remove it and pair again")
+                }
+                if (!response.isSuccessful) null else JSONObject(response.body?.string().orEmpty())
+            }
+        }.getOrElse { if (it is IllegalStateException) throw it else null } ?: return
+        if (!answer.has("permissions")) {
+            return
+        }
+        val remote = clean(strings(answer.optJSONArray("permissions")))
+        val remoteProposed = answer.optJSONArray("proposed")?.let { clean(strings(it)) }
+        var pushBack: Device? = null
+        update(id) { current ->
+            var next = current
+            if (remote != current.permissions) {
+                val agreed = current.proposed?.let { subset(remote, union(it, current.permissions)) } == true
+                if (agreed || subset(remote, current.permissions)) {
+                    next = next.copy(permissions = remote, proposed = null)
+                } else {
+                    pushBack = current
+                }
+            }
+            val offered = remoteProposed?.takeIf { !subset(it, next.permissions) }
+            next.copy(offered = offered)
+        }
+        pushBack?.let { notify(it, it.permissions) }
     }
 
     fun forget(id: String) {
@@ -385,11 +487,11 @@ object Pairing {
 
     fun accept(requestId: String, grant: List<String>) {
         val entry = incoming[requestId] ?: return
-        val cleaned = clean(grant)
+        val cleaned = intersect(grant, entry.offered)
         entry.grant = cleaned
         entry.proof = proof(entry.secret, entry.requestId, cleaned)
         entry.state = "accepted"
-        devices[entry.id] = Device(entry.id, entry.name, entry.url, hex(entry.secret), cleaned, entry.offered, System.currentTimeMillis())
+        devices[entry.id] = Device(entry.id, entry.name, entry.url, hex(entry.secret), cleaned, System.currentTimeMillis())
         save()
         scope.launch { PeerCatalog.refresh(force = true) }
     }
@@ -469,11 +571,11 @@ object Pairing {
             when (status.optString("state")) {
                 "accepted" -> {
                     val received = strings(status.optJSONArray("grant"))
-                    if (proof(secret, requestId, received) != status.optString("proof")) {
+                    if (proof(secret, requestId, received) != status.optString("proof") || !subset(received, grant)) {
                         finish(state, "failed", "verification failed")
                         return
                     }
-                    devices[peerId] = Device(peerId, state.name, state.url, hex(secret), grant, clean(received), System.currentTimeMillis())
+                    devices[peerId] = Device(peerId, state.name, state.url, hex(secret), clean(received), System.currentTimeMillis())
                     save()
                     finish(state, "accepted")
                     PeerCatalog.refresh(force = true)

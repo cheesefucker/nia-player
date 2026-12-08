@@ -292,8 +292,6 @@ Soulseek отключён		Soulseek disconnected	Soulseek desconectado	Soulseek 
 потребуется перезапуск		restart required	requiere reiniciar	кайра иштетүү керек
 сервер недоступен		server unavailable	servidor no disponible	сервер жеткиликсиз
 сканирую…		scanning…	escaneando…	сканерлеп жатам…
-Синхронизация		Sync	Sincronización	Шайкештирүү
-(нет Wi-Fi)		(no Wi-Fi)	(sin Wi-Fi)	(Wi-Fi жок)
 Библиотека телефона		Phone library	Biblioteca del teléfono	Телефондун китепканасы
 Музыка берётся из папки Music прямо на месте, без копирования. Новые файлы добавляются при запуске приложения.		Music is read in place from the Music folder, without copying. New files are added when the app starts.	La música se lee directamente de la carpeta Music, sin copiarla. Los archivos nuevos se añaden al abrir la app.	Музыка Music папкасынан көчүрүлбөй түз окулат. Жаңы файлдар колдонмо ачылганда кошулат.
 Чтобы читать .cue (альбомы одним файлом) и обложки из папок, дай приложению доступ ко всем файлам.		To read .cue (single-file albums) and folder covers, give the app access to all files.	Para leer .cue (álbumes en un solo archivo) y portadas de carpetas, da a la app acceso a todos los archivos.	.cue (бир файлдагы альбомдор) жана папкалардагы мукабаларды окуу үчүн колдонмого бардык файлдарга уруксат бер.
@@ -450,17 +448,11 @@ ponos установлен пакетом или собран из исходн�
 Скачать на этот компьютер		Download to this computer	Descargar en este ordenador	Бул компьютерге жүктөө
 YouTube: {}		YouTube: {}	YouTube: {}	YouTube: {}
 С устройства «{}»		From “{}”	Desde «{}»	«{}» түзмөгүнөн
-Найти устройства		Find devices	Buscar dispositivos	Түзмөктөрдү табуу
 Без имени		Unnamed	Sin nombre	Аты жок
-Это устройство		This device	Este dispositivo	Бул түзмөк
-{} альбомов	{} альбом|{} альбома|{} альбомов	{} album|{} albums	{} álbum|{} álbumes	{} альбом
-Скачивать на этот компьютер треки этого устройства, которых здесь нет. Удалённые здесь треки повторно не скачиваются.		Download this device's tracks that are missing here to this computer. Tracks deleted here are not downloaded again.	Descargar en este ordenador las canciones de este dispositivo que faltan aquí. Las canciones eliminadas aquí no se vuelven a descargar.	Бул түзмөктүн бул жерде жок тректерин компьютерге жүктөө. Бул жерден өчүрүлгөн тректер кайра жүктөлбөйт.
 Скачиваю «{}» — {} из {}		Downloading “{}” — {} of {}	Descargando «{}»: {} de {}	«{}» жүктөлүүдө — {} / {}
 скачано {} треков	скачан {} трек|скачано {} трека|скачано {} треков	{} track downloaded|{} tracks downloaded	{} canción descargada|{} canciones descargadas	{} трек жүктөлдү
-Ошибок: {}. Последняя: {}		Errors: {}. Last: {}	Errores: {}. Último: {}	Каталар: {}. Акыркысы: {}
 Библиотека устройства		Device library	Biblioteca del dispositivo	Түзмөктүн китепканасы
 Синхронизируется…		Syncing…	Sincronizando…	Шайкештирилүүдө…
-Синхронизировать сейчас		Sync now	Sincronizar ahora	Азыр шайкештирүү
 Скачивание запущено		Download started	Descarga iniciada	Жүктөө башталды
 Скачать всё на этот компьютер		Download everything to this computer	Descargar todo en este ordenador	Баарын бул компьютерге жүктөө
 Недостающие треки скачиваются — прогресс на странице «Устройства».		Missing tracks are downloading — see progress on the Devices page.	Se están descargando las canciones que faltan: el progreso está en la página «Dispositivos».	Жетишпеген тректер жүктөлүүдө — прогресс «Түзмөктөр» барагында.
@@ -468,69 +460,86 @@ YouTube: {}		YouTube: {}	YouTube: {}	YouTube: {}
 Загружаю библиотеку устройства…		Loading the device library…	Cargando la biblioteca del dispositivo…	Түзмөктүн китепканасы жүктөлүүдө…
 На устройстве нет альбомов		The device has no albums	El dispositivo no tiene álbumes	Түзмөктө альбомдор жок
 Фильтр по альбомам и артистам		Filter albums and artists	Filtrar álbumes y artistas	Альбомдор жана аткаруучулар боюнча чыпка
-Скачивать на телефон треки этого устройства, которых здесь нет. Удалённые на телефоне треки повторно не скачиваются.		Download this device's tracks that are missing here to the phone. Tracks deleted on the phone are not downloaded again.	Descargar en el teléfono las canciones de este dispositivo que faltan aquí. Las canciones eliminadas en el teléfono no se vuelven a descargar.	Бул түзмөктүн бул жерде жок тректерин телефонго жүктөө. Телефондон өчүрүлгөн тректер кайра жүктөлбөйт.
 Скачать всё на телефон		Download everything to the phone	Descargar todo en el teléfono	Баарын телефонго жүктөө
 Сеть устройств, общая библиотека и синхронизация		Device network, shared library and sync	Red de dispositivos, biblioteca común y sincronización	Түзмөктөр тармагы, жалпы китепкана жана шайкештирүү
-Адрес устройства, например 192.168.1.20:8765		Device address, e.g. 192.168.1.20:8765	Dirección del dispositivo, p. ej. 192.168.1.20:8765	Түзмөктүн дареги, мисалы 192.168.1.20:8765
 Альбом отправляется на {} — прогресс на странице «Устройства».		Sending the album to {} — progress is on the Devices page.	Enviando el álbum a {}: el progreso está en la página «Dispositivos».	Альбом {} түзмөгүнө жөнөтүлүүдө — жүрүшү «Түзмөктөр» бетинде.
 Альбом удаляется с устройства {}		Deleting the album from {}	Eliminando el álbum de {}	Альбом {} түзмөгүнөн өчүрүлүүдө
 был в сети {}		last seen {}	visto por última vez {}	акыркы жолу тармакта: {}
 Видеть и слушать библиотеку		See and play the library	Ver y escuchar la biblioteca	Китепкананы көрүү жана угуу
 в сети		online	en línea	тармакта
-Вы разрешаете: {}		You allow: {}	Permites: {}	Сиз уруксат бересиз: {}
-Готово: {} спарено.		Done: {} is paired.	Listo: {} está emparejado.	Даяр: {} жупташтырылды.
-Да, разорвать пару		Yes, unpair	Sí, desemparejar	Ооба, жупту үзүү
 Добавлять треки		Add tracks	Añadir canciones	Тректерди кошуу
-Запрос истёк — на другом устройстве его не подтвердили.		The request expired — it was not confirmed on the other device.	La solicitud caducó: no se confirmó en el otro dispositivo.	Сурамдын мөөнөтү бүттү — башка түзмөктө ал ырасталган жок.
 Запрос на спаривание		Pairing request	Solicitud de emparejamiento	Жупташтыруу сурамы
-Запрос отклонён на другом устройстве.		The request was declined on the other device.	La solicitud fue rechazada en el otro dispositivo.	Сурам башка түзмөктө четке кагылды.
 Запрос от {} отклонён		Request from {} declined	Solicitud de {} rechazada	{} түзмөгүнөн келген сурам четке кагылды
-Изменить права		Edit permissions	Editar permisos	Укуктарды өзгөртүү
 Ищу устройства в сети…		Looking for devices on the network…	Buscando dispositivos en la red…	Тармактан түзмөктөрдү издеп жатам…
-Код сверки должен совпадать на обоих устройствах:		The verification code must match on both devices:	El código de verificación debe coincidir en ambos dispositivos:	Текшерүү коду эки түзмөктө тең бирдей болушу керек:
-Любое устройство в локальной сети получит полный доступ без подтверждения — это нужно для веб-интерфейса и приложений, подключённых к этому компьютеру как к серверу. Не включайте в чужих сетях.		Any device on the local network gets full access without confirmation — needed for the web interface and apps that use this computer as a server. Don't turn this on in networks you don't trust.	Cualquier dispositivo de la red local tendrá acceso completo sin confirmación; es necesario para la interfaz web y las apps que usan este ordenador como servidor. No lo actives en redes ajenas.	Жергиликтүү тармактагы каалаган түзмөк ырастоосуз толук мүмкүнчүлүк алат — бул веб-интерфейс жана бул компьютерди сервер катары колдонгон колдонмолор үчүн керек. Бөтөн тармактарда күйгүзбөңүз.
-На другом устройстве появится окно с кодом сверки — там решат, какие права дать вам.		A window with a verification code will appear on the other device — it decides which permissions to give you.	En el otro dispositivo aparecerá una ventana con un código de verificación; allí se decidirá qué permisos darte.	Башка түзмөктө текшерүү коду бар терезе чыгат — ал жерде сизге кандай укук берүүнү чечишет.
 не в сети		offline	sin conexión	тармакта эмес
 Нет устройств в сети, которые разрешили добавлять треки.		No online devices allow adding tracks.	No hay dispositivos en línea que permitan añadir canciones.	Тректерди кошууга уруксат берген тармактагы түзмөк жок.
-Не удалось спарить устройства.		Could not pair the devices.	No se pudieron emparejar los dispositivos.	Түзмөктөрдү жупташтыруу мүмкүн болгон жок.
-ничего		nothing	nada	эч нерсе
-Новых устройств в сети не найдено. На другом устройстве должен быть запущен ponos с включённым участием в сети.		No new devices found on the network. The other device must be running ponos with the device network turned on.	No se encontraron dispositivos nuevos en la red. El otro dispositivo debe tener ponos abierto con la red de dispositivos activada.	Тармактан жаңы түзмөк табылган жок. Башка түзмөктө ponos түзмөктөр тармагы күйгүзүлгөн абалда иштеши керек.
-Новых устройств в сети не найдено. На другом устройстве должен быть запущен ponos с включённым участием в сети. Сеть: {}		No new devices found on the network. The other device must be running ponos with the device network turned on. Network: {}	No se encontraron dispositivos nuevos en la red. El otro dispositivo debe tener ponos abierto con la red de dispositivos activada. Red: {}	Тармактан жаңы түзмөк табылган жок. Башка түзмөктө ponos түзмөктөр тармагы күйгүзүлгөн абалда иштеши керек. Тармак: {}
 Отклонить		Decline	Rechazar	Четке кагуу
-Открытый доступ без спаривания		Open access without pairing	Acceso abierto sin emparejar	Жупташтыруусуз ачык мүмкүнчүлүк
 Отправить запрос		Send request	Enviar solicitud	Сурам жөнөтүү
 Отправить на устройство		Send to device	Enviar al dispositivo	Түзмөккө жөнөтүү
 отправлено {} треков	отправлен {} трек|отправлено {} трека|отправлено {} треков	{} track sent|{} tracks sent	{} canción enviada|{} canciones enviadas	{} трек жөнөтүлдү
-Отправляю запрос…		Sending request…	Enviando solicitud…	Сурам жөнөтүлүүдө…
 Отправляю «{}» — {} из {}		Sending “{}” — {} of {}	Enviando «{}»: {} de {}	«{}» жөнөтүлүүдө — {}/{}
 Пара с {} разорвана		Unpaired from {}	Desemparejado de {}	{} менен жуп үзүлдү
 Подключить по адресу		Connect by address	Conectar por dirección	Дарек боюнча туташтыруу
-Подтвердите запрос на другом устройстве и сверьте код. Окно закроется само.		Confirm the request on the other device and compare the code. This window closes by itself.	Confirma la solicitud en el otro dispositivo y compara el código. Esta ventana se cerrará sola.	Башка түзмөктө сурамды ырастап, кодду салыштырыңыз. Терезе өзү жабылат.
-Подтвердить		Confirm	Confirmar	Ырастоо
-Пока нет спаренных устройств. Нажмите «Найти устройства», чтобы подключить своё устройство или устройство друга.		No paired devices yet. Press “Find devices” to connect your own device or a friend's.	Aún no hay dispositivos emparejados. Pulsa «Buscar dispositivos» para conectar tu dispositivo o el de un amigo.	Азырынча жупташкан түзмөк жок. Өз түзмөгүңүздү же досуңуздун түзмөгүн туташтыруу үчүн «Түзмөктөрдү табуу» баскычын басыңыз.
-Последняя операция: {}		Last operation: {}	Última operación: {}	Акыркы аракет: {}
 Разорвать пару		Unpair	Desemparejar	Жупту үзүү
-Разрешить этому устройству:		Allow this device to:	Permitir a este dispositivo:	Бул түзмөккө уруксат берүү:
 Рядом		Nearby	Cerca	Жакын жерде
-Сеть устройств выключена. Включите участие в сети выше, чтобы спариваться с другими устройствами.		The device network is off. Turn on the device network above to pair with other devices.	La red de dispositivos está desactivada. Actívala arriba para emparejarte con otros dispositivos.	Түзмөктөр тармагы өчүк. Башка түзмөктөр менен жупташуу үчүн жогорудан тармакка катышууну күйгүзүңүз.
 Скачивать треки		Download tracks	Descargar canciones	Тректерди жүктөө
-Спаренные устройства		Paired devices	Dispositivos emparejados	Жупташкан түзмөктөр
-Спаренные устройства объединяются в общую сеть: их библиотеки видны в поиске и альбомах, треки играют напрямую, а синхронизация копирует недостающие треки к себе. Спаривать можно и свои устройства, и устройства друзей — каждому выдаются свои права.		Paired devices form one network: their libraries show up in search and albums, their tracks play directly, and sync copies missing tracks over. You can pair your own devices and friends' devices — each gets its own permissions.	Los dispositivos emparejados forman una red común: sus bibliotecas aparecen en la búsqueda y los álbumes, sus canciones se reproducen directamente y la sincronización copia las que faltan. Puedes emparejar tus dispositivos y los de tus amigos: cada uno recibe sus propios permisos.	Жупташкан түзмөктөр жалпы тармакка бириктирилет: алардын китепканалары издөөдө жана альбомдордо көрүнөт, тректери түз ойнотулат, ал эми шайкештирүү жетишпеген тректерди көчүрөт. Өз түзмөктөрүңүздү да, досторуңуздун түзмөктөрүн да жупташтырсаңыз болот — ар бирине өз укуктары берилет.
-Спаривание		Pairing	Emparejamiento	Жупташтыруу
-{} · старая версия ponos — обновите, чтобы спарить		{} · old version of ponos — update it to pair	{} · versión antigua de ponos: actualízala para emparejar	{} · ponos'тун эски версиясы — жупташтыруу үчүн жаңыртыңыз
-Телефон виден в локальной сети и может спариваться с другими устройствами. Без спаривания к библиотеке никто не получит доступ.		The phone is visible on the local network and can pair with other devices. Nobody gets access to the library without pairing.	El teléfono es visible en la red local y puede emparejarse con otros dispositivos. Nadie accede a la biblioteca sin emparejarse.	Телефон жергиликтүү тармакта көрүнөт жана башка түзмөктөр менен жупташа алат. Жупташпай туруп китепканага эч ким кире албайт.
 удалено {} треков	удалён {} трек|удалено {} трека|удалено {} треков	{} track deleted|{} tracks deleted	{} canción eliminada|{} canciones eliminadas	{} трек өчүрүлдү
 Удалить альбом с устройства {} вместе с файлами? Это нельзя отменить.		Delete the album from {} together with its files? This can't be undone.	¿Eliminar el álbum de {} junto con sus archivos? No se puede deshacer.	Альбомду {} түзмөгүнөн файлдары менен кошо өчүрөсүзбү? Муну артка кайтаруу мүмкүн эмес.
 Удалить с устройства		Delete from device	Eliminar del dispositivo	Түзмөктөн өчүрүү
 Удалять треки		Delete tracks	Eliminar canciones	Тректерди өчүрүү
 Удаляю «{}» — {} из {}		Deleting “{}” — {} of {}	Eliminando «{}»: {} de {}	«{}» өчүрүлүүдө — {}/{}
-Устройство разрешает вам: {}		The device allows you: {}	El dispositivo te permite: {}	Түзмөк сизге уруксат берет: {}
 Устройство {} спарено		Device {} paired	Dispositivo {} emparejado	{} түзмөгү жупташтырылды
 Участвовать в сети устройств		Join the device network	Participar en la red de dispositivos	Түзмөктөр тармагына катышуу
-Этот компьютер виден в локальной сети и может спариваться с другими устройствами. Без спаривания к библиотеке никто не получит доступ.		This computer is visible on the local network and can pair with other devices. Nobody gets access to the library without pairing.	Este ordenador es visible en la red local y puede emparejarse con otros dispositivos. Nadie accede a la biblioteca sin emparejarse.	Бул компьютер жергиликтүү тармакта көрүнөт жана башка түзмөктөр менен жупташа алат. Жупташпай туруп китепканага эч ким кире албайт.
-Это устройство уже спарено — подтверждение заменит прежнюю пару.		This device is already paired — confirming replaces the old pairing.	Este dispositivo ya está emparejado: al confirmar se sustituirá el emparejamiento anterior.	Бул түзмөк мурунтан эле жупташкан — ырастоо мурунку жупту алмаштырат.
 Сейчас: {}		Now: {}	Ahora: {}	Азыр: {}
 {} треков удалятся с устройства насовсем.	{} трек удалится с устройства насовсем.|{} трека удалятся с устройства насовсем.|{} треков удалятся с устройства насовсем.	{} track will be deleted from the device for good.|{} tracks will be deleted from the device for good.	{} canción se borrará del dispositivo para siempre.|{} canciones se borrarán del dispositivo para siempre.	{} трек түзмөктөн биротоло өчүрүлөт.
 Библиотека пустая. Положи музыку в папку Music, скачай через поиск или с другого устройства.		The library is empty. Put music into the Music folder, download it via search or from another device.	La biblioteca está vacía. Pon música en la carpeta Music, descárgala con la búsqueda o desde otro dispositivo.	Китепкана бош. Музыканы Music папкасына сал, издөө аркылуу же башка түзмөктөн жүктө.
 Внешний вид, обновления, библиотека, Soulseek		Appearance, updates, library, Soulseek	Aspecto, actualizaciones, biblioteca, Soulseek	Көрүнүш, жаңыртуулар, китепкана, Soulseek
 Поиск и загрузка из Soulseek идут прямо с телефона под своим ником. Ник придуман автоматически, аккаунт создаётся при первом входе — можно задать свой.		Soulseek search and downloads run right on the phone under its own nickname. The nickname is generated automatically and the account is created on first login — you can set your own.	La búsqueda y descarga de Soulseek se hacen directamente desde el teléfono con su propio apodo. El apodo se genera automáticamente y la cuenta se crea al primer inicio de sesión; puedes poner el tuyo.	Soulseek издөө жана жүктөө түз телефондон өз ник менен иштейт. Ник автоматтык түрдө түзүлөт, аккаунт биринчи киргенде ачылат — өзүңдүкүн койсоң болот.
+Мои устройства		My devices	Mis dispositivos	Менин түзмөктөрүм
+Пока ни одного устройства		No devices yet	Aún no hay dispositivos	Азырынча түзмөк жок
+Найдите телефон или компьютер рядом и подключите его		Find a phone or computer nearby and connect it	Busca un teléfono o un ordenador cerca y conéctalo	Жакын жердеги телефонду же компьютерди таап, туташтыр
+виден в сети · {}:{}		visible on the network · {}:{}	visible en la red · {}:{}	тармакта көрүнөт · {}:{}
+виден в сети		visible on the network	visible en la red	тармакта көрүнөт
+скрыт от других устройств		hidden from other devices	oculto para otros dispositivos	башка түзмөктөрдөн жашырылган
+Применится после перезапуска		Applies after a restart	Se aplicará tras reiniciar	Кайра иштеткенден кийин колдонулат
+Скрыть дополнительное		Hide advanced	Ocultar opciones avanzadas	Кошумчаны жашыруу
+Дополнительно		Advanced	Avanzado	Кошумча
+Открытый доступ		Open access	Acceso abierto	Ачык кирүү
+Пускать всех в сети без спаривания. Только для своей сети.		Let anyone on the network in without pairing. Only for your own network.	Dejar entrar a cualquiera de la red sin emparejar. Solo para tu propia red.	Тармактагы бардыгын жупташтырбай киргизүү. Өз тармагың үчүн гана.
+Никого не видно. На другом устройстве должен быть открыт ponos.		Nobody around. ponos must be open on the other device.	No se ve a nadie. ponos debe estar abierto en el otro dispositivo.	Эч ким көрүнбөйт. Башка түзмөктө ponos ачык болушу керек.
+готово к подключению		ready to connect	listo para conectar	туташууга даяр
+старая версия — обновите ponos		old version — update ponos	versión antigua: actualiza ponos	эски версия — ponosту жаңырт
+Подключение		Connecting	Conexión	Туташуу
+Общий доступ		Shared access	Acceso compartido	Жалпы кирүү
+Одинаков для обоих устройств		Same for both devices	Igual para ambos dispositivos	Эки түзмөк үчүн бирдей
+Связываюсь с устройством		Contacting the device	Contactando con el dispositivo	Түзмөк менен байланышууда
+Подтвердите на другом устройстве		Confirm on the other device	Confirma en el otro dispositivo	Башка түзмөктө ырастаңыз
+Готово, устройства связаны		Done, the devices are linked	Listo, los dispositivos están vinculados	Даяр, түзмөктөр байланышты
+Запрос отклонён		Request declined	Solicitud rechazada	Сурам четке кагылды
+Время ожидания вышло		Timed out	Se agotó el tiempo de espera	Күтүү убактысы бүттү
+Не удалось подключиться		Could not connect	No se pudo conectar	Туташуу мүмкүн болбоду
+в сети · {}		online · {}	en línea · {}	тармакта · {}
+Синхронизация включена		Sync is on	Sincronización activada	Шайкештирүү күйгүзүлгөн
+Синхронизация выключена		Sync is off	Sincronización desactivada	Шайкештирүү өчүрүлгөн
+ждёт подтверждения		awaiting confirmation	esperando confirmación	ырастоону күтүүдө
+Предлагает:		Offers:	Ofrece:	Сунуштайт:
+Нет		No	No	Жок
+Принять		Accept	Aceptar	Кабыл алуу
+Разорвать пару?		Unpair?	¿Desemparejar?	Жупту үзөбүзбү?
+Разорвать		Unpair	Desemparejar	Үзүү
+Предложение отправлено — права появятся, когда {} согласится		Offer sent — the access applies once {} agrees	Oferta enviada: el acceso se aplicará cuando {} acepte	Сунуш жөнөтүлдү — {} макул болгондо укуктар иштейт
+Слушать		Listen	Escuchar	Угуу
+Скачивать		Download	Descargar	Жүктөө
+Добавлять		Add	Añadir	Кошуу
+Удалять		Delete	Borrar	Өчүрүү
+{} — ждёт подтверждения		{} — awaiting confirmation	{}: esperando confirmación	{} — ырастоону күтүүдө
+{} — нажмите, чтобы отозвать		{} — click to revoke	{}: pulsa para revocar	{} — кайтарып алуу үчүн басыңыз
+{} — нажмите, чтобы предложить		{} — click to offer	{}: pulsa para ofrecer	{} — сунуштоо үчүн басыңыз
+Код должен совпасть на обоих устройствах		The code must match on both devices	El código debe coincidir en ambos dispositivos	Код эки түзмөктө тең дал келиши керек
+Устройство не предлагает общих прав — останется только связь.		The device offers no shared access — only the link will remain.	El dispositivo no ofrece acceso compartido: solo quedará el vínculo.	Түзмөк жалпы укук сунуштабайт — байланыш гана калат.
+Одинаков для обоих устройств — снимите лишнее		Same for both devices — untick what you don't want	Igual para ambos dispositivos: desmarca lo que sobre	Эки түзмөк үчүн бирдей — ашыгын алып сал
+Спарить		Pair	Emparejar	Жупташтыруу
+Новые права		New access	Nuevo acceso	Жаңы укуктар
+Устройство предлагает изменить общий доступ:		The device offers to change shared access:	El dispositivo propone cambiar el acceso compartido:	Түзмөк жалпы кирүүнү өзгөртүүнү сунуштайт:
+Права с {} обновлены		Access with {} updated	Acceso con {} actualizado	{} менен укуктар жаңыртылды
+Предложение {} отклонено		Offer from {} declined	Oferta de {} rechazada	{} сунушу четке кагылды

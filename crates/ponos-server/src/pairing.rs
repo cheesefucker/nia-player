@@ -43,9 +43,15 @@ pub struct PairedDevice {
     pub url: String,
     pub secret: String,
     #[serde(default)]
-    pub granted: Vec<String>,
-    #[serde(default)]
-    pub received: Vec<String>,
+    pub permissions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposed: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offered: Option<Vec<String>>,
+    #[serde(default, skip_serializing)]
+    granted: Vec<String>,
+    #[serde(default, skip_serializing)]
+    received: Vec<String>,
     #[serde(default)]
     pub paired_at: u64,
     #[serde(default)]
@@ -54,7 +60,7 @@ pub struct PairedDevice {
 
 impl PairedDevice {
     pub fn grants(&self, permission: &str) -> bool {
-        self.granted.iter().any(|item| item == permission)
+        self.permissions.iter().any(|item| item == permission)
     }
 
     pub fn token(&self) -> String {
@@ -73,8 +79,9 @@ impl PairedDevice {
             "id": self.id,
             "name": self.name,
             "url": self.url,
-            "granted": self.granted,
-            "received": self.received,
+            "permissions": self.permissions,
+            "proposed": self.proposed,
+            "offered": self.offered,
             "paired_at": self.paired_at,
             "last_seen": last_seen(&self.id).max(self.last_seen),
         })
@@ -91,7 +98,7 @@ pub enum Caller {
 impl Caller {
     pub fn permissions(&self) -> Vec<String> {
         match self {
-            Caller::Device(device) => device.granted.clone(),
+            Caller::Device(device) => device.permissions.clone(),
             _ => PERMISSIONS.iter().map(|item| item.to_string()).collect(),
         }
     }
@@ -158,6 +165,12 @@ struct GrantBody {
 }
 
 #[derive(Deserialize)]
+struct PermissionsBody {
+    #[serde(default)]
+    permissions: Vec<String>,
+}
+
+#[derive(Deserialize)]
 struct StartBody {
     url: String,
     #[serde(default)]
@@ -177,7 +190,9 @@ pub fn routes() -> Router {
         .route("/api/pair/outgoing", get(outgoing))
         .route("/api/pair/outgoing/{pid}/dismiss", post(dismiss_outgoing))
         .route("/api/pair/devices", get(list_devices))
-        .route("/api/pair/devices/{id}/grant", post(set_grant))
+        .route("/api/pair/permissions", get(remote_permissions_status).post(remote_permissions))
+        .route("/api/pair/devices/{id}/permissions", post(set_permissions))
+        .route("/api/pair/devices/{id}/offer/reject", post(reject_offer))
         .route("/api/pair/devices/{id}/remove", post(remove_device))
 }
 
@@ -199,6 +214,12 @@ fn store() -> &'static RwLock<Store> {
             .ok()
             .and_then(|text| serde_json::from_str::<Store>(&text).ok())
             .unwrap_or_default();
+        let mut loaded = loaded;
+        for device in &mut loaded.devices {
+            if device.permissions.is_empty() && (!device.granted.is_empty() || !device.received.is_empty()) {
+                device.permissions = intersect(&device.granted, &device.received);
+            }
+        }
         RwLock::new(loaded)
     })
 }
@@ -271,18 +292,147 @@ pub fn update_address(id: &str, url: &str, name: &str) {
     });
 }
 
-pub fn set_received(id: &str, received: Vec<String>) {
-    let received = clean(&received);
-    let changed = store().read().devices.iter().any(|device| device.id == id && device.received != received);
-    if !changed {
-        return;
-    }
+fn subset(part: &[String], whole: &[String]) -> bool {
+    part.iter().all(|item| whole.contains(item))
+}
+
+fn intersect(left: &[String], right: &[String]) -> Vec<String> {
+    clean(&left.iter().filter(|item| right.contains(item)).cloned().collect::<Vec<_>>())
+}
+
+fn union(left: &[String], right: &[String]) -> Vec<String> {
+    clean(&left.iter().chain(right.iter()).cloned().collect::<Vec<_>>())
+}
+
+fn with_device<T>(id: &str, change: impl FnOnce(&mut PairedDevice) -> T) -> Option<T> {
+    let mut result = None;
     modify(|store| {
         if let Some(device) = store.devices.iter_mut().find(|device| device.id == id) {
-            device.received = received;
-            device.last_seen = now();
+            result = Some(change(device));
         }
     });
+    result
+}
+
+/// Права, присланные спаренным устройством: сужение применяется сразу, согласие на наше предложение — тоже,
+/// а расширение сверх общих прав ждёт подтверждения пользователя.
+pub fn apply_remote(id: &str, permissions: &[String]) -> Option<bool> {
+    let wanted = clean(permissions);
+    let applied = with_device(id, |device| {
+        let agreed = device.proposed.as_ref().is_some_and(|proposed| subset(&wanted, &union(proposed, &device.permissions)));
+        if agreed || subset(&wanted, &device.permissions) {
+            device.permissions = wanted.clone();
+            device.proposed = None;
+            device.offered = None;
+            return true;
+        }
+        device.permissions = intersect(&device.permissions, &wanted);
+        device.offered = Some(wanted.clone());
+        false
+    });
+    crate::peers::request_refresh();
+    applied
+}
+
+/// Изменение прав пользователем этого устройства: отзыв действует сразу на обе стороны,
+/// новые права уходят второму устройству предложением и начинают действовать после его согласия.
+pub fn change_permissions(id: &str, permissions: &[String]) -> Option<PairedDevice> {
+    let wanted = clean(permissions);
+    let device = with_device(id, |device| {
+        let accepts_offer = device.offered.as_ref().is_some_and(|offered| subset(&wanted, &union(offered, &device.permissions)));
+        if accepts_offer || subset(&wanted, &device.permissions) {
+            device.permissions = wanted.clone();
+            device.proposed = None;
+            device.offered = None;
+        } else {
+            device.permissions = intersect(&device.permissions, &wanted);
+            device.proposed = Some(wanted.clone());
+        }
+        device.clone()
+    })?;
+    notify(device.clone(), wanted);
+    Some(device)
+}
+
+fn notify(device: PairedDevice, permissions: Vec<String>) {
+    let spawned = std::thread::Builder::new().name("pairing-notify".into()).spawn(move || {
+        let Ok(http) = client(6) else {
+            return;
+        };
+        let answer = http
+            .post(format!("{}/api/pair/permissions", device.url))
+            .header(AUTH_HEADER, device.token())
+            .json(&json!({"permissions": permissions}))
+            .send()
+            .and_then(|response| response.error_for_status())
+            .and_then(|response| response.json::<Value>());
+        match answer {
+            Ok(answer) if answer.get("state").and_then(Value::as_str) == Some("applied") => {
+                with_device(&device.id, |stored| {
+                    if stored.proposed.as_ref() == Some(&permissions) {
+                        stored.permissions = permissions.clone();
+                        stored.proposed = None;
+                    }
+                });
+                crate::peers::request_refresh();
+            }
+            Ok(_) => {}
+            Err(error) => log::warn!("pairing: permissions for {} not delivered: {error}", device.name),
+        }
+    });
+    if let Err(error) = spawned {
+        log::warn!("pairing: notify thread failed: {error}");
+    }
+}
+
+/// Сверка с тем, что о паре знает второе устройство: догоняет пропущенные отзывы, согласия и предложения.
+pub fn reconcile(id: &str, remote: &[String], remote_proposed: Option<&[String]>) {
+    let remote = clean(remote);
+    let remote_proposed = remote_proposed.map(clean);
+    let mut push_back: Option<(PairedDevice, Vec<String>)> = None;
+    let changed = with_device(id, |device| {
+        let before = (device.permissions.clone(), device.proposed.clone(), device.offered.clone());
+        if remote != device.permissions {
+            let agreed = device.proposed.as_ref().is_some_and(|proposed| subset(&remote, &union(proposed, &device.permissions)));
+            if agreed || subset(&remote, &device.permissions) {
+                device.permissions = remote.clone();
+                device.proposed = None;
+            } else {
+                push_back = Some((device.clone(), device.permissions.clone()));
+            }
+        }
+        match &remote_proposed {
+            Some(proposed) if !subset(proposed, &device.permissions) => device.offered = Some(proposed.clone()),
+            _ => device.offered = None,
+        }
+        before != (device.permissions.clone(), device.proposed.clone(), device.offered.clone())
+    });
+    if let Some((device, permissions)) = push_back {
+        notify(device, permissions);
+    }
+    if changed == Some(true) {
+        crate::peers::request_refresh();
+    }
+}
+
+/// Запрашивает у спаренного устройства его взгляд на общие права и сверяется с ним.
+pub fn sync_permissions(id: &str) -> Result<(), String> {
+    let device = device(id).ok_or("device is not paired")?;
+    let http = client(6).map_err(|error| error.detail)?;
+    let response = http.get(format!("{}/api/pair/permissions", device.url)).header(AUTH_HEADER, device.token()).send().map_err(|error| error.to_string())?;
+    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+        return Err("the device does not recognize this pairing; remove it and pair again".into());
+    }
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(());
+    }
+    let answer: Value = response.error_for_status().and_then(|response| response.json()).map_err(|error| error.to_string())?;
+    let list = |key: &str| -> Option<Vec<String>> { answer.get(key).and_then(Value::as_array).map(|items| items.iter().filter_map(Value::as_str).map(str::to_string).collect()) };
+    let Some(remote) = list("permissions") else {
+        return Ok(());
+    };
+    reconcile(id, &remote, list("proposed").as_deref());
+    Ok(())
 }
 
 fn upsert(device: PairedDevice) {
@@ -385,6 +535,9 @@ fn required_permission(method: &axum::http::Method, path: &str, query: &str) -> 
     if post && path == "/api/pair/remove" {
         return Some("");
     }
+    if (get || post) && path == "/api/pair/permissions" {
+        return Some("");
+    }
     if post && (path.starts_with("/api/peer/upload") || path.starts_with("/api/sync/upload/")) {
         return Some("upload");
     }
@@ -427,11 +580,16 @@ pub async fn guard(mut request: Request, next: Next) -> Response {
     if path == "/api/health" && !settings().lan_open {
         return axum::Json(json!({"ok": true, "pairing": PROTOCOL})).into_response();
     }
+    let verified = token_from(&request).and_then(|token| verify_token(&token));
     if settings().lan_open {
-        request.extensions_mut().insert(Caller::Open);
+        let caller = match verified {
+            Some(device) => Caller::Device(device),
+            None => Caller::Open,
+        };
+        request.extensions_mut().insert(caller);
         return next.run(request).await;
     }
-    let Some(device) = token_from(&request).and_then(|token| verify_token(&token)) else {
+    let Some(device) = verified else {
         return denied(StatusCode::UNAUTHORIZED, "pairing required");
     };
     let query = request.uri().query().unwrap_or("").to_string();
@@ -542,19 +700,27 @@ async fn pending() -> ApiResult {
                 })
             })
             .collect();
-        Ok(json!({"requests": items}))
+        drop(list);
+        let changes: Vec<Value> = devices()
+            .into_iter()
+            .filter_map(|device| {
+                let offered = device.offered.clone()?;
+                Some(json!({"id": device.id, "name": device.name, "offered": offered, "permissions": device.permissions}))
+            })
+            .collect();
+        Ok(json!({"requests": items, "changes": changes}))
     })
     .await
 }
 
 async fn accept(Path(rid): Path<String>, axum::Json(body): axum::Json<GrantBody>) -> ApiResult {
     json(move || {
-        let grant = clean(&body.grant);
         let mut list = incoming().lock();
         let entry = list
             .iter_mut()
             .find(|item| item.request_id == rid && item.state == RequestState::Pending)
             .ok_or_else(|| ApiError::not_found("request is gone"))?;
+        let grant = intersect(&body.grant, &entry.offered);
         let proof = acceptance_proof(&entry.secret, &entry.request_id, &grant);
         entry.state = RequestState::Accepted(grant.clone(), proof);
         let device = PairedDevice {
@@ -562,8 +728,11 @@ async fn accept(Path(rid): Path<String>, axum::Json(body): axum::Json<GrantBody>
             name: entry.name.clone(),
             url: entry.url.clone(),
             secret: hex::encode(&entry.secret),
-            granted: grant,
-            received: entry.offered.clone(),
+            permissions: grant,
+            proposed: None,
+            offered: None,
+            granted: Vec::new(),
+            received: Vec::new(),
             paired_at: now(),
             last_seen: now(),
         };
@@ -697,7 +866,7 @@ fn poll_outgoing(pairing_id: &str) {
                     .map(|items| items.iter().filter_map(Value::as_str).map(str::to_string).collect())
                     .unwrap_or_default();
                 let proof = status.get("proof").and_then(Value::as_str).unwrap_or("");
-                if acceptance_proof(&entry.secret, &entry.request_id, &received) != proof {
+                if acceptance_proof(&entry.secret, &entry.request_id, &received) != proof || !subset(&received, &entry.grant) {
                     set_outgoing_state(pairing_id, "failed", Some("verification failed".into()));
                     return;
                 }
@@ -706,8 +875,11 @@ fn poll_outgoing(pairing_id: &str) {
                     name: entry.name.clone(),
                     url: entry.url.clone(),
                     secret: hex::encode(&entry.secret),
-                    granted: entry.grant.clone(),
-                    received: clean(&received),
+                    permissions: clean(&received),
+                    proposed: None,
+                    offered: None,
+                    granted: Vec::new(),
+                    received: Vec::new(),
                     paired_at: now(),
                     last_seen: now(),
                 });
@@ -748,18 +920,44 @@ async fn list_devices() -> ApiResult {
     json(|| Ok(json!({"devices": devices().iter().map(PairedDevice::public_json).collect::<Vec<_>>()}))).await
 }
 
-async fn set_grant(Path(id): Path<String>, axum::Json(body): axum::Json<GrantBody>) -> ApiResult {
+async fn set_permissions(Path(id): Path<String>, axum::Json(body): axum::Json<PermissionsBody>) -> ApiResult {
     json(move || {
-        if !is_paired(&id) {
-            return Err(ApiError::not_found("device is not paired"));
-        }
-        let grant = clean(&body.grant);
-        modify(|store| {
-            if let Some(device) = store.devices.iter_mut().find(|device| device.id == id) {
-                device.granted = grant.clone();
-            }
-        });
-        Ok(json!({"granted": grant}))
+        let device = change_permissions(&id, &body.permissions).ok_or_else(|| ApiError::not_found("device is not paired"))?;
+        crate::peers::request_refresh();
+        Ok(device.public_json())
+    })
+    .await
+}
+
+async fn reject_offer(Path(id): Path<String>) -> ApiResult {
+    json(move || {
+        let current = device(&id).ok_or_else(|| ApiError::not_found("device is not paired"))?.permissions;
+        with_device(&id, |device| device.offered = None);
+        let device = change_permissions(&id, &current).ok_or_else(|| ApiError::not_found("device is not paired"))?;
+        Ok(device.public_json())
+    })
+    .await
+}
+
+async fn remote_permissions(caller: Option<Extension<Caller>>, axum::Json(body): axum::Json<PermissionsBody>) -> ApiResult {
+    json(move || {
+        let Some(Extension(Caller::Device(device))) = caller else {
+            return Err(ApiError::bad_request("only a paired device can change shared permissions"));
+        };
+        let applied = apply_remote(&device.id, &body.permissions).unwrap_or(false);
+        log::info!("pairing: {} sent permissions {:?} ({})", device.name, body.permissions, if applied { "applied" } else { "pending" });
+        Ok(json!({"state": if applied { "applied" } else { "pending" }}))
+    })
+    .await
+}
+
+async fn remote_permissions_status(caller: Option<Extension<Caller>>) -> ApiResult {
+    json(move || {
+        let Some(Extension(Caller::Device(caller))) = caller else {
+            return Err(ApiError::bad_request("only a paired device can read shared permissions"));
+        };
+        let device = device(&caller.id).ok_or_else(|| ApiError::not_found("device is not paired"))?;
+        Ok(json!({"permissions": device.permissions, "proposed": device.proposed}))
     })
     .await
 }
@@ -793,6 +991,17 @@ mod tests {
     }
 
     #[test]
+    fn set_helpers_keep_permission_order() {
+        let all: Vec<String> = PERMISSIONS.iter().map(|item| item.to_string()).collect();
+        let listen = vec!["listen".to_string()];
+        let pair = vec!["delete".to_string(), "listen".to_string()];
+        assert!(subset(&listen, &all));
+        assert!(!subset(&pair, &listen));
+        assert_eq!(intersect(&pair, &all), vec!["listen".to_string(), "delete".to_string()]);
+        assert_eq!(union(&listen, &pair), vec!["listen".to_string(), "delete".to_string()]);
+    }
+
+    #[test]
     fn permissions_follow_paths() {
         let get = axum::http::Method::GET;
         let post = axum::http::Method::POST;
@@ -802,5 +1011,7 @@ mod tests {
         assert_eq!(required_permission(&post, "/api/sync/delete/track/5", ""), Some("delete"));
         assert_eq!(required_permission(&post, "/api/peer/upload", ""), Some("upload"));
         assert_eq!(required_permission(&get, "/api/albums", ""), None);
+        assert_eq!(required_permission(&post, "/api/pair/permissions", ""), Some(""));
+        assert_eq!(required_permission(&post, "/api/pair/devices/x/permissions", ""), None);
     }
 }
