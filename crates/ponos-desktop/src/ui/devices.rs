@@ -66,7 +66,7 @@ fn card_frame(view: &View) -> egui::Frame {
 fn appearing(ui: &mut Ui, view: &mut View, id: Id, delay: f64, add: impl FnOnce(&mut Ui, &mut View)) {
     let amount = appear(ui, view, id, delay);
     ui.scope(|ui| {
-        ui.set_opacity(amount);
+        ui.multiply_opacity(amount);
         ui.add_space(12.0 * (1.0 - amount));
         add(ui, view);
     });
@@ -239,7 +239,7 @@ impl PeersPage {
                 let open = ui.ctx().animate_bool_with_time(Id::unique("devices-advanced"), self.advanced, 0.25);
                 if open > 0.0 {
                     ui.scope(|ui| {
-                        ui.set_opacity(open);
+                        ui.multiply_opacity(open);
                         ui.add_space(10.0);
                         let mut lan_open = view.config.lan_open;
                         if switch_row(ui, view, &mut lan_open, t("Открытый доступ"), t("Пускать всех в сети без спаривания. Только для своей сети.")) {
@@ -765,7 +765,7 @@ impl PushDialog {
                 let ready = peer.online && peer.can("upload");
                 let done = self.sent.as_ref().filter(|(id, _)| *id == peer.id).map(|(_, at)| *at);
                 ui.scope(|ui| {
-                    ui.set_opacity(amount * if ready { 1.0 } else { 0.55 });
+                    ui.multiply_opacity(amount * if ready { 1.0 } else { 0.55 });
                     let frame = egui::Frame::new().fill(view.palette.hover()).corner_radius(CornerRadius::same(14)).inner_margin(egui::Margin::symmetric(14, 10));
                     frame.show(ui, |ui| {
                         ui.set_width(ui.available_width());

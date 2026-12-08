@@ -1207,13 +1207,16 @@ impl eframe::App for PonosApp<'_> {
         let mut actions: Vec<Action> = Vec::new();
         let now_progress = self.now_progress(time);
         let now_visible = self.now_open || now_progress > 0.0;
-        let now_cover = self.now_open && now_progress >= 1.0;
-        if !now_cover {
-            if let Some(track) = &track {
-                self.player_bar(root, &mut actions, track);
-            }
-            self.sidebar(root, &mut actions);
-            self.content(root, &mut actions, track.as_ref());
+        let base_fade = 1.0 - now_progress;
+        if base_fade > 0.0 {
+            root.scope(|ui| {
+                ui.set_opacity(base_fade);
+                if let Some(track) = &track {
+                    self.player_bar(ui, &mut actions, track);
+                }
+                self.sidebar(ui, &mut actions);
+                self.content(ui, &mut actions, track.as_ref());
+            });
         } else {
             let opacity = self.shared.config.background_opacity.clamp(0.0, 1.0);
             egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(alpha(self.palette.base, opacity))).show(root, |_| {});
@@ -1303,7 +1306,7 @@ impl PonosApp<'_> {
             view.viewport = viewport;
             background::paint(ui, view, viewport, &page_background, opened);
             let fade = widgets::progress(view, opened, 0.0, 0.35);
-            ui.set_opacity(bezier(widgets::EASE_OUT, fade));
+            ui.multiply_opacity(bezier(widgets::EASE_OUT, fade));
             let horizontal = (ui.ctx().content_rect().width() * 0.03).clamp(16.0, 56.0) as i8;
             let margin = egui::Margin { left: horizontal, right: horizontal, top: NAV_TOP as i8, bottom: if fit { 0 } else { 56 } };
             let update_banner = updates::banner_visible(&view.config.skipped_update);
