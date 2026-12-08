@@ -15,7 +15,7 @@ const WALL_REPETITIONS: usize = 6;
 const WALL_GAP: f32 = 0.95;
 const BAND_BASE: f32 = 100.0;
 const BAND_SIDE: f32 = 32.0;
-const DOCK_WIDTH: f32 = 560.0;
+const DOCK_BASE: f32 = 560.0;
 const LAYER_SCALE: f32 = 0.035;
 const DOCK_EDGE: f32 = 90.0;
 const WAVE_TOP_ALPHA: f32 = 0.2;
@@ -215,7 +215,8 @@ fn band_tint(colors: &[[u8; 3]], band: usize) -> Option<Color32> {
 
 fn title_band(ui: &Ui, view: &mut View, state: &mut NowState, rect: Rect, track: &Track, colors: &[[u8; 3]]) {
     let available = rect.width() - BAND_SIDE * 2.0;
-    let limit = BAND_BASE;
+    let dock_reserve = DOCK_BASE.min(available * 0.4);
+    let limit = (2.6 * BAND_BASE).min(0.16 * available).min(0.13 * rect.height()).max(2.0);
     let now = ui.input(|input| input.time);
     let artist_target = track.artist.to_uppercase();
     let title_target = track.title.to_uppercase();
@@ -226,8 +227,8 @@ fn title_band(ui: &Ui, view: &mut View, state: &mut NowState, rect: Rect, track:
     }
     let artist_width = view.vectors.text_width(&artist_target, BAND_BASE, -0.03);
     let title_width = view.vectors.text_width(&title_target, BAND_BASE, -0.03);
-    let artist_size = limit.min(2.0 * BAND_BASE * (available - DOCK_WIDTH / 2.0) / artist_width.max(1.0)).round();
-    let title_size = limit.min(2.0 * BAND_BASE * (available - DOCK_WIDTH) / title_width.max(1.0)).round();
+    let artist_size = limit.min(BAND_BASE * (available - dock_reserve / 2.0) / artist_width.max(1.0)).round().max(2.0);
+    let title_size = limit.min(BAND_BASE * (available - dock_reserve) / title_width.max(1.0)).round().max(2.0);
     let artist_shown = view.vectors.text_width(&artist, artist_size, -0.03);
     let title_shown = view.vectors.text_width(&title, title_size, -0.03);
     let artist_at = pos2(rect.left() + BAND_SIDE, rect.top() + 14.0);
