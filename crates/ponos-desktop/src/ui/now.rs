@@ -247,35 +247,42 @@ fn title_band(ui: &Ui, view: &mut View, state: &mut NowState, rect: Rect, track:
     paint_outline(ui, view, &title, title_at, title_size, 1.5, -0.03, color);
 }
 
-pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &Track, player: &Player, open: bool, elapsed: f64) {
+/// Экран «Сейчас играет». `progress` — положение анимации открытия (0…1): фон проявляется и
+/// приподнимается, обложка перелетает из мини-плеера (`origin`) в центр, элементы управления появляются последними.
+#[allow(clippy::too_many_arguments)]
+pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &Track, player: &Player, open: bool, progress: f32, origin: Option<Rect>) {
     let screen = ctx.content_rect();
-    let (opacity, offset) = if open {
-        let t = bezier(EASE_OUT, (elapsed / 0.42) as f32);
-        (t, 24.0 * (1.0 - t))
-    } else {
-        let t = bezier([0.42, 0.0, 1.0, 1.0], (elapsed / 0.26) as f32);
-        (1.0 - t, 32.0 * t)
-    };
-    if opacity < 1.0 {
+    let progress = progress.clamp(0.0, 1.0);
+    let backdrop = bezier(EASE_OUT, progress / 0.75);
+    let chrome = bezier(EASE_OUT, (progress - 0.4) / 0.6);
+    let lift = 48.0 * (1.0 - backdrop);
+    if progress < 1.0 {
         view.repaint.set(true);
     }
     let opened = *state.opened.get_or_insert(view.time);
     egui::Area::new(egui::Id::unique("now-playing")).order(egui::Order::Middle).fixed_pos(screen.min).interactable(open).show(ctx, |ui| {
-        ui.set_opacity(opacity.clamp(0.0, 1.0));
-        let rect = screen.translate(vec2(0.0, offset));
+        let rect = screen;
         let (_, _) = ui.allocate_exact_size(screen.size(), Sense::click());
         ui.set_clip_rect(screen);
-        ui.painter().rect_filled(rect, CornerRadius::ZERO, alpha(view.palette.base, view.config.background_opacity.clamp(0.0, 1.0)));
         let cover_url = track.cover();
         let lines = cover_url.as_deref().and_then(|url| view.vectors.lines(url));
         let colors: Vec<[u8; 3]> = lines.as_ref().map(|lines| lines.colors.clone()).unwrap_or_default();
-        wall(ui, view, rect, &track.album);
-        spectrum(ui, view, rect, &colors);
-        if let Some(url) = &cover_url {
-            paint_layers(ui, view, url, rect, true, view.config.art_opacity.clamp(0.0, 1.0));
-        }
+        ui.scope(|ui| {
+            ui.set_opacity(backdrop);
+            let layer = rect.translate(vec2(0.0, lift));
+            ui.painter().rect_filled(rect, CornerRadius::ZERO, alpha(view.palette.base, view.config.background_opacity.clamp(0.0, 1.0)));
+            wall(ui, view, layer, &track.album);
+            spectrum(ui, view, layer, &colors);
+            if let Some(url) = &cover_url {
+                paint_layers(ui, view, url, layer, true, view.config.art_opacity.clamp(0.0, 1.0));
+            }
+        });
         let side = (rect.height() * 0.68).min(rect.width() * 0.44).min(760.0);
-        title_band(ui, view, state, rect, track, &colors);
+        ui.scope(|ui| {
+            ui.set_opacity(chrome);
+            title_band(ui, view, state, rect.translate(vec2(0.0, 24.0 * (1.0 - chrome))), track, &colors);
+        });
+        ui.set_opacity(chrome);
 
         let horizontal = (rect.width() * 0.03).clamp(16.0, 40.0);
         let down = Rect::from_min_size(pos2(rect.left() + horizontal, rect.top() + 16.0), Vec2::splat(36.0));
@@ -302,14 +309,21 @@ pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &
             });
         });
 
-        let intro = bezier(EASE_OUT, widgets::progress(view, opened, 0.05, 0.6));
+        ui.set_opacity(1.0);
+        let intro = if origin.is_some() { 1.0 } else { bezier(EASE_OUT, widgets::progress(view, opened, 0.05, 0.6)) };
         let paused = ui.ctx().animate_bool_with_time(ui.scope_id().with("np-paused"), !view.playing, 0.5);
         let scale = (0.9 + 0.1 * intro) * (1.0 - 0.06 * bezier(EASE_OUT, paused));
-        let cover = Rect::from_center_size(rect.center(), Vec2::splat(side * scale));
-        widgets::shadow(ui, cover, 18.0, 40.0, 100.0, Color32::from_black_alpha((0.55 * 255.0 * intro) as u8));
+        let target = Rect::from_center_size(rect.center(), Vec2::splat(side * scale));
+        let (cover, radius, shown) = match origin {
+            Some(origin) => (lerp_rect(origin, target, progress), 10.0 + 8.0 * progress, (progress / 0.15).min(1.0)),
+            None => (target, 18.0, progress),
+        };
+        let glow = shown * backdrop * intro;
+        widgets::shadow(ui, cover, radius, 40.0 * backdrop, 100.0, Color32::from_black_alpha((0.55 * 255.0 * glow) as u8));
         let title = if track.album.is_empty() { track.title.clone() } else { track.album.clone() };
-        widgets::paint_cover_zoom(ui, view, cover_url.as_deref(), cover, 18.0, &title, 1.0, intro);
-        ui.painter().rect_stroke(cover, CornerRadius::same(18), egui::Stroke::new(1.0, Color32::from_white_alpha((0.06 * 255.0 * intro) as u8)), egui::StrokeKind::Outside);
+        widgets::paint_cover_zoom(ui, view, cover_url.as_deref(), cover, radius, &title, 1.0, shown * intro);
+        ui.painter().rect_stroke(cover, CornerRadius::same(radius as u8), egui::Stroke::new(1.0, Color32::from_white_alpha((0.06 * 255.0 * glow) as u8)), egui::StrokeKind::Outside);
+        ui.set_opacity(chrome);
 
         let pointer = ui.input(|input| input.pointer.hover_pos());
         let dock_width = 520.0f32.min(rect.width() * 0.4);
@@ -345,7 +359,7 @@ pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &
             let shift = (dock_height + 48.0) * (1.0 - slide);
             let dock = dock.translate(vec2(0.0, shift));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(dock).id_salt("np-dock"));
-            child.set_opacity(fade * opacity);
+            child.set_opacity(fade * chrome);
             let duration = track.duration.unwrap_or(0.0);
             let position = player.position().min(duration.max(0.0));
             let progress = Rect::from_min_size(dock.min, vec2(dock.width(), 18.0));
@@ -354,6 +368,10 @@ pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &
             super::controls(&mut child, view, dock.center().x, dock.bottom() - 36.0, true, flags, player);
         }
     });
+}
+
+fn lerp_rect(from: Rect, to: Rect, amount: f32) -> Rect {
+    Rect::from_min_max(from.min.lerp(to.min, amount), from.max.lerp(to.max, amount))
 }
 
 pub fn track_meta(ui: &mut Ui, view: &mut View, state: &mut MetaState) {

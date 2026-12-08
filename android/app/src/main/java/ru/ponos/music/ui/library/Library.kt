@@ -1,6 +1,13 @@
 package ru.ponos.music.ui.library
 
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -229,19 +236,52 @@ fun MetaText(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * Кнопки под обложкой: «Играть» и «Вперемешку» крупно в один ряд, остальные действия —
+ * круглые иконки с подписями во втором ряду ([tiles] добавляет свои плитки в конец ряда).
+ */
 @Composable
-fun PlayActions(items: List<PlayItem>) {
-    PonosButton(tr("Играть"), "play", accent = true, enabled = items.isNotEmpty()) {
-        PlayerController.playQueue(items, 0)
+fun PlayActions(items: List<PlayItem>, tiles: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PonosButton(tr("Играть"), "play", accent = true, enabled = items.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                PlayerController.playQueue(items, 0)
+            }
+            PonosButton(tr("Вперемешку"), "shuffle", enabled = items.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                PlayerController.playQueue(items.shuffled(), 0)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
+            ActionTile("next", tr("Следующим"), enabled = items.isNotEmpty()) { PlayerController.playNext(items) }
+            ActionTile("plus", tr("В очередь"), enabled = items.isNotEmpty()) { PlayerController.addToQueue(items) }
+            tiles()
+        }
     }
-    PonosButton(tr("Вперемешку"), "shuffle", enabled = items.isNotEmpty()) {
-        PlayerController.playQueue(items.shuffled(), 0)
-    }
-    PonosButton(tr("Следующим"), "next", enabled = items.isNotEmpty()) {
-        PlayerController.playNext(items)
-    }
-    PonosButton(tr("В очередь"), "plus", enabled = items.isNotEmpty()) {
-        PlayerController.addToQueue(items)
+}
+
+/** Круглая кнопка-иконка с короткой подписью под ней. */
+@Composable
+fun ActionTile(icon: String, label: String, enabled: Boolean = true, tint: Color = TextPrimary, onClick: () -> Unit) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.88f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "tile-press")
+    Column(
+        Modifier
+            .width(76.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            .padding(vertical = 4.dp)
+            .alpha(if (enabled) 1f else 0.4f),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier.size(48.dp).scale(scale).clip(CircleShape).background(Elevated).border(1.dp, Border, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            PIcon(icon, 20.dp, tint)
+        }
+        Text(label, color = TextFaint, fontSize = 11.sp, fontFamily = MonoFont, maxLines = 1, textAlign = TextAlign.Center)
     }
 }
 

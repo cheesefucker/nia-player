@@ -234,9 +234,13 @@ pub fn waiting_dots(ui: &mut Ui, view: &View, text: &str) {
 }
 
 pub fn dialog_header(ui: &mut Ui, view: &mut View, eyebrow: &str, name: &str, live: bool) {
+    dialog_header_icon(ui, view, "peer", eyebrow, name, live);
+}
+
+pub fn dialog_header_icon(ui: &mut Ui, view: &mut View, icon: &str, eyebrow: &str, name: &str, live: bool) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 14.0;
-        avatar(ui, view, 52.0, "peer", live);
+        avatar(ui, view, 52.0, icon, live);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             widgets::eyebrow(ui, view, eyebrow);

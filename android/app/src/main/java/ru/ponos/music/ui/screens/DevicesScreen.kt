@@ -56,6 +56,7 @@ import ru.ponos.music.i18n.trf
 import ru.ponos.music.i18n.trn
 import ru.ponos.music.ui.components.LoadingView
 import ru.ponos.music.ui.components.PIcon
+import ru.ponos.music.ui.components.formatBytes
 import ru.ponos.music.ui.library.AlbumEntry
 import ru.ponos.music.ui.library.PonosButton
 import ru.ponos.music.ui.library.screenPadding
@@ -279,9 +280,17 @@ private fun DeviceCard(device: Pairing.Device) {
     val found = peer ?: ServerDiscovery.FoundPeer(device.id, device.name, device.url)
     var syncOn by remember(device.id) { mutableStateOf(PeerSync.isEnabled(device.id)) }
     var confirm by remember(device.id) { mutableStateOf(false) }
+    var asking by remember(device.id) { mutableStateOf(false) }
     val state = PeerSync.states[device.id]
     val tracks = if (online) PeerCatalog.trackCount(url) else null
     val error = if (online) PeerCatalog.errorOf(url) else null
+    if (asking) {
+        SyncConfirmDialog(found, onDismiss = { asking = false }) {
+            asking = false
+            syncOn = true
+            PeerSync.setEnabled(found, true)
+        }
+    }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DeviceAvatar(46.dp, "peer", online)
@@ -299,10 +308,14 @@ private fun DeviceCard(device: Pairing.Device) {
             }
             if (device.receives("download")) {
                 IconAction("sync", on = syncOn, busy = state?.running == true) {
-                    syncOn = !syncOn
-                    PeerSync.setEnabled(found, syncOn)
-                    if (syncOn && online) {
-                        PeerSync.sync(found)
+                    if (syncOn) {
+                        syncOn = false
+                        PeerSync.setEnabled(found, false)
+                        if (state?.running == true && state.mode == "pull") {
+                            PeerSync.cancel(found)
+                        }
+                    } else {
+                        asking = true
                     }
                 }
             }
@@ -343,8 +356,30 @@ private fun DeviceCard(device: Pairing.Device) {
                 "delete" -> trf("Удаляю «{}» — {} из {}", state.current, minOf(state.done + 1, state.total), state.total)
                 else -> trf("Скачиваю «{}» — {} из {}", state.current, minOf(state.done + 1, state.total), state.total)
             }
-            Text(progress, color = Accent, fontSize = 13.sp, fontFamily = MonoFont, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(progress, color = Accent, fontSize = 13.sp, fontFamily = MonoFont, maxLines = 1, modifier = Modifier.weight(1f))
+                Row(
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(Surface1).clickable {
+                        PeerSync.cancel(found)
+                        if (state.mode == "pull") {
+                            syncOn = false
+                        }
+                    }.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PIcon("close", 14.dp, TextPrimary)
+                    Text(tr("Остановить"), color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
+                }
+            }
             LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(2.dp)), color = Accent, trackColor = Surface1)
+        } else if (state != null && state.cancelled) {
+            val stoppedText = when (state.mode) {
+                "push" -> trf("Остановлено — отправлено {} из {}", state.downloaded, state.total)
+                "delete" -> trf("Остановлено — удалено {} из {}", state.downloaded, state.total)
+                else -> trf("Остановлено — скачано {} из {}", state.downloaded, state.total)
+            }
+            Muted(stoppedText)
         } else if (state != null && state.lastSync > 0 && state.downloaded > 0) {
             val done = when (state.mode) {
                 "push" -> trn("отправлено {} треков", state.downloaded)
@@ -402,5 +437,56 @@ fun PeerLibraryScreen(target: NavTarget.PeerLibrary) {
             entries.isEmpty() -> item(key = "empty") { Box(Modifier.padding(16.dp)) { Muted(tr("На устройстве нет альбомов")) } }
             else -> albumRows(entries, "peerlib")
         }
+    }
+}
+
+@Composable
+private fun SyncConfirmDialog(peer: ServerDiscovery.FoundPeer, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    var preview by remember(peer.id) { mutableStateOf<PeerSync.Preview?>(null) }
+    var error by remember(peer.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(peer.id) {
+        try {
+            preview = PeerSync.preview(peer)
+        } catch (e: Exception) {
+            error = e.message ?: tr("Не удалось подключиться")
+        }
+    }
+    PonosDialog(onDismiss = onDismiss) {
+        DialogHeader(tr("Синхронизация"), peer.name, true, icon = "sync")
+        Text(
+            trf("Всё, чего нет на этом телефоне, скачается с {}. Новые треки будут докачиваться сами, пока синхронизация включена.", peer.name),
+            color = TextFaint,
+            fontSize = 14.sp,
+            fontFamily = MonoFont,
+        )
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Accent.copy(alpha = 0.14f)).padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val current = preview
+            when {
+                current != null && current.tracks == 0 -> {
+                    Text(tr("Всё уже есть здесь"), color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFont)
+                    Muted(tr("Будут скачиваться только новые треки"))
+                }
+                current != null -> {
+                    Text(trn("{} треков", current.tracks), color = Accent, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFont)
+                    Muted(trf("≈ {} на диске", formatBytes(current.bytes)))
+                }
+                error != null -> Muted(error.orEmpty(), Danger)
+                else -> WaitingDots(tr("Считаю, что скачать"))
+            }
+        }
+        DialogButtons(
+            tr("Синхронизировать"),
+            "download",
+            tr("Отмена"),
+            {
+                if (preview != null) {
+                    onConfirm()
+                }
+            },
+            onDismiss,
+        )
     }
 }

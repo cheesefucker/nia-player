@@ -472,7 +472,6 @@ YouTube: {}		YouTube: {}	YouTube: {}	YouTube: {}
 Запрос от {} отклонён		Request from {} declined	Solicitud de {} rechazada	{} түзмөгүнөн келген сурам четке кагылды
 Ищу устройства в сети…		Looking for devices on the network…	Buscando dispositivos en la red…	Тармактан түзмөктөрдү издеп жатам…
 не в сети		offline	sin conexión	тармакта эмес
-Нет устройств в сети, которые разрешили добавлять треки.		No online devices allow adding tracks.	No hay dispositivos en línea que permitan añadir canciones.	Тректерди кошууга уруксат берген тармактагы түзмөк жок.
 Отклонить		Decline	Rechazar	Четке кагуу
 Отправить запрос		Send request	Enviar solicitud	Сурам жөнөтүү
 Отправить на устройство		Send to device	Enviar al dispositivo	Түзмөккө жөнөтүү
@@ -543,3 +542,21 @@ YouTube: {}		YouTube: {}	YouTube: {}	YouTube: {}
 Устройство предлагает изменить общий доступ:		The device offers to change shared access:	El dispositivo propone cambiar el acceso compartido:	Түзмөк жалпы кирүүнү өзгөртүүнү сунуштайт:
 Права с {} обновлены		Access with {} updated	Acceso con {} actualizado	{} менен укуктар жаңыртылды
 Предложение {} отклонено		Offer from {} declined	Oferta de {} rechazada	{} сунушу четке кагылды
+Синхронизация		Sync	Sincronización	Шайкештирүү
+Всё, чего нет на этом компьютере, скачается с {}. Новые треки будут докачиваться сами, пока синхронизация включена.		Everything this computer doesn't have will be downloaded from {}. New tracks will keep arriving while sync is on.	Todo lo que falte en este ordenador se descargará de {}. Las canciones nuevas se descargarán solas mientras la sincronización esté activada.	Бул компьютерде жок нерселердин баары {} түзмөгүнөн жүктөлөт. Шайкештирүү күйүп турганда жаңы тректер өзү жүктөлөт.
+Всё, чего нет на этом телефоне, скачается с {}. Новые треки будут докачиваться сами, пока синхронизация включена.		Everything this phone doesn't have will be downloaded from {}. New tracks will keep arriving while sync is on.	Todo lo que falte en este teléfono se descargará de {}. Las canciones nuevas se descargarán solas mientras la sincronización esté activada.	Бул телефондо жок нерселердин баары {} түзмөгүнөн жүктөлөт. Шайкештирүү күйүп турганда жаңы тректер өзү жүктөлөт.
+Всё уже есть здесь		Everything is already here	Ya está todo aquí	Баары бул жерде бар
+Будут скачиваться только новые треки		Only new tracks will be downloaded	Solo se descargarán las canciones nuevas	Жаңы тректер гана жүктөлөт
+≈ {} на диске		≈ {} on disk	≈ {} en disco	Дискте ≈ {}
+Считаю, что скачать		Counting what to download	Calculando qué descargar	Эмнени жүктөөнү эсептеп жатам
+Синхронизировать		Sync	Sincronizar	Шайкештирүү
+Остановить		Stop	Detener	Токтотуу
+Остановлено — отправлено {} из {}		Stopped — sent {} of {}	Detenido: enviadas {} de {}	Токтотулду — {}/{} жөнөтүлдү
+Остановлено — удалено {} из {}		Stopped — deleted {} of {}	Detenido: borradas {} de {}	Токтотулду — {}/{} өчүрүлдү
+Остановлено — скачано {} из {}		Stopped — downloaded {} of {}	Detenido: descargadas {} de {}	Токтотулду — {}/{} жүктөлдү
+Останавливаю…		Stopping…	Deteniendo…	Токтотуп жатам…
+Загружаю устройства		Loading devices	Cargando dispositivos	Түзмөктөр жүктөлүүдө
+Нет спаренных устройств. Подключите их на странице «Устройства».		No paired devices. Connect them on the Devices page.	No hay dispositivos emparejados. Conéctalos en la página Dispositivos.	Жупташкан түзмөк жок. Аларды «Түзмөктөр» бетинде туташтырыңыз.
+не разрешает добавлять		does not allow adding	no permite añadir	кошууга уруксат бербейт
+Отправить		Send	Enviar	Жөнөтүү
+На устройство		To device	Al dispositivo	Түзмөккө

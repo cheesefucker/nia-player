@@ -51,6 +51,14 @@ import ru.ponos.music.ui.library.BackFrame
 import ru.ponos.music.ui.library.Chip
 import ru.ponos.music.ui.library.DetailHeader
 import ru.ponos.music.ui.library.PlayActions
+import ru.ponos.music.ui.library.ActionTile
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import ru.ponos.music.ui.library.SectionTitle
 import ru.ponos.music.ui.library.trackItems
 import ru.ponos.music.ui.nowplaying.PageBackdrop
@@ -137,9 +145,10 @@ private fun AlbumContent(page: AlbumPage, onReload: () -> Unit) {
                     null
                 },
                 actions = {
-                    PlayActions(page.items)
-                    SendToDeviceAction(page.localAlbumId)
-                    DeleteAlbumAction(page, onReload)
+                    PlayActions(page.items) {
+                        SendToDeviceAction(page.localAlbumId, page.title)
+                        DeleteAlbumAction(page, onReload)
+                    }
                 },
             )
         }
@@ -198,34 +207,75 @@ private fun AlbumMeta(page: AlbumPage) {
 }
 
 @Composable
-private fun SendToDeviceAction(albumId: Long) {
+private fun SendToDeviceAction(albumId: Long, title: String) {
     ru.ponos.music.data.peers.PeerCatalog.revision.value
     ru.ponos.music.data.peers.Pairing.revision.intValue
     var open by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val targets = ru.ponos.music.data.peers.PeerCatalog.peers.toList().filter { ru.ponos.music.data.peers.Pairing.device(it.id)?.receives("upload") == true }
-    if (targets.isEmpty()) {
+    if (ru.ponos.music.data.peers.Pairing.devices().isEmpty()) {
         return
     }
-    ru.ponos.music.ui.library.PonosButton(tr("Отправить на устройство"), "peer") { open = true }
+    ActionTile("upload", tr("На устройство")) { open = true }
     if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            containerColor = ru.ponos.music.ui.theme.Elevated,
-            title = { Text(tr("Отправить на устройство"), color = TextPrimary, fontFamily = MonoFont, fontSize = 18.sp) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (peer in targets) {
-                        ru.ponos.music.ui.library.PonosButton(peer.name, "peer", modifier = Modifier.fillMaxWidth()) {
-                            open = false
-                            ru.ponos.music.data.peers.PeerSync.pushAlbum(peer, albumId)
-                            android.widget.Toast.makeText(context, trf("Альбом отправляется на {} — прогресс на странице «Устройства».", peer.name), android.widget.Toast.LENGTH_SHORT).show()
-                        }
+        SendToDeviceDialog(albumId, title) { open = false }
+    }
+}
+
+/** Попап выбора устройства: все спаренные устройства со статусом; отправить можно на те, что в сети и разрешают добавлять. */
+@Composable
+private fun SendToDeviceDialog(albumId: Long, title: String, onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var sent by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(sent) {
+        if (sent != null) {
+            kotlinx.coroutines.delay(900)
+            onClose()
+        }
+    }
+    PonosDialog(onDismiss = onClose) {
+        DialogHeader(tr("Отправить на устройство"), title, false, icon = "upload")
+        for (device in ru.ponos.music.data.peers.Pairing.devices()) {
+            val peer = ru.ponos.music.data.peers.PeerCatalog.peerById(device.id)
+            val ready = peer != null && device.receives("upload")
+            val status = when {
+                peer == null -> tr("не в сети")
+                !device.receives("upload") -> tr("не разрешает добавлять")
+                else -> tr("в сети")
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .alpha(if (ready) 1f else 0.55f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(ru.ponos.music.ui.theme.Surface1.copy(alpha = 0.6f))
+                    .clickable(enabled = ready && sent == null) {
+                        ru.ponos.music.data.peers.PeerSync.pushAlbum(peer!!, albumId)
+                        android.widget.Toast.makeText(context, trf("Альбом отправляется на {} — прогресс на странице «Устройства».", device.name), android.widget.Toast.LENGTH_SHORT).show()
+                        sent = device.id
+                    }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                DeviceAvatar(40.dp, "peer", peer != null)
+                Column(Modifier.weight(1f)) {
+                    Text(device.name, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFont, maxLines = 1)
+                    Text(status, color = if (ready) ru.ponos.music.ui.theme.Accent else TextFaint, fontSize = 12.sp, fontFamily = MonoFont)
+                }
+                androidx.compose.animation.AnimatedContent(targetState = sent == device.id, label = "sent") { done ->
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).background(if (done) ru.ponos.music.ui.theme.Accent else ru.ponos.music.ui.theme.Accent.copy(alpha = if (ready) 0.16f else 0f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ru.ponos.music.ui.components.PIcon(
+                            if (done) "check" else "upload",
+                            18.dp,
+                            if (done) ru.ponos.music.ui.theme.OnAccent else if (ready) ru.ponos.music.ui.theme.Accent else TextFaint,
+                        )
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { open = false }) { Text(tr("Отмена"), color = TextPrimary, fontFamily = MonoFont) } },
-        )
+            }
+        }
+        ru.ponos.music.ui.library.PonosButton(tr("Закрыть"), "close", modifier = Modifier.fillMaxWidth()) { onClose() }
     }
 }
 
@@ -263,10 +313,12 @@ private fun DeleteAlbumAction(page: AlbumPage, onReload: () -> Unit) {
         }
     }
 
-    ru.ponos.music.ui.library.PonosButton(if (busy) tr("Удаляю…") else tr("Удалить"), "trash", enabled = !busy) { dialog = true }
-    val message = error
-    if (message != null) {
-        Text(message, color = ru.ponos.music.ui.theme.Danger, fontSize = 13.sp, fontFamily = MonoFont)
+    ActionTile("trash", if (busy) tr("Удаляю…") else tr("Удалить"), enabled = !busy) { dialog = true }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(error) {
+        val message = error ?: return@LaunchedEffect
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+        error = null
     }
     if (dialog) {
         AlertDialog(

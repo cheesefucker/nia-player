@@ -36,6 +36,7 @@ pub struct SyncState {
     pub last_error: Option<String>,
     pub last_sync: u64,
     pub mode: String,
+    pub cancelled: bool,
 }
 
 #[derive(Clone, PartialEq)]
@@ -54,6 +55,7 @@ struct Queue {
 static STORED: OnceLock<Mutex<Stored>> = OnceLock::new();
 static STATES: OnceLock<Mutex<HashMap<String, SyncState>>> = OnceLock::new();
 static QUEUE: OnceLock<Queue> = OnceLock::new();
+static CANCELLED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 
 #[derive(Deserialize)]
 pub struct SyncQuery {
@@ -76,6 +78,71 @@ pub fn routes() -> axum::Router {
         .route("/api/peers/{id}/pull", axum::routing::post(pull))
         .route("/api/peers/{id}/push", axum::routing::post(push))
         .route("/api/peers/{id}/delete", axum::routing::post(delete_remote))
+        .route("/api/peers/{id}/cancel", axum::routing::post(cancel))
+        .route("/api/peers/{id}/preview", axum::routing::get(preview))
+}
+
+async fn cancel(Path(id): Path<String>) -> ApiResult {
+    json(move || {
+        let removed = {
+            let mut jobs = queue().jobs.lock();
+            let before = jobs.len();
+            jobs.retain(|job| job_peer(job) != id);
+            before - jobs.len()
+        };
+        let state = state_of(&id);
+        if state.running {
+            cancelled().lock().insert(id.clone());
+        }
+        if state.mode == "pull" || removed > 0 {
+            set_enabled(&id, false);
+        }
+        log::info!("peer sync: {id} cancelled");
+        Ok(json!({"cancelled": state.running || removed > 0, "sync": is_enabled(&id)}))
+    })
+    .await
+}
+
+async fn preview(Path(id): Path<String>) -> ApiResult {
+    json(move || {
+        let peer = require(&id, "download")?;
+        let manifest = peers::fetch_manifest(&peer.base_url, &peer.id).map_err(|error| ApiError::new(502, error))?;
+        let rows = wanted(&manifest, None, &peer.id)?;
+        let bytes: u64 = rows.iter().filter_map(|row| row.get("size").and_then(Value::as_u64)).sum();
+        Ok(json!({"tracks": rows.len(), "bytes": bytes}))
+    })
+    .await
+}
+
+fn job_peer(job: &Job) -> &str {
+    match job {
+        Job::Peer(id) | Job::Album(id, _) | Job::Push(id, _) | Job::Delete(id, _) => id,
+    }
+}
+
+fn cancelled() -> &'static Mutex<HashSet<String>> {
+    CANCELLED.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+fn is_cancelled(peer_id: &str) -> bool {
+    cancelled().lock().contains(peer_id)
+}
+
+fn stop(peer: &Peer, total: u64) -> bool {
+    if !is_cancelled(&peer.id) {
+        return false;
+    }
+    cancelled().lock().remove(&peer.id);
+    update_state(&peer.id, |state| {
+        state.running = false;
+        state.current.clear();
+        state.cancelled = true;
+        state.last_error = None;
+        state.total = total;
+        state.last_sync = db::now() as u64;
+    });
+    log::info!("peer sync: {} stopped", peer.name);
+    true
 }
 
 fn require(id: &str, permission: &str) -> Result<Peer, ApiError> {
@@ -218,9 +285,7 @@ fn worker() {
                 queue.signal.wait(&mut jobs);
             }
         };
-        let peer_id = match &job {
-            Job::Peer(id) | Job::Album(id, _) | Job::Push(id, _) | Job::Delete(id, _) => id.clone(),
-        };
+        let peer_id = job_peer(&job).to_string();
         let Some(peer) = peers::find(&peer_id) else {
             log::info!("peer sync: {peer_id} is offline, skipped");
             continue;
@@ -372,7 +437,7 @@ fn download(client: &reqwest::blocking::Client, peer: &Peer, url: &str, target: 
     }
     let partial = target.with_extension(format!("{}.part", target.extension().map(|ext| ext.to_string_lossy().into_owned()).unwrap_or_default()));
     let result = (|| -> anyhow::Result<()> {
-        let mut file = std::fs::File::create(&partial)?;
+        let mut file = Abortable { file: std::fs::File::create(&partial)?, peer_id: &peer.id };
         response.copy_to(&mut file)?;
         file.flush()?;
         Ok(())
@@ -383,6 +448,24 @@ fn download(client: &reqwest::blocking::Client, peer: &Peer, url: &str, target: 
     }
     std::fs::rename(&partial, target)?;
     Ok(())
+}
+
+struct Abortable<'a> {
+    file: std::fs::File,
+    peer_id: &'a str,
+}
+
+impl Write for Abortable<'_> {
+    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+        if is_cancelled(self.peer_id) {
+            return Err(std::io::Error::other("cancelled"));
+        }
+        self.file.write(buffer)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.file.flush()
+    }
 }
 
 fn has_folder_cover(directory: &FsPath) -> bool {
@@ -450,6 +533,7 @@ fn run(peer: &Peer, album: Option<i64>) {
         }
     };
     let total = rows.len() as u64;
+    cancelled().lock().remove(&peer.id);
     update_state(&peer.id, |state| {
         state.running = total > 0;
         state.done = 0;
@@ -458,6 +542,7 @@ fn run(peer: &Peer, album: Option<i64>) {
         state.downloaded = 0;
         state.errors = 0;
         state.last_error = None;
+        state.cancelled = false;
         state.mode = "pull".into();
     });
     if total == 0 {
@@ -469,6 +554,12 @@ fn run(peer: &Peer, album: Option<i64>) {
     let mut covered: HashSet<PathBuf> = HashSet::new();
     let mut downloaded = 0u64;
     for (index, row) in rows.iter().enumerate() {
+        if stop(peer, total) {
+            if downloaded > 0 {
+                rescan();
+            }
+            return;
+        }
         let title = text_of(row, "title");
         update_state(&peer.id, |state| {
             state.done = index as u64;
@@ -480,6 +571,7 @@ fn run(peer: &Peer, album: Option<i64>) {
         let target = target_path(row);
         let url = format!("{}/api/sync/track/{id}/file?download=1", peer.base_url);
         match download(&client, peer, &url, &target) {
+            Err(_) if is_cancelled(&peer.id) => {}
             Ok(()) => {
                 downloaded += 1;
                 remember(&peer.id, pulled_key(row));
@@ -512,7 +604,9 @@ fn run(peer: &Peer, album: Option<i64>) {
 }
 
 fn begin(peer: &Peer, mode: &str, total: u64) {
+    cancelled().lock().remove(&peer.id);
     update_state(&peer.id, |state| {
+        state.cancelled = false;
         state.running = total > 0;
         state.done = 0;
         state.total = total;
@@ -563,6 +657,10 @@ fn push_album(peer: &Peer, album_id: i64) {
     let mut sent = 0u64;
     let mut cover_sent = false;
     for (index, row) in rows.iter().enumerate() {
+        if stop(peer, total) {
+            peers::request_refresh();
+            return;
+        }
         let title = text_of(row, "title");
         update_state(&peer.id, |state| {
             state.done = index as u64;
@@ -655,6 +753,10 @@ fn delete_album(peer: &Peer, album_id: i64) {
     let client = peers::http_client(Duration::from_secs(60));
     let mut deleted = 0u64;
     for (index, row) in rows.iter().enumerate() {
+        if stop(peer, total) {
+            peers::request_refresh();
+            return;
+        }
         let title = text_of(row, "title");
         update_state(&peer.id, |state| {
             state.done = index as u64;

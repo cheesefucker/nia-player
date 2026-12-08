@@ -271,6 +271,14 @@ pub struct PeerSyncState {
     pub last_error: Option<String>,
     pub last_sync: u64,
     pub mode: String,
+    pub cancelled: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct SyncPreview {
+    pub tracks: u64,
+    pub bytes: u64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

@@ -9,7 +9,7 @@ use super::home::HomePage;
 use super::widgets::{self, Button, CardOptions, GridOptions, IconState, TagKind, TrackColumns};
 use super::{Action, Collection, Route, Theme, View, menu};
 use crate::api::{
-    Album, AlbumDetails, Api, Artist, ArtistDetails, ArtistExternal, ArtistTop, Download, Edition, Fetch, MbStatus, PeerOrigin, PeersData, ScanStatus, SourcesStatus, Track, YtmAlbum,
+    Album, AlbumDetails, Api, Artist, ArtistDetails, ArtistExternal, ArtistTop, Download, Edition, Fetch, MbStatus, PeerOrigin, ScanStatus, SourcesStatus, Track, YtmAlbum,
     YtmAlbumCard, YtmArtist, YtmArtistCard, YtmSearch, encode, format_bytes, format_duration, format_long_duration, peer_album_tracks, remote_image,
 };
 use crate::config::DesktopConfig;
@@ -340,7 +340,7 @@ pub struct AlbumPage {
     confirm_delete: bool,
     data: Fetch<AlbumDetails>,
     artist: Option<Fetch<ArtistDetails>>,
-    peers: Option<Fetch<PeersData>>,
+    push: Option<super::devices::PushDialog>,
 }
 
 fn edition_label(edition: &Edition) -> String {
@@ -383,7 +383,7 @@ fn detail_cover(ui: &mut Ui, view: &mut View, url: Option<&str>, title: &str, ro
 impl AlbumPage {
     fn new(ctx: &egui::Context, api: &Api, id: i64) -> AlbumPage {
         let api = api.clone();
-        AlbumPage { id, confirm_delete: false, data: Fetch::spawn(ctx, move || api.get(&format!("/api/albums/{id}"))), artist: None, peers: None }
+        AlbumPage { id, confirm_delete: false, data: Fetch::spawn(ctx, move || api.get(&format!("/api/albums/{id}"))), artist: None, push: None }
     }
 
     fn show(&mut self, ui: &mut Ui, view: &mut View) {
@@ -474,22 +474,16 @@ impl AlbumPage {
                         if Button::new(Some("plus"), t("В очередь")).show(ui, view).clicked() {
                             view.actions.push(Action::Enqueue(details.tracks.clone()));
                         }
-                        if Button::new(Some("radio"), t("Отправить на устройство")).show(ui, view).clicked() {
-                            if self.peers.is_some() {
-                                self.peers = None;
-                            } else {
-                                let api = view.api.clone();
-                                self.peers = Some(Fetch::spawn(ui.ctx(), move || api.get("/api/peers")));
-                            }
+                        if Button::new(Some("upload"), t("Отправить на устройство")).show(ui, view).clicked() {
+                            self.push = Some(super::devices::PushDialog::new(ui.ctx(), view.api, album.id, &album.title));
                         }
                         if !self.confirm_delete && Button::new(Some("trash"), t("Удалить")).show(ui, view).clicked() {
                             self.confirm_delete = true;
                         }
                     });
-                    if let Some(peers) = &self.peers {
-                        ui.add_space(14.0);
-                        if super::devices::push_targets(ui, view, peers.get().as_ref(), album.id) {
-                            self.peers = None;
+                    if let Some(push) = &mut self.push {
+                        if !push.show(ui.ctx(), view) {
+                            self.push = None;
                         }
                     }
                     if self.confirm_delete {

@@ -286,9 +286,9 @@ fun WaitingDots(text: String) {
 }
 
 @Composable
-fun DialogHeader(eyebrow: String, name: String, live: Boolean) {
+fun DialogHeader(eyebrow: String, name: String, live: Boolean, icon: String = "peer") {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        DeviceAvatar(48.dp, "peer", live)
+        DeviceAvatar(48.dp, icon, live)
         Column {
             Text(eyebrow.uppercase(), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFont, letterSpacing = 1.sp)
             Text(name, color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFont, maxLines = 2)
@@ -297,7 +297,7 @@ fun DialogHeader(eyebrow: String, name: String, live: Boolean) {
 }
 
 @Composable
-private fun PonosDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+fun PonosDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
@@ -325,7 +325,7 @@ private fun PonosDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) 
 
 /** Кнопки диалога во всю ширину: основная сверху, вторая под ней. */
 @Composable
-private fun DialogButtons(primary: String, primaryIcon: String, secondary: String, onPrimary: () -> Unit, onSecondary: () -> Unit) {
+fun DialogButtons(primary: String, primaryIcon: String, secondary: String, onPrimary: () -> Unit, onSecondary: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PonosButton(primary, primaryIcon, accent = true, modifier = Modifier.fillMaxWidth()) { onPrimary() }
         PonosButton(secondary, "close", modifier = Modifier.fillMaxWidth()) { onSecondary() }

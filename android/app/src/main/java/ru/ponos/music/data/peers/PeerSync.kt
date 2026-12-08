@@ -41,7 +41,11 @@ object PeerSync {
         val lastError: String? = null,
         val lastSync: Long = 0L,
         val mode: String = "pull",
+        val cancelled: Boolean = false,
     )
+
+    /** Что скачает синхронизация: число треков и их общий размер. */
+    data class Preview(val tracks: Int, val bytes: Long)
 
     /** id пира → состояние последней синхронизации. */
     val states = mutableStateMapOf<String, State>()
@@ -54,6 +58,7 @@ object PeerSync {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val lock = Mutex()
+    private val stopping = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     fun isEnabled(peerId: String): Boolean = peerId.isNotEmpty() && peerId in AppSettings.syncPeers
 
@@ -88,6 +93,45 @@ object PeerSync {
             if (isEnabled(peer.id) && canDownload(peer.id) && states[peer.id]?.running != true) {
                 sync(peer)
             }
+        }
+    }
+
+    /** Считает, сколько треков скачает полная синхронизация с пиром. */
+    suspend fun preview(peer: ServerDiscovery.FoundPeer): Preview = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val wanted = wanted(peer, PeerCatalog.fetchManifest(peer.url), null)
+        Preview(wanted.size, wanted.sumOf { it.size ?: 0L })
+    }
+
+    /** Останавливает текущую операцию с пиром; полная синхронизация при этом выключается, чтобы не началась снова. */
+    fun cancel(peer: ServerDiscovery.FoundPeer) {
+        val key = stateKey(peer)
+        val state = states[key] ?: return
+        if (!state.running) {
+            return
+        }
+        stopping.add(key)
+        if (state.mode == "pull" && peer.id in AppSettings.syncPeers) {
+            AppSettings.syncPeers = AppSettings.syncPeers - peer.id
+        }
+    }
+
+    private fun stopped(peer: ServerDiscovery.FoundPeer, total: Int): Boolean {
+        if (!stopping.remove(stateKey(peer))) {
+            return false
+        }
+        update(peer) { it.copy(running = false, current = "", total = total, cancelled = true, lastError = null, lastSync = System.currentTimeMillis()) }
+        return true
+    }
+
+    private fun wanted(peer: ServerDiscovery.FoundPeer, manifest: ru.ponos.music.data.api.SyncManifest, albumId: Long?): List<Track> {
+        val index = App.db.trackPresence()
+        val pulled = if (albumId == null) AppSettings.peerPulled(peer.id) else emptySet()
+        return manifest.tracks.filter { track ->
+            track.duplicate_of == null &&
+                track.clip != true &&
+                (albumId == null || track.album_id == albumId) &&
+                !isPresent(index, track) &&
+                pulledKey(track) !in pulled
         }
     }
 
@@ -176,17 +220,10 @@ object PeerSync {
             update(peer) { it.copy(running = false, lastError = e.message) }
             return
         }
-        val index = App.db.trackPresence()
-        val pulled = if (albumId == null) AppSettings.peerPulled(peer.id) else emptySet()
         val years = manifest.albums.associate { it.id to it.year }
-        val wanted = manifest.tracks.filter { track ->
-            track.duplicate_of == null &&
-                track.clip != true &&
-                (albumId == null || track.album_id == albumId) &&
-                !isPresent(index, track) &&
-                pulledKey(track) !in pulled
-        }
-        update(peer) { it.copy(running = wanted.isNotEmpty(), done = 0, total = wanted.size, downloaded = 0, errors = 0, lastError = null, mode = "pull") }
+        val wanted = wanted(peer, manifest, albumId)
+        stopping.remove(stateKey(peer))
+        update(peer) { it.copy(running = wanted.isNotEmpty(), done = 0, total = wanted.size, downloaded = 0, errors = 0, lastError = null, mode = "pull", cancelled = false) }
         if (wanted.isEmpty()) {
             update(peer) { it.copy(running = false, lastSync = System.currentTimeMillis()) }
             return
@@ -195,6 +232,9 @@ object PeerSync {
         val covered = HashSet<File>()
         var downloaded = 0
         for ((position, track) in wanted.withIndex()) {
+            if (stopped(peer, wanted.size)) {
+                break
+            }
             update(peer) { it.copy(done = position, current = track.title) }
             val artist = track.album_artist?.takeIf { it.isNotBlank() } ?: track.artist
             val folder = File(root, "${LocalDb.safe(artist)}/${LocalDb.safe(track.album.orEmpty().ifBlank { "Unknown" })}")
@@ -243,6 +283,9 @@ object PeerSync {
             changed.intValue++
             App.libraryTick.value++
         }
+        if (states[stateKey(peer)]?.cancelled == true) {
+            return
+        }
         update(peer) { it.copy(running = false, done = wanted.size, current = "", lastSync = System.currentTimeMillis()) }
     }
 
@@ -279,11 +322,16 @@ object PeerSync {
 
     private fun push(peer: ServerDiscovery.FoundPeer, albumId: Long) {
         val tracks = App.db.localTracksByAlbum(albumId).filter { it.clipStart == null && File(it.path).isFile }
-        update(peer) { it.copy(running = tracks.isNotEmpty(), done = 0, total = tracks.size, downloaded = 0, errors = 0, lastError = null, mode = "push") }
+        stopping.remove(stateKey(peer))
+        update(peer) { it.copy(running = tracks.isNotEmpty(), done = 0, total = tracks.size, downloaded = 0, errors = 0, lastError = null, mode = "push", cancelled = false) }
         val base = peer.url.trimEnd('/')
         var sent = 0
         var coverSent = false
         for ((position, track) in tracks.withIndex()) {
+            if (stopped(peer, tracks.size)) {
+                scope.launch { PeerCatalog.refresh(force = true) }
+                return
+            }
             update(peer) { it.copy(done = position, current = track.title) }
             val artist = App.db.albumArtists(albumId).firstOrNull()?.second ?: track.artist
             val directory = "${LocalDb.safe(artist)}/${LocalDb.safe(track.album.ifBlank { "Unknown Album" })}"
@@ -345,9 +393,14 @@ object PeerSync {
             return
         }
         val tracks = manifest.tracks.filter { it.album_id == albumId }
-        update(peer) { it.copy(running = tracks.isNotEmpty(), done = 0, total = tracks.size, downloaded = 0, errors = 0, lastError = null, mode = "delete") }
+        stopping.remove(stateKey(peer))
+        update(peer) { it.copy(running = tracks.isNotEmpty(), done = 0, total = tracks.size, downloaded = 0, errors = 0, lastError = null, mode = "delete", cancelled = false) }
         var deleted = 0
         for ((position, track) in tracks.withIndex()) {
+            if (stopped(peer, tracks.size)) {
+                scope.launch { PeerCatalog.refresh(force = true) }
+                return
+            }
             update(peer) { it.copy(done = position, current = track.title) }
             try {
                 val request = okhttp3.Request.Builder()

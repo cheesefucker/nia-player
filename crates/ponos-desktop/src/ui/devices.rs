@@ -6,10 +6,10 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::pages::switch_row;
-use super::pairing::{self, appear, avatar, code_block, dialog_header, modal_frame, ordered, permission_icons, permission_tiles, radar, waiting_dots};
+use super::pairing::{self, appear, avatar, code_block, dialog_header, dialog_header_icon, modal_frame, ordered, permission_icons, permission_tiles, radar, waiting_dots};
 use super::widgets::{self, Button, GridOptions, IconState, SPRING, bezier};
 use super::{Action, Route, View};
-use crate::api::{Album, Api, Fetch, NearbyDevice, OutgoingPairings, PeerInfo, PeerOrigin, PeersData, encode};
+use crate::api::{Album, Api, Fetch, NearbyDevice, OutgoingPairings, PeerInfo, PeerOrigin, PeersData, SyncPreview, encode, format_bytes};
 use crate::i18n::{t, tf, tm, tn};
 use crate::theme::{self, DANGER};
 
@@ -35,6 +35,12 @@ struct OutgoingDialog {
     stage: Stage,
 }
 
+struct SyncConfirm {
+    id: String,
+    name: String,
+    preview: Fetch<SyncPreview>,
+}
+
 pub struct PeersPage {
     data: Fetch<PeersData>,
     refreshing: bool,
@@ -42,6 +48,7 @@ pub struct PeersPage {
     address: Option<String>,
     dialog: Option<OutgoingDialog>,
     unpairing: Option<String>,
+    sync_confirm: Option<SyncConfirm>,
     manual_url: String,
     manual_open: bool,
     advanced: bool,
@@ -75,6 +82,7 @@ impl PeersPage {
             address: lan_address(),
             dialog: None,
             unpairing: None,
+            sync_confirm: None,
             manual_url: String::new(),
             manual_open: false,
             advanced: false,
@@ -145,6 +153,7 @@ impl PeersPage {
         }
         ui.ctx().request_repaint_after(interval);
         self.outgoing_dialog(&ctx, view);
+        self.sync_dialog(&ctx, view);
         if !network {
             return;
         }
@@ -394,6 +403,58 @@ impl PeersPage {
         }
     }
 
+    fn sync_dialog(&mut self, ctx: &egui::Context, view: &mut View) {
+        let Some(confirm) = &self.sync_confirm else {
+            return;
+        };
+        let mut close = false;
+        let mut start = false;
+        egui::Modal::new(Id::unique("sync-confirm")).frame(modal_frame(view)).show(ctx, |ui| {
+            ui.set_width(460.0);
+            dialog_header_icon(ui, view, "sync", t("Синхронизация"), &confirm.name, true);
+            widgets::label(ui, &tf("Всё, чего нет на этом компьютере, скачается с {}. Новые треки будут докачиваться сами, пока синхронизация включена.", &[&confirm.name]), theme::mono(14.0, 400), view.palette.muted());
+            ui.add_space(18.0);
+            let preview = confirm.preview.get();
+            egui::Frame::new().fill(view.palette.accent_soft()).corner_radius(CornerRadius::same(14)).inner_margin(egui::Margin::symmetric(18, 14)).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                match (&preview, confirm.preview.error()) {
+                    (Some(preview), _) if preview.tracks == 0 => {
+                        widgets::label(ui, t("Всё уже есть здесь"), theme::mono(18.0, 700), view.palette.accent);
+                        widgets::small(ui, view, t("Будут скачиваться только новые треки"));
+                    }
+                    (Some(preview), _) => {
+                        widgets::label(ui, &tn("{} треков", preview.tracks), theme::mono(24.0, 700), view.palette.accent);
+                        widgets::small(ui, view, &tf("≈ {} на диске", &[&format_bytes(Some(preview.bytes as f64))]));
+                    }
+                    (None, Some(error)) => {
+                        widgets::label(ui, &tm(&error), theme::mono(14.0, 500), DANGER);
+                    }
+                    (None, None) => waiting_dots(ui, view, t("Считаю, что скачать")),
+                }
+            });
+            ui.add_space(20.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                let ready = preview.is_some();
+                if Button::new(Some("download"), t("Синхронизировать")).accent().enabled(ready).show(ui, view).clicked() {
+                    start = true;
+                }
+                if Button::new(Some("close"), t("Отмена")).show(ui, view).clicked() {
+                    close = true;
+                }
+            });
+        });
+        if start {
+            let id = encode(&confirm.id);
+            Self::post(view.api, format!("/api/peers/{id}/sync?enabled=true"), None);
+            close = true;
+        }
+        if close {
+            self.sync_confirm = None;
+            self.reload(ctx, view.api, Duration::from_millis(500));
+        }
+    }
+
     fn peer_card(&mut self, ui: &mut Ui, view: &mut View, peer: &PeerInfo) {
         let api = view.api.clone();
         let ctx = ui.ctx().clone();
@@ -401,6 +462,7 @@ impl PeersPage {
         let mut new_permissions: Option<Vec<String>> = None;
         let mut reject_offer = false;
         let mut unpair = false;
+        let mut stop = false;
         let confirming = self.unpairing.as_deref() == Some(peer.id.as_str());
         let mut toggle_confirm = false;
         let online = peer.online;
@@ -490,10 +552,26 @@ impl PeersPage {
                     "delete" => t("Удаляю «{}» — {} из {}"),
                     _ => t("Скачиваю «{}» — {} из {}"),
                 };
-                widgets::label(ui, &tf(template, &[&state.current, &(state.done + 1).min(state.total), &state.total]), theme::mono(13.0, 500), view.palette.accent);
+                ui.horizontal(|ui| {
+                    widgets::label(ui, &tf(template, &[&state.current, &(state.done + 1).min(state.total), &state.total]), theme::mono(13.0, 500), view.palette.accent);
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if Button::new(Some("close"), t("Остановить")).show(ui, view).clicked() {
+                            stop = true;
+                        }
+                    });
+                });
                 ui.add_space(6.0);
                 let shown = ui.ctx().animate_value_with_time(Id::unique(("sync-bar", &peer.id)), fraction, 0.4);
                 widgets::bar(ui, view, shown, ui.available_width());
+            }
+            if !state.running && state.cancelled {
+                ui.add_space(10.0);
+                let summary = match state.mode.as_str() {
+                    "push" => tf("Остановлено — отправлено {} из {}", &[&state.downloaded, &state.total]),
+                    "delete" => tf("Остановлено — удалено {} из {}", &[&state.downloaded, &state.total]),
+                    _ => tf("Остановлено — скачано {} из {}", &[&state.downloaded, &state.total]),
+                };
+                widgets::small(ui, view, &summary);
             }
             let error = peer.last_error.clone().or_else(|| if state.running { None } else { state.last_error.clone() });
             if let (true, Some(error)) = (online, error) {
@@ -535,12 +613,25 @@ impl PeersPage {
             view.actions.push(Action::Toast(tf("Пара с {} разорвана", &[&peer.name])));
             self.reload(&ctx, &api, Duration::from_millis(1500));
         }
-        if let Some(enabled) = toggled {
-            Self::post(&api, format!("/api/peers/{}/sync?enabled={enabled}", encode(&peer.id)), None);
-            if enabled {
-                Self::post(&api, format!("/api/peers/{}/pull", encode(&peer.id)), None);
+        if stop {
+            Self::post(&api, format!("/api/peers/{}/cancel", encode(&peer.id)), None);
+            view.actions.push(Action::Toast(t("Останавливаю…").to_string()));
+            self.reload(&ctx, &api, Duration::from_millis(600));
+        }
+        match toggled {
+            Some(true) => {
+                let preview_api = api.clone();
+                let path = format!("/api/peers/{}/preview", encode(&peer.id));
+                self.sync_confirm = Some(SyncConfirm { id: peer.id.clone(), name: peer.name.clone(), preview: Fetch::spawn(&ctx, move || preview_api.get(&path)) });
             }
-            self.reload(&ctx, &api, Duration::from_millis(500));
+            Some(false) => {
+                Self::post(&api, format!("/api/peers/{}/sync?enabled=false", encode(&peer.id)), None);
+                if state.running && state.mode == "pull" {
+                    Self::post(&api, format!("/api/peers/{}/cancel", encode(&peer.id)), None);
+                }
+                self.reload(&ctx, &api, Duration::from_millis(500));
+            }
+            None => {}
         }
     }
 }
@@ -638,28 +729,100 @@ impl PeerLibraryPage {
     }
 }
 
-pub fn push_targets(ui: &mut Ui, view: &mut View, peers: Option<&PeersData>, album_id: i64) -> bool {
-    let Some(data) = peers else {
-        widgets::small(ui, view, t("Загружаю устройства…"));
-        return false;
-    };
-    let targets: Vec<&PeerInfo> = data.devices.iter().filter(|peer| peer.online && peer.can("upload")).collect();
-    if targets.is_empty() {
-        widgets::small(ui, view, t("Нет устройств в сети, которые разрешили добавлять треки."));
-        return false;
+/// Попап «Отправить на устройство»: список спаренных устройств с понятным статусом каждого.
+pub struct PushDialog {
+    peers: Fetch<PeersData>,
+    album_id: i64,
+    title: String,
+    sent: Option<(String, f64)>,
+}
+
+impl PushDialog {
+    pub fn new(ctx: &egui::Context, api: &Api, album_id: i64, title: &str) -> PushDialog {
+        let api = api.clone();
+        PushDialog { peers: Fetch::spawn(ctx, move || api.get("/api/peers")), album_id, title: title.to_string(), sent: None }
     }
-    let mut sent = false;
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-        for peer in targets {
-            if Button::new(Some("radio"), &peer.name).show(ui, view).clicked() {
-                PeersPage::post(view.api, format!("/api/peers/{}/push?album_id={album_id}", encode(&peer.id)), None);
-                view.actions.push(Action::Toast(tf("Альбом отправляется на {} — прогресс на странице «Устройства».", &[&peer.name])));
-                sent = true;
+
+    /// Возвращает false, когда попап нужно закрыть.
+    pub fn show(&mut self, ctx: &egui::Context, view: &mut View) -> bool {
+        let mut open = true;
+        let mut send: Option<PeerInfo> = None;
+        let response = egui::Modal::new(Id::unique(("push-dialog", self.album_id))).frame(modal_frame(view)).show(ctx, |ui| {
+            ui.set_width(440.0);
+            dialog_header_icon(ui, view, "upload", t("Отправить на устройство"), &self.title, false);
+            let Some(data) = self.peers.get() else {
+                match self.peers.error() {
+                    Some(error) => widgets::error(ui, view, &error),
+                    None => waiting_dots(ui, view, t("Загружаю устройства")),
+                }
+                return;
+            };
+            if data.devices.is_empty() {
+                widgets::small(ui, view, t("Нет спаренных устройств. Подключите их на странице «Устройства»."));
             }
+            for (index, peer) in data.devices.iter().enumerate() {
+                let amount = appear(ui, view, Id::unique(("push-row", self.album_id, &peer.id)), index as f64 * 0.05);
+                let ready = peer.online && peer.can("upload");
+                let done = self.sent.as_ref().filter(|(id, _)| *id == peer.id).map(|(_, at)| *at);
+                ui.scope(|ui| {
+                    ui.set_opacity(amount * if ready { 1.0 } else { 0.55 });
+                    let frame = egui::Frame::new().fill(view.palette.hover()).corner_radius(CornerRadius::same(14)).inner_margin(egui::Margin::symmetric(14, 10));
+                    frame.show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 12.0;
+                            avatar(ui, view, 38.0, "peer", peer.online);
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 2.0;
+                                widgets::label(ui, &peer.name, theme::mono(15.0, 700), view.palette.text);
+                                let status = if !peer.online {
+                                    t("не в сети")
+                                } else if !peer.can("upload") {
+                                    t("не разрешает добавлять")
+                                } else {
+                                    t("в сети")
+                                };
+                                widgets::label(ui, status, theme::mono(12.0, 500), if ready { view.palette.accent } else { view.palette.muted() });
+                            });
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                if let Some(at) = done {
+                                    let pop = bezier(SPRING, ((view.time - at) / 0.45).clamp(0.0, 1.0) as f32);
+                                    let (rect, _) = ui.allocate_exact_size(vec2(34.0, 34.0), egui::Sense::hover());
+                                    ui.painter().circle_filled(rect.center(), 16.0 * pop, view.palette.accent);
+                                    widgets::paint_icon_scaled(ui, view, "check", rect.center(), 18.0, pop, 0.0, view.palette.on_accent);
+                                    ui.ctx().request_repaint();
+                                } else if Button::new(Some("upload"), t("Отправить")).accent().enabled(ready).show(ui, view).clicked() {
+                                    send = Some(peer.clone());
+                                }
+                            });
+                        });
+                    });
+                });
+                ui.add_space(8.0);
+            }
+            ui.add_space(10.0);
+            if let Some((_, at)) = &self.sent {
+                if view.time - at > 1.1 {
+                    open = false;
+                }
+                ui.ctx().request_repaint();
+            }
+            ui.vertical_centered(|ui| {
+                if Button::new(Some("close"), t("Закрыть")).show(ui, view).clicked() {
+                    open = false;
+                }
+            });
+        });
+        if response.should_close() {
+            open = false;
         }
-    });
-    sent
+        if let Some(peer) = send {
+            PeersPage::post(view.api, format!("/api/peers/{}/push?album_id={}", encode(&peer.id), self.album_id), None);
+            view.actions.push(Action::Toast(tf("Альбом отправляется на {} — прогресс на странице «Устройства».", &[&peer.name])));
+            self.sent = Some((peer.id.clone(), view.time));
+        }
+        open
+    }
 }
 
 fn lan_address() -> Option<String> {

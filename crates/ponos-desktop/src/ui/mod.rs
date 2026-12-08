@@ -37,6 +37,8 @@ pub const SIDEBAR: f32 = 220.0;
 pub const PLAYER: f32 = 88.0;
 const PLAYER_WAVE_HEIGHT: f32 = 0.75;
 const NAV_TOP: f32 = 56.0;
+const NOW_OPEN_CURVE: [f32; 4] = [0.2, 0.9, 0.25, 1.0];
+const NOW_CLOSE_CURVE: [f32; 4] = [0.4, 0.0, 0.2, 1.0];
 const NAV_BUTTON: f32 = 34.0;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -218,6 +220,8 @@ pub struct PonosApp<'a> {
     title: String,
     now_open: bool,
     now_changed: f64,
+    now_from: f32,
+    mini_cover: Option<Rect>,
     queue_changed: f64,
     history: Vec<i64>,
     recorded: Option<i64>,
@@ -274,6 +278,8 @@ impl<'a> PonosApp<'a> {
             title: String::new(),
             now_open,
             now_changed: -10.0,
+            now_from: 0.0,
+            mini_cover: None,
             queue_changed: -10.0,
             history,
             recorded: None,
@@ -315,10 +321,25 @@ impl<'a> PonosApp<'a> {
 
     fn set_now_open(&mut self, open: bool) {
         if self.now_open != open {
+            let time = self.time();
+            let current = self.now_progress(time);
+            if open && current <= 0.0 {
+                self.now.reset();
+            }
+            self.now_from = current;
             self.now_open = open;
-            self.now_changed = self.time();
-            self.now.reset();
+            self.now_changed = time;
         }
+    }
+
+    /// Положение анимации экрана «Сейчас играет» от 0 (закрыт) до 1 (открыт); продолжается с того места, где её прервали.
+    fn now_progress(&self, time: f64) -> f32 {
+        let target = if self.now_open { 1.0 } else { 0.0 };
+        let distance = (target - self.now_from).abs();
+        let duration = if self.now_open { 0.62 } else { 0.46 } * distance.max(0.35) as f64;
+        let linear = ((time - self.now_changed) / duration).clamp(0.0, 1.0) as f32;
+        let eased = if self.now_open { bezier(NOW_OPEN_CURVE, linear) } else { bezier(NOW_CLOSE_CURVE, linear) };
+        self.now_from + (target - self.now_from) * eased
     }
 
     fn go_back(&mut self) {
@@ -721,6 +742,8 @@ impl<'a> PonosApp<'a> {
         let now_open = self.now_open;
         let show_queue = self.shared.show_queue;
         let mut seek_drag = self.seek_drag;
+        let mut mini_cover = self.mini_cover;
+        let hero = self.now_progress(time) > 0.0;
         let opacity = self.shared.config.background_opacity.clamp(0.0, 1.0);
         egui::Panel::bottom("player").exact_size(PLAYER).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(alpha(palette.glass(), opacity))).show(
             ui,
@@ -742,9 +765,12 @@ impl<'a> PonosApp<'a> {
                 let track_rect = Rect::from_min_size(pos2(left.left(), left.center().y - 28.0), vec2(left.width(), 56.0));
                 let track_response = ui.interact(track_rect, ui.scope_id().with("track"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
                 let hover = ui.ctx().animate_bool_with_time(track_response.id.with("hover"), track_response.hovered(), 0.3);
+                mini_cover = Some(Rect::from_center_size(pos2(left.left() + 28.0, left.center().y), Vec2::splat(56.0)));
                 let cover = Rect::from_center_size(pos2(left.left() + 28.0, left.center().y), Vec2::splat(56.0) * (1.0 + 0.06 * bezier(widgets::SPRING, hover)));
-                widgets::paint_cover(ui, view, track.cover().as_deref(), cover, 10.0, if track.album.is_empty() { &track.title } else { &track.album });
-                if hover > 0.0 {
+                if !hero {
+                    widgets::paint_cover(ui, view, track.cover().as_deref(), cover, 10.0, if track.album.is_empty() { &track.title } else { &track.album });
+                }
+                if hover > 0.0 && !hero {
                     ui.painter().rect_filled(cover, CornerRadius::same(6), Color32::from_black_alpha((128.0 * hover) as u8));
                     widgets::paint_icon(ui, view, "up", cover.center(), 20.0, Color32::from_white_alpha((255.0 * hover) as u8));
                 }
@@ -818,6 +844,7 @@ impl<'a> PonosApp<'a> {
             },
         );
         self.seek_drag = seek_drag;
+        self.mini_cover = mini_cover;
     }
 
     fn view_parts(&mut self, time: f64) -> ViewParts<'_> {
@@ -1178,9 +1205,9 @@ impl eframe::App for PonosApp<'_> {
         }
         self.handle_keys(&ctx);
         let mut actions: Vec<Action> = Vec::new();
-        let now_elapsed = time - self.now_changed;
-        let now_visible = self.now_open || now_elapsed < 0.26;
-        let now_cover = self.now_open && now_elapsed > 0.42;
+        let now_progress = self.now_progress(time);
+        let now_visible = self.now_open || now_progress > 0.0;
+        let now_cover = self.now_open && now_progress >= 1.0;
         if !now_cover {
             if let Some(track) = &track {
                 self.player_bar(root, &mut actions, track);
@@ -1196,10 +1223,10 @@ impl eframe::App for PonosApp<'_> {
             let mut state = std::mem::take(&mut self.now);
             let player = self.shared.player.clone();
             let open = self.now_open;
-            let changed = self.now_changed;
+            let origin = self.mini_cover;
             let mut parts = self.view_parts(time);
             let view = &mut parts.view(&palette, &mut actions);
-            now::show(&ctx, view, &mut state, track, &player, open, time - changed);
+            now::show(&ctx, view, &mut state, track, &player, open, now_progress, origin);
             let repaint = view.repaint.get();
             self.now = state;
             if repaint || playing {
