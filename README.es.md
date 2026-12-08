@@ -27,7 +27,8 @@
 - **Se ve bien.** Cada portada se convierte en un fondo animado que se mueve con la música.
 - **Encuentra música nueva.** Busca en tu biblioteca, en YouTube Music y en Soulseek desde una sola barra de búsqueda. Descarga una canción o un álbum entero con un clic.
 - **Descarga torrents.** Pega un enlace magnet o abre un archivo `.torrent`, y la música va directa a tu biblioteca.
-- **También funciona en el teléfono.** La app de Android tiene su propia biblioteca para escuchar sin conexión, reproduce la música de tu ordenador en casa y se sincroniza con él.
+- **También funciona en el teléfono.** La app de Android tiene su propia biblioteca para escuchar sin conexión, su propia búsqueda en YouTube y Soulseek, y recibe música de otras apps: **Compartir → ponos music** con archivos de audio, un zip con un álbum, un enlace magnet o un `.torrent`.
+- **Conecta tus dispositivos.** Empareja tu teléfono y tus ordenadores en la Wi-Fi de casa: escucha la música de uno en otro, envía un álbum a otro dispositivo con un toque o mantén las bibliotecas sincronizadas. Tú decides qué puede hacer cada par: escuchar, descargar, añadir, borrar.
 
 ## Descargar
 
@@ -92,11 +93,14 @@ Para desinstalarlo: `./install.sh --uninstall`.
 
 1. **Elige tu carpeta de música.** En el ordenador abre **Ajustes** y elige la carpeta con tu música y la carpeta de descargas. Por defecto ponos usa las carpetas *Música* y *Descargas* de tu usuario.
 2. **Cerrar la ventana no cierra ponos.** Se queda en la bandeja del sistema y la música sigue sonando. Para salir del todo, haz clic derecho en el icono de la bandeja y elige **Salir**.
-3. **Conecta tu teléfono** (opcional):
-   - ponos tiene que estar abierto en el ordenador y los dos dispositivos deben estar en la misma red Wi-Fi.
-   - En el teléfono abre **Ajustes → Servidor** y pulsa **Buscar en la red**. El teléfono encuentra el ordenador y lo recuerda.
+3. **Conecta tus dispositivos** (opcional):
+   - Abre ponos en los dos dispositivos. Deben estar en la misma red Wi-Fi.
+   - Abre **Dispositivos** (en el ordenador está en la barra lateral; en el teléfono, en **Más → Dispositivos**). El otro dispositivo aparece en **Cerca**: pulsa **Emparejar**.
+   - Elige el **acceso compartido**: *Escuchar*, *Descargar*, *Añadir*, *Borrar*. Es igual para ambos dispositivos, y el otro lado puede desmarcar lo que no quiera.
+   - Comprueba que el código coincide en las dos pantallas y confirma en el otro dispositivo.
    - Si Windows pregunta si permitir a ponos el acceso a la red, permítelo para **redes privadas**.
-   - La música añadida en el teléfono se copia sola al ordenador cuando está disponible (por defecto solo por Wi-Fi). Para escuchar un álbum del ordenador sin conexión, ábrelo en el teléfono y pulsa **Descargar al teléfono**; en la misma página está **Quitar del teléfono**.
+   - Ahora los álbumes del dispositivo emparejado aparecen en tu biblioteca y suenan por la red. Activa **Sincronización** en la tarjeta del dispositivo para descargar todo lo que aún no tienes; las canciones nuevas se descargarán solas mientras esté activada. Para copiar un solo álbum, ábrelo y pulsa **Enviar al dispositivo**.
+   - Los dispositivos no emparejados no ven tu biblioteca. Puedes cambiar el acceso o **Desemparejar** en cualquier momento; el cambio se aplica en ambos lados.
 4. **Soulseek** (opcional): abre **Ajustes → Soulseek**, inventa un nombre de usuario y una contraseña y pulsa **Conectar**. La cuenta se crea automáticamente al entrar por primera vez.
 
 ## Atajos útiles (ordenador)
@@ -110,7 +114,7 @@ Para desinstalarlo: `./install.sh --uninstall`.
 
 ## ¿Algo no funciona?
 
-- **El teléfono no encuentra el ordenador.** Comprueba que ponos está abierto en el ordenador y que los dos dispositivos están en la misma Wi-Fi. También puedes escribir la dirección a mano en **Ajustes → Servidor**: `http://<IP del ordenador>:8765`.
+- **El otro dispositivo no aparece en Cerca.** Comprueba que ponos está abierto en los dos dispositivos, que están en la misma Wi-Fi (no en una red de invitados) y que **Participar en la red de dispositivos** está activado en **Dispositivos**. En Windows, permite ponos en el firewall para redes privadas.
 - **Android no instala el APK.** Permite instalar apps desconocidas para la aplicación con la que abriste el archivo: *Ajustes → Aplicaciones → Acceso especial → Instalar apps desconocidas*.
 - **YouTube no suena en Linux.** Actualiza `yt-dlp` y comprueba que `deno` o `node` están instalados.
 - **Otra cosa**: [abre un issue](https://github.com/cheesefucker/ponos-music/issues) y cuenta qué ha pasado.

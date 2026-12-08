@@ -27,7 +27,8 @@
 - **Looks good.** Every album cover becomes a moving background that reacts to the music.
 - **Finds new music.** Search your library, YouTube Music and Soulseek from one search box. Download a track or a whole album with one click.
 - **Downloads torrents.** Paste a magnet link or open a `.torrent` file. The music goes straight into your library.
-- **Works on your phone too.** The Android app keeps its own library for offline listening, streams from your computer at home and syncs with it.
+- **Works on your phone too.** The Android app has its own library for offline listening, its own YouTube and Soulseek search, and takes music from other apps: **Share → ponos music** with audio files, a zip archive of an album, a magnet link or a `.torrent`.
+- **Connects your devices.** Pair your phone and computers on the home Wi-Fi: play music from each other's libraries, send an album to another device in one tap, or keep libraries in sync. You decide what each pair may do — listen, download, add, delete.
 
 ## Download
 
@@ -92,11 +93,14 @@ To remove it, run `./install.sh --uninstall`.
 
 1. **Choose your music folder.** On the computer, open **Settings** and pick the folder with your music and the downloads folder. By default ponos uses the *Music* and *Downloads* folders of your user.
 2. **Closing the window doesn't quit ponos.** It goes to the system tray and the music keeps playing. To quit, right-click the tray icon and choose **Quit**.
-3. **Connect your phone** (optional):
-   - Keep ponos running on the computer. Both devices must be on the same Wi-Fi network.
-   - On the phone, open **Settings → Server** and tap **Find on network**. The phone finds the computer and remembers it.
+3. **Connect your devices** (optional):
+   - Open ponos on both devices. They must be on the same Wi-Fi network.
+   - Open **Devices** (on the computer it's in the sidebar, on the phone under **More → Devices**). The other device shows up under **Nearby** — tap **Pair**.
+   - Pick the **shared access**: *Listen*, *Download*, *Add*, *Delete*. It is the same for both devices, and the other side can untick what it doesn't want.
+   - Check that the code on both screens matches and confirm on the other device.
    - If Windows asks whether to allow ponos on the network, allow it for **private networks**.
-   - Music added on the phone is copied to the computer by itself whenever the computer is reachable (over Wi-Fi only by default). To listen to a computer album offline, open it on the phone and tap **Download to phone**; the same page has **Remove from phone**.
+   - Now the paired device's albums appear in your library and play over the network. Turn on **Sync** on the device card to download everything you don't have yet — new tracks will keep arriving while sync is on. To copy one album, open it and tap **Send to device**.
+   - Unpaired devices can't see your library. You can change the access or **Unpair** at any time; it takes effect on both sides.
 4. **Soulseek** (optional): open **Settings → Soulseek**, make up any nickname and password, and tap **Connect**. The account is created automatically on first login.
 
 ## Handy shortcuts (computer)
@@ -110,7 +114,7 @@ To remove it, run `./install.sh --uninstall`.
 
 ## Problems?
 
-- **The phone can't find the computer.** Check that ponos is running on the computer and both devices are on the same Wi-Fi. You can also type the address by hand in **Settings → Server**: `http://<computer IP>:8765`.
+- **The other device doesn't show up under Nearby.** Check that ponos is open on both devices, they are on the same Wi-Fi (not a guest network) and **Join the device network** is on in **Devices**. On Windows, allow ponos in the firewall for private networks.
 - **Android won't install the APK.** Allow installing unknown apps for the app you opened the file with: *Settings → Apps → Special access → Install unknown apps*.
 - **YouTube doesn't play on Linux.** Update `yt-dlp` and make sure `deno` or `node` is installed.
 - **Something else** — [open an issue](https://github.com/cheesefucker/ponos-music/issues) and describe what happened.
