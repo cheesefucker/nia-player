@@ -120,8 +120,26 @@ pub struct Backend {
     pub notice: Option<String>,
 }
 
+fn init_core(config: &DesktopConfig) {
+    let data = config::data_dir();
+    ponos_core::config::init(ponos_core::config::Settings {
+        music_dir: PathBuf::from(&config.music_dir),
+        data_dir: data.clone(),
+        downloads_dir: PathBuf::from(&config.downloads_dir),
+        frontend_dir: data.join("web"),
+        scan_on_startup: config.scan_on_startup,
+        musicbrainz_enabled: config.musicbrainz_enabled,
+        serve_frontend: false,
+        slskd_url: String::new(),
+        slskd_api_key: String::new(),
+        ffmpeg: config::bundled("ffmpeg"),
+        yt_dlp: config::bundled("yt-dlp"),
+    });
+}
+
 pub fn start_backend(config: &DesktopConfig) -> Backend {
     if config.use_remote && !config.remote_url.trim().is_empty() {
+        init_core(config);
         return Backend { base: config.remote_url.trim().trim_end_matches('/').to_string(), embedded: false, notice: None };
     }
     let host = if config.lan_access { [0, 0, 0, 0] } else { [127, 0, 0, 1] };
@@ -129,6 +147,7 @@ pub fn start_backend(config: &DesktopConfig) -> Backend {
     let listener = match TcpListener::bind(SocketAddr::from((host, config.port))) {
         Ok(listener) => listener,
         Err(error) => {
+            init_core(config);
             if Api::new(&local).health() {
                 let notice = crate::i18n::tf("Порт {} уже занят другим сервером ponos — приложение подключено к нему.", &[&config.port]);
                 return Backend { base: local, embedded: false, notice: Some(notice) };

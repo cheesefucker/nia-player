@@ -17,6 +17,11 @@ const ANALYSIS: usize = 4096;
 const BUFFER_SECONDS: usize = 3;
 const MAX_FAILURES: u32 = 3;
 
+enum PlaySource {
+    Url(String),
+    Video(String),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum Repeat {
     #[default]
@@ -277,7 +282,10 @@ impl Player {
             self.halt(state);
             return;
         };
-        let url = self.inner.api.url(&track.stream_path(&state.quality));
+        let source = match (&track.video_id, track.is_youtube()) {
+            (Some(video_id), true) => PlaySource::Video(video_id.clone()),
+            _ => PlaySource::Url(self.inner.api.url(&track.stream_path(&state.quality))),
+        };
         let generation = {
             let mut audio = self.inner.audio.lock();
             audio.generation += 1;
@@ -297,7 +305,7 @@ impl Player {
         Self::bump(state);
         let player = self.clone();
         let start = state.offset;
-        std::thread::Builder::new().name("decoder".into()).spawn(move || player.decode(generation, url, start)).expect("decoder thread");
+        std::thread::Builder::new().name("decoder".into()).spawn(move || player.decode(generation, source, start)).expect("decoder thread");
         self.repaint();
     }
 
@@ -317,13 +325,28 @@ impl Player {
         self.repaint();
     }
 
-    fn decode(&self, generation: u64, url: String, start: f64) {
+    fn decode(&self, generation: u64, source: PlaySource, start: f64) {
+        let (url, headers) = match source {
+            PlaySource::Url(url) => (url, Vec::new()),
+            PlaySource::Video(video_id) => match ponos_core::sources::youtube::resolve_stream(&video_id) {
+                Ok(info) => (info.url, info.headers),
+                Err(error) => {
+                    let detail = format!("{error:#}");
+                    self.fail(generation, crate::i18n::tf("YouTube: {}", &[&detail]));
+                    return;
+                }
+            },
+        };
         let rate = *self.inner.rate.lock();
         let channels = *self.inner.channels.lock() as usize;
         let mut command = ponos_core::process::command(&self.inner.ffmpeg);
         command.args(["-nostdin", "-hide_banner", "-loglevel", "error"]);
         if url.starts_with("http") {
             command.args(["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]);
+        }
+        if !headers.is_empty() {
+            let text = headers.iter().map(|(name, value)| format!("{name}: {value}")).collect::<Vec<String>>().join("\r\n");
+            command.args(["-headers", &text]);
         }
         if start > 0.05 {
             command.args(["-ss", &format!("{start:.3}")]);
