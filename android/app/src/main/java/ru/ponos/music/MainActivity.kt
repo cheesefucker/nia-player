@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         App.init(this)
         ru.ponos.music.data.Updates.start()
+        ru.ponos.music.data.share.ZipImport.prune(this)
         launchLocalScan()
         handleShareIntent(intent)
         handleDebugIntent(intent)
@@ -154,8 +155,13 @@ class MainActivity : ComponentActivity() {
         if (streams.isEmpty()) {
             return
         }
-        App.goToRoot(NavTarget.Downloads)
         val described = streams.map { it to ru.ponos.music.data.share.SharedImport.describe(this, it) }
+        val singleZip = described.singleOrNull()?.second
+        if (singleZip != null && singleZip.kind == ru.ponos.music.data.share.IncomingFile.Kind.ZIP) {
+            ru.ponos.music.data.share.ZipImport.start(this, singleZip)
+            return
+        }
+        App.goToRoot(NavTarget.Downloads)
         val files = described.mapNotNull { it.second }.filter { it.kind != ru.ponos.music.data.share.IncomingFile.Kind.TORRENT }
         var accepted = false
         for ((uri, file) in described) {
@@ -623,6 +629,8 @@ private fun RootContent() {
         }
 
         ru.ponos.music.ui.screens.PairingRequestDialog()
+
+        ru.ponos.music.ui.screens.ZipImportDialog()
 
         RadioToast(
             Modifier
