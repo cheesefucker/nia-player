@@ -240,7 +240,6 @@ YouTube Music ничего не предложил		YouTube Music suggested noth
 Интерфейс подстраивается под обложку играющего альбома.		The interface takes its colors from the playing album's cover.	La interfaz toma los colores de la portada del álbum que suena.	Интерфейс ойноп жаткан альбомдун мукабасына ылайыкташат.
 Язык		Language	Idioma	Тил
 Как в системе		System default	Como el sistema	Системадагыдай
-Папки с музыкой задаются на удалённом сервере.		Music folders are set on the remote server.	Las carpetas de música se configuran en el servidor remoto.	Музыка папкалары алыскы серверде коюлат.
 Папка с музыкой		Music folder	Carpeta de música	Музыка папкасы
 Папка загрузок		Downloads folder	Carpeta de descargas	Жүктөөлөр папкасы
 Выбрать папку…		Choose folder…	Elegir carpeta…	Папка тандоо…
@@ -292,20 +291,8 @@ Soulseek на телефоне		Soulseek on the phone	Soulseek en el teléfono	�
 Движок 		Engine 	Motor 	Кыймылдаткыч 
 Сервер		Server	Servidor	Сервер
 Сервер: {}		Server: {}	Servidor: {}	Сервер: {}
-Сейчас: {} ({})		Now: {} ({})	Ahora: {} ({})	Азыр: {} ({})
-встроенный		built-in	integrado	ичине орнотулган
-внешний		external	externo	тышкы
-Встроенный сервер		Built-in server	Servidor integrado	Ичине орнотулган сервер
-Удалённый сервер		Remote server	Servidor remoto	Алыскы сервер
-Адрес сервера		Server address	Dirección del servidor	Сервердин дареги
 Порт		Port	Puerto	Порт
-Найти серверы в сети		Find servers on the network	Buscar servidores en la red	Тармакта серверлерди табуу
-Ищу серверы в сети…		Searching for servers…	Buscando servidores…	Серверлер изделүүдө…
-Серверы в сети		Servers on the network	Servidores en la red	Тармактагы серверлер
-Серверов не найдено		No servers found	No se encontraron servidores	Сервер табылган жок
 Подключиться		Connect	Conectar	Байланышуу
-Сервер найден: {} — сохраните и перезапустите		Server found: {} — save and restart	Servidor encontrado: {} — guarde y reinicie	Сервер табылды: {} — сактап, кайра ишке түшүрүңүз
-Сервер не отвечает		Server is not responding	El servidor no responde	Сервер жооп бербейт
 Сканировать при запуске		Scan on startup	Escanear al iniciar	Иштеткенде сканерлөө
 Приложение		App	Aplicación	Колдонмо
 Сворачивать в трей		Minimize to tray	Minimizar a la bandeja	Трейге жыйыштыруу
@@ -589,7 +576,6 @@ YouTube: {}		YouTube: {}	YouTube: {}	YouTube: {}
 Подтвердить		Confirm	Confirmar	Ырастоо
 Пока нет спаренных устройств. Нажмите «Найти устройства», чтобы подключить своё устройство или устройство друга.		No paired devices yet. Press “Find devices” to connect your own device or a friend's.	Aún no hay dispositivos emparejados. Pulsa «Buscar dispositivos» para conectar tu dispositivo o el de un amigo.	Азырынча жупташкан түзмөк жок. Өз түзмөгүңүздү же досуңуздун түзмөгүн туташтыруу үчүн «Түзмөктөрдү табуу» баскычын басыңыз.
 Последняя операция: {}		Last operation: {}	Última operación: {}	Акыркы аракет: {}
-Приложение подключено к серверу {} как клиент. Устройства спариваются на самом сервере; чтобы этот компьютер стал отдельным устройством сети, отключите подключение к серверу в настройках.		The app is connected to the server {} as a client. Devices are paired on the server itself; to make this computer a separate device on the network, turn off the server connection in settings.	La aplicación está conectada al servidor {} como cliente. Los dispositivos se emparejan en el propio servidor; para que este ordenador sea un dispositivo independiente de la red, desactiva la conexión al servidor en los ajustes.	Колдонмо {} серверине кардар катары туташкан. Түзмөктөр сервердин өзүндө жупташтырылат; бул компьютер тармактын өзүнчө түзмөгү болушу үчүн жөндөөлөрдөн серверге туташууну өчүрүңүз.
 Разорвать пару		Unpair	Desemparejar	Жупту үзүү
 Разрешить этому устройству:		Allow this device to:	Permitir a este dispositivo:	Бул түзмөккө уруксат берүү:
 Рядом		Nearby	Cerca	Жакын жерде
@@ -610,3 +596,4 @@ YouTube: {}		YouTube: {}	YouTube: {}	YouTube: {}
 Участвовать в сети устройств		Join the device network	Participar en la red de dispositivos	Түзмөктөр тармагына катышуу
 Этот компьютер виден в локальной сети и может спариваться с другими устройствами. Без спаривания к библиотеке никто не получит доступ.		This computer is visible on the local network and can pair with other devices. Nobody gets access to the library without pairing.	Este ordenador es visible en la red local y puede emparejarse con otros dispositivos. Nadie accede a la biblioteca sin emparejarse.	Бул компьютер жергиликтүү тармакта көрүнөт жана башка түзмөктөр менен жупташа алат. Жупташпай туруп китепканага эч ким кире албайт.
 Это устройство уже спарено — подтверждение заменит прежнюю пару.		This device is already paired — confirming replaces the old pairing.	Este dispositivo ya está emparejado: al confirmar se sustituirá el emparejamiento anterior.	Бул түзмөк мурунтан эле жупташкан — ырастоо мурунку жупту алмаштырат.
+Сейчас: {}		Now: {}	Ahora: {}	Азыр: {}

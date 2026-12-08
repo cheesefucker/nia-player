@@ -139,10 +139,6 @@ fn init_core(config: &DesktopConfig) {
 }
 
 pub fn start_backend(config: &DesktopConfig) -> Backend {
-    if config.use_remote && !config.remote_url.trim().is_empty() {
-        init_core(config);
-        return Backend { base: config.remote_url.trim().trim_end_matches('/').to_string(), embedded: false, notice: None };
-    }
     let host = if config.lan_access { [0, 0, 0, 0] } else { [127, 0, 0, 1] };
     let local = format!("http://127.0.0.1:{}", config.port);
     let listener = match TcpListener::bind(SocketAddr::from((host, config.port))) {

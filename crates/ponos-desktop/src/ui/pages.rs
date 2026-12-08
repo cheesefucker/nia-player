@@ -13,7 +13,6 @@ use crate::api::{
     YtmAlbumCard, YtmArtist, YtmArtistCard, YtmSearch, encode, format_bytes, format_duration, format_long_duration, peer_album_tracks, remote_image,
 };
 use crate::config::DesktopConfig;
-use crate::discovery::FoundServer;
 use crate::i18n::{self, t, tf, tm, tn};
 use crate::theme::{self, DANGER};
 
@@ -1281,8 +1280,6 @@ pub struct SettingsPage {
     sources: Fetch<SourcesStatus>,
     scan: Fetch<ScanStatus>,
     musicbrainz: Fetch<MbStatus>,
-    found: Fetch<Vec<FoundServer>>,
-    searched: bool,
     polled: Instant,
     soulseek_user: String,
     soulseek_password: String,
@@ -1388,8 +1385,6 @@ impl SettingsPage {
             sources: Fetch::spawn(ctx, move || sources_api.get("/api/sources/status")),
             scan: Fetch::spawn(ctx, move || scan_api.get("/api/library/status")),
             musicbrainz: Fetch::spawn(ctx, move || mb_api.get("/api/musicbrainz/status")),
-            found: Fetch::spawn(ctx, || Ok(Vec::new())),
-            searched: false,
             polled: Instant::now(),
             soulseek_user: String::new(),
             soulseek_password: String::new(),
@@ -1415,7 +1410,6 @@ impl SettingsPage {
         }
         ui.ctx().request_repaint_after(interval);
         widgets::h1(ui, view, t("Настройки"), None);
-        let field_width = 420.0f32.min(ui.available_width() - 260.0).max(200.0);
 
         widgets::card(ui, view, t("Внешний вид"), |ui, view| {
             let mut stylized = view.config.stylized_covers;
@@ -1463,34 +1457,29 @@ impl SettingsPage {
         });
 
         widgets::card(ui, view, t("Библиотека"), |ui, view| {
-            if self.draft.use_remote {
-                widgets::muted(ui, view, t("Папки с музыкой задаются на удалённом сервере."));
-                ui.add_space(12.0);
-            } else {
-                let music = view.config.music_dir.clone();
-                if let Some(folder) = folder_row(ui, view, t("Папка с музыкой"), &music) {
-                    self.draft.music_dir = folder.clone();
-                    view.config.music_dir = folder;
-                    save_folders(view);
-                }
-                let downloads = view.config.downloads_dir.clone();
-                if let Some(folder) = folder_row(ui, view, t("Папка загрузок"), &downloads) {
-                    self.draft.downloads_dir = folder.clone();
-                    view.config.downloads_dir = folder;
-                    save_folders(view);
-                }
-                if view.config.needs_restart(view.running) {
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 12.0;
-                        widgets::muted(ui, view, t("Новые папки подключатся после перезапуска."));
-                        if Button::new(Some("repeat"), t("Перезапустить")).accent().show(ui, view).clicked() {
-                            view.actions.push(Action::Restart);
-                        }
-                    });
-                }
-                ui.add_space(12.0);
+            let music = view.config.music_dir.clone();
+            if let Some(folder) = folder_row(ui, view, t("Папка с музыкой"), &music) {
+                self.draft.music_dir = folder.clone();
+                view.config.music_dir = folder;
+                save_folders(view);
             }
+            let downloads = view.config.downloads_dir.clone();
+            if let Some(folder) = folder_row(ui, view, t("Папка загрузок"), &downloads) {
+                self.draft.downloads_dir = folder.clone();
+                view.config.downloads_dir = folder;
+                save_folders(view);
+            }
+            if view.config.needs_restart(view.running) {
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 12.0;
+                    widgets::muted(ui, view, t("Новые папки подключатся после перезапуска."));
+                    if Button::new(Some("repeat"), t("Перезапустить")).accent().show(ui, view).clicked() {
+                        view.actions.push(Action::Restart);
+                    }
+                });
+            }
+            ui.add_space(12.0);
             let running = self.scan.get().is_some_and(|scan| scan.running);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
@@ -1643,69 +1632,8 @@ impl SettingsPage {
         });
 
         widgets::card(ui, view, t("Сервер"), |ui, view| {
-            widgets::muted(ui, view, &tf("Сейчас: {} ({})", &[&view.api.base(), &if view.backend_embedded { t("встроенный") } else { t("внешний") }]));
+            widgets::muted(ui, view, &tf("Сейчас: {}", &[&view.api.base()]));
             ui.add_space(12.0);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
-                if widgets::chip(ui, view, t("Встроенный сервер"), !self.draft.use_remote).clicked() {
-                    self.draft.use_remote = false;
-                }
-                if widgets::chip(ui, view, t("Удалённый сервер"), self.draft.use_remote).clicked() {
-                    self.draft.use_remote = true;
-                }
-            });
-            ui.add_space(12.0);
-            if self.draft.use_remote {
-                setting_row(ui, view, t("Адрес сервера"), |ui, view| {
-                    widgets::input(ui, view, &mut self.draft.remote_url, "http://192.168.1.10:8765", field_width, true, false);
-                });
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 10.0;
-                    let scanning = self.found.is_busy();
-                    if Button::new(None, t("Найти серверы в сети")).enabled(!scanning).show(ui, view).clicked() {
-                        self.searched = true;
-                        self.found.reload(ui.ctx(), crate::discovery::scan);
-                    }
-                    if scanning {
-                        widgets::small(ui, view, t("Ищу серверы в сети…"));
-                    }
-                });
-                if self.searched && !self.found.is_busy() {
-                    match self.found.get() {
-                        Some(servers) if servers.is_empty() => {
-                            ui.add_space(8.0);
-                            widgets::muted(ui, view, t("Серверов не найдено"));
-                        }
-                        Some(servers) => {
-                            ui.add_space(8.0);
-                            widgets::label(ui, t("Серверы в сети"), theme::mono(15.0, 500), view.palette.muted());
-                            for server in servers {
-                                ui.add_space(4.0);
-                                ui.horizontal(|ui| {
-                                    ui.spacing_mut().item_spacing.x = 10.0;
-                                    widgets::label(ui, &server.name, theme::mono(16.0, 700), view.palette.text);
-                                    widgets::label(ui, &server.url, theme::mono(14.0, 400), view.palette.muted());
-                                    if Button::new(None, t("Подключиться")).show(ui, view).clicked() {
-                                        self.draft.remote_url = server.url.clone();
-                                        let api = Api::new(&server.url);
-                                        let name = server.name.clone();
-                                        view.actions.push(Action::Background(Box::new(move |_: &Api| {
-                                            if api.health() {
-                                                Ok(tf("Сервер найден: {} — сохраните и перезапустите", &[&name]).into())
-                                            } else {
-                                                Err(anyhow::anyhow!(crate::i18n::tm(t("Сервер не отвечает"))))
-                                            }
-                                        })));
-                                    }
-                                });
-                            }
-                        }
-                        None => {}
-                    }
-                }
-                return;
-            }
             setting_row(ui, view, t("Порт"), |ui, _| {
                 ui.add(egui::DragValue::new(&mut self.draft.port).range(1024..=65535));
             });

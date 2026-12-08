@@ -7,8 +7,6 @@ pub const DEFAULT_PORT: u16 = 8765;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct DesktopConfig {
-    pub use_remote: bool,
-    pub remote_url: String,
     pub port: u16,
     pub lan_access: bool,
     pub lan_open: bool,
@@ -36,8 +34,6 @@ impl Default for DesktopConfig {
         let music = dirs::audio_dir().unwrap_or_else(|| home().join("Music"));
         let downloads = dirs::download_dir().unwrap_or_else(|| home().join("Downloads"));
         DesktopConfig {
-            use_remote: false,
-            remote_url: String::new(),
             port: DEFAULT_PORT,
             lan_access: true,
             lan_open: false,
@@ -101,8 +97,6 @@ impl DesktopConfig {
     pub fn needs_restart(&self, running: &DesktopConfig) -> bool {
         let server = |config: &DesktopConfig| {
             (
-                config.use_remote,
-                config.remote_url.clone(),
                 config.port,
                 config.lan_access,
                 config.lan_open,

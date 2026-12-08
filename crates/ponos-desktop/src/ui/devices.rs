@@ -100,7 +100,7 @@ impl PeersPage {
             widgets::h1(ui, view, t("Устройства"), count);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let label = if self.refreshing { t("Ищу…") } else { t("Найти устройства") };
-                if Button::new(Some("search"), label).accent().enabled(!self.refreshing && !view.running.use_remote).show(ui, view).clicked() {
+                if Button::new(Some("search"), label).accent().enabled(!self.refreshing).show(ui, view).clicked() {
                     search_clicked = true;
                 }
             });
@@ -114,15 +114,6 @@ impl PeersPage {
             self.search(&ctx, &api);
         }
         self.this_device(ui, view, data.as_ref());
-        if view.running.use_remote {
-            widgets::notice(
-                ui,
-                view,
-                &tf("Приложение подключено к серверу {} как клиент. Устройства спариваются на самом сервере; чтобы этот компьютер стал отдельным устройством сети, отключите подключение к серверу в настройках.", &[&view.api.base()]),
-                false,
-            );
-            return;
-        }
         let Some(data) = data else {
             match self.data.error() {
                 Some(error) => widgets::error(ui, view, &error),
