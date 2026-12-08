@@ -232,6 +232,10 @@ YouTube Music ничего не предложил		YouTube Music suggested noth
 Стилизованные обложки		Stylized covers	Portadas estilizadas	Стилдештирилген мукабалар
 Векторные версии на главной, в альбомах и артистах. Оригинал — при наведении.		Vector versions on Home, albums and artists. Hover to see the original.	Versiones vectoriales en Inicio, álbumes y artistas. Pasa el ratón para ver la original.	Башкы бетте, альбомдордо жана аткаруучуларда вектордук версиялар. Түп нускасы — курсор алып барганда.
 Векторные версии на главной, в альбомах и артистах.		Vector versions on Home, albums and artists.	Versiones vectoriales en Inicio, álbumes y artistas.	Башкы бетте, альбомдордо жана аткаруучуларда вектордук версиялар.
+Прозрачность фона		Background opacity	Opacidad del fondo	Фон тунуктугу
+Насколько прозрачен фон плеера: при уменьшении сквозь окна виден рабочий стол.		How transparent the player background is: lower it to reveal the desktop through the window.	Qué tan transparente es el fondo del reproductor: redúcelo para ver el escritorio a través de la ventana.	Ойноткучтун фону канчалык тунук: азайтсаңыз, терезенин аркылуу иш үстөлү көрүнөт.
+Прозрачность векторного арта		Vector art opacity	Opacidad del arte vectorial	Вектордук арттын тунуктугу
+Насколько прозрачны векторные версии обложек на фоне и на экране воспроизведения.		How transparent the vector cover versions are on the background and the now-playing screen.	Qué tan transparentes son las versiones vectoriales de las portadas en el fondo y en la pantalla de reproducción.	Фондо жана ойноо экранындагы мукабалардын вектордук версиялар канчалык тунук.
 Цвета по обложке		Colors from cover	Colores de la portada	Мукабадан түстөр
 Интерфейс подстраивается под обложку играющего альбома.		The interface takes its colors from the playing album's cover.	La interfaz toma los colores de la portada del álbum que suena.	Интерфейс ойноп жаткан альбомдун мукабасына ылайыкташат.
 Язык		Language	Idioma	Тил

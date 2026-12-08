@@ -605,13 +605,14 @@ impl<'a> PonosApp<'a> {
 
     fn sidebar(&mut self, ui: &mut Ui, actions: &mut Vec<Action>) {
         let palette = self.palette;
+        let opacity = self.shared.config.background_opacity.clamp(0.0, 1.0);
         let time = self.time();
         let bottom = if self.shared.player.current().is_some() { PLAYER + 12.0 } else { 12.0 };
         egui::Panel::left("sidebar")
             .exact_size(SIDEBAR)
             .resizable(false)
             .show_separator_line(false)
-            .frame(egui::Frame::new().fill(palette.mantle).inner_margin(egui::Margin { left: 12, right: 12, top: 18, bottom: bottom as i8 }))
+            .frame(egui::Frame::new().fill(alpha(palette.mantle, opacity)).inner_margin(egui::Margin { left: 12, right: 12, top: 18, bottom: bottom as i8 }))
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
                 let (logo_rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 66.0), Sense::hover());
@@ -697,7 +698,8 @@ impl<'a> PonosApp<'a> {
         let now_open = self.now_open;
         let show_queue = self.shared.show_queue;
         let mut seek_drag = self.seek_drag;
-        egui::Panel::bottom("player").exact_size(PLAYER).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(palette.glass())).show(
+        let opacity = self.shared.config.background_opacity.clamp(0.0, 1.0);
+        egui::Panel::bottom("player").exact_size(PLAYER).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(alpha(palette.glass(), opacity))).show(
             ui,
             |ui| {
                 let rect = ui.max_rect();
@@ -1163,7 +1165,8 @@ impl eframe::App for PonosApp<'_> {
             self.sidebar(root, &mut actions);
             self.content(root, &mut actions, track.as_ref());
         } else {
-            egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(self.palette.base)).show(root, |_| {});
+            let opacity = self.shared.config.background_opacity.clamp(0.0, 1.0);
+            egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(alpha(self.palette.base, opacity))).show(root, |_| {});
         }
         if now_visible && let Some(track) = &track {
             let palette = self.palette;
@@ -1220,7 +1223,8 @@ impl PonosApp<'_> {
         let mut next_background = Background::None;
         let can_back = !self.back.is_empty();
         let can_forward = !self.forward.is_empty();
-        egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(palette.base)).show(root, |ui| {
+        let opacity = self.shared.config.background_opacity.clamp(0.0, 1.0);
+        egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(alpha(palette.base, opacity))).show(root, |ui| {
             let viewport = ui.max_rect();
             let mut parts = ViewParts {
                 api: &self.shared.api,
@@ -1318,6 +1322,7 @@ pub fn run_window(shared: &mut Shared) -> eframe::Result {
             .with_app_id("ponos")
             .with_inner_size(size)
             .with_min_inner_size([900.0, 560.0])
+            .with_transparent(true)
             .with_icon(egui::IconData { rgba, width, height }),
         run_and_return: true,
         ..Default::default()

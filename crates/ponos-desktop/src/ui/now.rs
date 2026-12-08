@@ -76,7 +76,7 @@ fn wall(ui: &Ui, view: &mut View, rect: Rect, text: &str) {
         return;
     }
     let lines = (rect.height() / row).ceil() as usize + 1;
-    let color = alpha(view.palette.accent, 0.10);
+    let color = alpha(view.palette.accent, 0.10 * view.config.art_opacity.clamp(0.0, 1.0));
     for line in 0..lines {
         let y = rect.top() + line as f32 * row - (1.0 - WALL_GAP) * size / 2.0;
         let start = rect.left() - if line % 2 == 1 { 1.6 * size } else { 0.0 };
@@ -194,7 +194,7 @@ pub fn paint_layers(ui: &Ui, view: &mut View, url: &str, rect: Rect, opaque: boo
             let scale = 1.0 + level * LAYER_SCALE;
             let shown = Rect::from_center_size(rect.center(), rect.size() * scale);
             let layer_opacity = match (opaque, kind) {
-                (true, LayerKind::Shapes) => 1.0,
+                (true, LayerKind::Shapes) => view.config.background_opacity.clamp(0.0, 1.0),
                 (true, LayerKind::Strokes) => (0.72 + level * 0.28) * art::BACKDROP_ALPHA,
                 _ => 0.72 + level * 0.28,
             };
@@ -265,14 +265,14 @@ pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &
         let rect = screen.translate(vec2(0.0, offset));
         let (_, _) = ui.allocate_exact_size(screen.size(), Sense::click());
         ui.set_clip_rect(screen);
-        ui.painter().rect_filled(rect, CornerRadius::ZERO, view.palette.base);
+        ui.painter().rect_filled(rect, CornerRadius::ZERO, alpha(view.palette.base, view.config.background_opacity.clamp(0.0, 1.0)));
         let cover_url = track.cover();
         let lines = cover_url.as_deref().and_then(|url| view.vectors.lines(url));
         let colors: Vec<[u8; 3]> = lines.as_ref().map(|lines| lines.colors.clone()).unwrap_or_default();
         wall(ui, view, rect, &track.album);
         spectrum(ui, view, rect, &colors);
         if let Some(url) = &cover_url {
-            paint_layers(ui, view, url, rect, true, 1.0);
+            paint_layers(ui, view, url, rect, true, view.config.art_opacity.clamp(0.0, 1.0));
         }
         let side = (rect.height() * 0.68).min(rect.width() * 0.44).min(760.0);
         title_band(ui, view, state, rect, track, &colors);

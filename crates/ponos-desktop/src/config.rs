@@ -21,6 +21,10 @@ pub struct DesktopConfig {
     pub cover_theme: bool,
     pub show_queue: bool,
     pub stylized_covers: bool,
+    #[serde(default = "default_background_opacity")]
+    pub background_opacity: f32,
+    #[serde(default = "default_art_opacity")]
+    pub art_opacity: f32,
     pub language: String,
     pub check_updates: bool,
     pub skipped_update: String,
@@ -45,11 +49,21 @@ impl Default for DesktopConfig {
             cover_theme: true,
             show_queue: false,
             stylized_covers: false,
+            background_opacity: 1.0,
+            art_opacity: 1.0,
             language: String::new(),
             check_updates: true,
             skipped_update: String::new(),
         }
     }
+}
+
+fn default_background_opacity() -> f32 {
+    1.0
+}
+
+fn default_art_opacity() -> f32 {
+    1.0
 }
 
 fn home() -> PathBuf {
@@ -122,4 +136,35 @@ pub fn bundled(name: &str) -> String {
 
 pub fn bundled_dir(name: &str) -> Option<PathBuf> {
     install_dirs().into_iter().map(|directory| directory.join(name)).find(|candidate| candidate.join("index.html").is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_config_without_background_opacity_gets_default() {
+        let json = serde_json::json!({
+            "use_remote": false,
+            "remote_url": "",
+            "port": DEFAULT_PORT,
+            "lan_access": true,
+            "music_dir": "/music",
+            "downloads_dir": "/downloads",
+            "scan_on_startup": true,
+            "musicbrainz_enabled": true,
+            "slskd_port": 5030,
+            "close_to_tray": true,
+            "start_hidden": false,
+            "cover_theme": true,
+            "show_queue": false,
+            "stylized_covers": false,
+            "language": "",
+            "check_updates": true,
+            "skipped_update": "",
+        });
+        let config: DesktopConfig = serde_json::from_value(json).unwrap();
+        assert_eq!(config.background_opacity, 1.0);
+        assert_eq!(config.art_opacity, 1.0);
+    }
 }

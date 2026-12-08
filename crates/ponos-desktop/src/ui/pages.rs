@@ -1188,6 +1188,35 @@ fn switch_row(ui: &mut Ui, view: &View, value: &mut bool, title: &str, hint: &st
     changed
 }
 
+fn range_row(ui: &mut Ui, view: &mut View, value: &mut f32, title: &str, hint: &str, id: egui::Id) -> (bool, bool) {
+    let mut changed = false;
+    let mut released = false;
+    ui.horizontal(|ui| {
+        let width = ui.available_width();
+        ui.vertical(|ui| {
+            ui.set_width((width - 280.0 - 16.0).max(100.0));
+            ui.spacing_mut().item_spacing.y = 2.0;
+            widgets::label(ui, title, theme::mono(16.0, 700), view.palette.text);
+            if !hint.is_empty() {
+                widgets::label(ui, hint, theme::mono(14.0, 400), view.palette.muted());
+            }
+        });
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            let (rect, _) = ui.allocate_exact_size(vec2(220.0, 24.0), Sense::hover());
+            let output = widgets::range(ui, view, rect, *value, id);
+            widgets::label(ui, &format!("{}%", (value.clamp(0.0, 1.0) * 100.0).round()), theme::mono(14.0, 500), view.palette.muted());
+            if let Some(dragged) = output.value {
+                *value = dragged.clamp(0.0, 1.0);
+                changed = true;
+            }
+            released = output.released;
+        });
+    });
+    ui.add_space(8.0);
+    (changed, released)
+}
+
 fn local_time(seconds: f64) -> String {
     use chrono::TimeZone;
     match chrono::Local.timestamp_opt(seconds as i64, 0).single() {
@@ -1239,6 +1268,24 @@ impl SettingsPage {
                 view.config.stylized_covers = stylized;
                 self.draft.stylized_covers = stylized;
                 let _ = view.config.save();
+            }
+            let mut opacity = view.config.background_opacity;
+            let (changed, released) = range_row(ui, view, &mut opacity, t("Прозрачность фона"), t("Насколько прозрачен фон плеера: при уменьшении сквозь окна виден рабочий стол."), egui::Id::unique("appearance-background-opacity"));
+            if changed {
+                view.config.background_opacity = opacity;
+                self.draft.background_opacity = opacity;
+                if released {
+                    let _ = view.config.save();
+                }
+            }
+            let mut art_opacity = view.config.art_opacity;
+            let (changed, released) = range_row(ui, view, &mut art_opacity, t("Прозрачность векторного арта"), t("Насколько прозрачны векторные версии обложек на фоне и на экране воспроизведения."), egui::Id::unique("appearance-art-opacity"));
+            if changed {
+                view.config.art_opacity = art_opacity;
+                self.draft.art_opacity = art_opacity;
+                if released {
+                    let _ = view.config.save();
+                }
             }
             switch_row(ui, view, &mut self.draft.cover_theme, t("Цвета по обложке"), t("Интерфейс подстраивается под обложку играющего альбома."));
             ui.add_space(6.0);
