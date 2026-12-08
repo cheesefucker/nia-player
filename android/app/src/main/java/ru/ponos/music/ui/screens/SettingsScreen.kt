@@ -61,9 +61,6 @@ fun SettingsScreen() {
     var scanProgress by remember { mutableStateOf<Int?>(null) }
     var found by remember { mutableStateOf<List<String>?>(null) }
     var serverTest by remember { mutableStateOf<String?>(null) }
-    var shareLibrary by remember { mutableStateOf(AppSettings.shareLibrary) }
-    var peerScanBusy by remember { mutableStateOf(false) }
-    var discovered by remember { mutableStateOf<List<ru.ponos.music.data.ServerDiscovery.FoundPeer>?>(null) }
     var importState by remember { mutableStateOf<ImportState?>(null) }
     var importSummary by remember { mutableStateOf<LocalDb.ImportResult?>(null) }
 
@@ -201,64 +198,6 @@ fun SettingsScreen() {
         }
         item { AppearanceCard() }
         item { QualityCard() }
-        item {
-            SettingsCard(tr("Устройства")) {
-                Muted(tr("Устройства в локальной сети, которые раздают свою библиотеку. Треки чужих альбомов играют прямо с них."))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Раздавать библиотеку этого телефона"), color = ru.ponos.music.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = ru.ponos.music.ui.theme.MonoFont)
-                        Muted(tr("Другие устройства в сети увидят альбомы телефона и будут играть их напрямую."))
-                    }
-                    Switch(
-                        checked = shareLibrary,
-                        onCheckedChange = {
-                            shareLibrary = it
-                            AppSettings.shareLibrary = it
-                            if (it) {
-                                App.startPeerSharing()
-                            } else {
-                                App.stopPeerSharing()
-                            }
-                        },
-                        colors = androidx.compose.material3.SwitchDefaults.colors(
-                            checkedTrackColor = ru.ponos.music.ui.theme.Accent,
-                            checkedThumbColor = ru.ponos.music.ui.theme.OnAccent,
-                            uncheckedTrackColor = ru.ponos.music.ui.theme.Surface1,
-                        ),
-                    )
-                }
-                androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    ru.ponos.music.ui.library.PonosButton(
-                        if (peerScanBusy) tr("Ищу…") else tr("Найти устройства"),
-                        "search",
-                        enabled = !peerScanBusy,
-                    ) {
-                        peerScanBusy = true
-                        discovered = null
-                        scope.launch {
-                            val result = withContext(Dispatchers.IO) { ru.ponos.music.data.ServerDiscovery.scanUdp() }
-                            discovered = result
-                            peerScanBusy = false
-                        }
-                    }
-                }
-                val devices = discovered ?: ru.ponos.music.data.peers.PeerCatalog.peers.toList()
-                if (devices.isEmpty()) {
-                    if (discovered != null) {
-                        Muted(trf("Устройств не найдено. Проверь, что устройства в той же сети и раздают библиотеку: {}", ru.ponos.music.data.ServerDiscovery.localSubnets().joinToString { "$it.*" }.ifEmpty { tr("(нет Wi-Fi)") }), ru.ponos.music.ui.theme.Danger)
-                    }
-                } else {
-                    Muted(if (devices.size == 1) tr("Найдено устройство:") else trf("Найдено устройств: {}", devices.size))
-                    Muted(tr("Синхронизация скачивает на телефон треки устройства, которых здесь нет. Удалённые на телефоне треки повторно не скачиваются."))
-                    for (device in devices) {
-                        PeerDeviceRow(device)
-                    }
-                }
-            }
-        }
         item { ru.ponos.music.ui.components.UpdatesCard() }
         item {
             SettingsCard(tr("Библиотека телефона")) {
@@ -451,33 +390,3 @@ private fun readMetadata(context: android.content.Context, uri: Uri): FileMeta {
 
 private fun nullOrBlank(value: String?): String? = if (value.isNullOrBlank()) null else value.trim()
 
-@Composable
-private fun PeerDeviceRow(device: ru.ponos.music.data.ServerDiscovery.FoundPeer) {
-    var enabled by remember(device.id) { mutableStateOf(ru.ponos.music.data.peers.PeerSync.isEnabled(device.id)) }
-    val state = ru.ponos.music.data.peers.PeerSync.states[device.id.ifEmpty { device.url }]
-    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(device.name.ifBlank { tr("Без имени") }, color = ru.ponos.music.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = ru.ponos.music.ui.theme.MonoFont)
-            Muted(device.url)
-            when {
-                state?.running == true -> Muted(trf("Синхронизация: {} из {}", state.done, state.total))
-                state?.lastError != null -> Muted(state.lastError, ru.ponos.music.ui.theme.Danger)
-                enabled && state != null && state.lastSync > 0 -> Muted(tr("Синхронизировано"))
-            }
-        }
-        if (device.id.isNotEmpty()) {
-            Switch(
-                checked = enabled,
-                onCheckedChange = {
-                    enabled = it
-                    ru.ponos.music.data.peers.PeerSync.setEnabled(device, it)
-                },
-                colors = androidx.compose.material3.SwitchDefaults.colors(
-                    checkedTrackColor = ru.ponos.music.ui.theme.Accent,
-                    checkedThumbColor = ru.ponos.music.ui.theme.OnAccent,
-                    uncheckedTrackColor = ru.ponos.music.ui.theme.Surface1,
-                ),
-            )
-        }
-    }
-}

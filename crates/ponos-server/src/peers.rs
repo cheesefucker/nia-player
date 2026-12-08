@@ -23,6 +23,7 @@ pub struct Peer {
     pub manifest: Option<Arc<Value>>,
     pub manifest_at: u64,
     pub track_count: u64,
+    pub album_count: u64,
     pub last_error: Option<String>,
 }
 
@@ -39,13 +40,24 @@ pub fn routes() -> axum::Router {
     axum::Router::new()
         .route("/api/peers", axum::routing::get(list_peers))
         .route("/api/peers/refresh", axum::routing::post(trigger_refresh))
+        .route("/api/peers/{id}/albums", axum::routing::get(peer_albums))
 }
 
 async fn list_peers() -> ApiResult {
     json(|| Ok(json!({
         "own_id": ponos_core::config::device_id(),
+        "own_name": hostname::get().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
+        "scanning": STARTED.load(Ordering::SeqCst),
         "peers": snapshot()
     })))
+    .await
+}
+
+async fn peer_albums(axum::extract::Path(id): axum::extract::Path<String>) -> ApiResult {
+    json(move || {
+        let peer = find(&id).ok_or_else(|| crate::error::ApiError::not_found("peer is offline"))?;
+        Ok(crate::aggregate::peer_albums(&peer))
+    })
     .await
 }
 
@@ -81,6 +93,7 @@ fn snapshot() -> Vec<Value> {
             map.insert("name".into(), json!(peer.name));
             map.insert("base_url".into(), json!(peer.base_url));
             map.insert("track_count".into(), json!(peer.track_count));
+            map.insert("album_count".into(), json!(peer.album_count));
             map.insert("last_seen".into(), json!(peer.last_seen));
             map.insert("last_error".into(), json!(peer.last_error));
             map.insert("sync".into(), json!(peer_sync::is_enabled(&peer.id)));
@@ -232,7 +245,14 @@ fn refresh_peers(force: bool) {
             .and_then(Value::as_array)
             .map(|tracks| tracks.iter().filter(|track| track.get("duplicate_of").is_none_or(Value::is_null)).count() as u64)
             .unwrap_or(0);
+        let album_count = manifest
+            .as_ref()
+            .and_then(|value| value.get("albums"))
+            .and_then(Value::as_array)
+            .map(|albums| albums.iter().filter(|album| album.get("is_primary").and_then(Value::as_i64) != Some(0)).count() as u64)
+            .unwrap_or(0);
         upsert(Peer {
+            album_count,
             id,
             name: if name.is_empty() { base_url.clone() } else { name },
             base_url,

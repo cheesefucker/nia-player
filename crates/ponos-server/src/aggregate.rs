@@ -264,6 +264,14 @@ fn merge_artists(local: Vec<Map<String, Value>>, peers: &[Peer], words: &[String
     Value::Array(merged)
 }
 
+pub fn peer_albums(peer: &Peer) -> Value {
+    let mut merged = merge_albums(Vec::new(), std::slice::from_ref(peer), &[]);
+    if let Value::Array(rows) = &mut merged {
+        rows.sort_by_cached_key(|row| (fold(row.get("artist").and_then(Value::as_str).unwrap_or("")), fold(row.get("title").and_then(Value::as_str).unwrap_or(""))));
+    }
+    merged
+}
+
 pub fn albums(local: Value, peers: Vec<Peer>) -> Value {
     merge_albums(local_map(local), &peers, &[])
 }
@@ -300,6 +308,7 @@ mod tests {
             manifest: Some(Arc::new(manifest)),
             manifest_at: 0,
             track_count: 0,
+            album_count: 0,
             last_error: None,
         }
     }

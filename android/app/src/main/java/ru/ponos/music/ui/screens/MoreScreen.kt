@@ -34,7 +34,10 @@ import ru.ponos.music.i18n.tr
 fun MoreScreen() {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         PageTitle(tr("Ещё"), null)
-        MoreRow("settings", tr("Настройки"), tr("Сервер, устройства, качество, внешний вид, Soulseek")) {
+        MoreRow("peer", tr("Устройства"), tr("Сеть устройств, общая библиотека и синхронизация")) {
+            App.navigate(NavTarget.Devices)
+        }
+        MoreRow("settings", tr("Настройки"), tr("Сервер, качество, внешний вид, Soulseek")) {
             App.navigate(NavTarget.Settings)
         }
     }

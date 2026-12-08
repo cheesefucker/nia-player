@@ -308,6 +308,7 @@ class MainActivity : ComponentActivity() {
                 App.refreshRemoteArtists()
             }
             "settings" -> App.navigate(NavTarget.Settings)
+            "devices" -> App.navigate(NavTarget.Devices)
             "lang" -> AppSettings.language = intent.getStringExtra("code").orEmpty()
             "back" -> App.pop()
             "album" -> App.db.localAlbums().firstOrNull { album -> album.title.contains(intent.getStringExtra("q").orEmpty(), ignoreCase = true) }?.let {
@@ -643,6 +644,8 @@ private fun ScreenFor(target: NavTarget) {
         is NavTarget.Downloads -> DownloadsScreen()
         is NavTarget.Settings -> SettingsScreen()
         is NavTarget.Sync -> SyncScreen()
+        is NavTarget.Devices -> ru.ponos.music.ui.screens.DevicesScreen()
+        is NavTarget.PeerLibrary -> ru.ponos.music.ui.screens.PeerLibraryScreen(target)
         is NavTarget.Album -> AlbumScreen(target)
         is NavTarget.PeerAlbum -> ru.ponos.music.ui.screens.PeerAlbumScreen(target)
         is NavTarget.Artist -> ArtistScreen(target)

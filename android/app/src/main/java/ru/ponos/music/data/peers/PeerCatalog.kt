@@ -121,6 +121,11 @@ object PeerCatalog {
         return manifest
     }
 
+    fun trackCount(peerUrl: String): Int? = manifestsByPeer[peerUrl]?.tracks?.count { it.duplicate_of == null }
+
+    fun albumsOf(peerUrl: String): List<PeerAlbum> =
+        (albumsByPeer[peerUrl] ?: emptyList()).sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() }))
+
     fun peerByUrl(peerUrl: String): ServerDiscovery.FoundPeer? = peers.toList().firstOrNull { it.url.trimEnd('/') == peerUrl.trimEnd('/') }
 
     private fun fetchAlbums(peer: ServerDiscovery.FoundPeer): List<PeerAlbum> {

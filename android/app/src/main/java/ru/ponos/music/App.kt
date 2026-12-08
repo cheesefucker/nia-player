@@ -41,6 +41,8 @@ sealed class NavTarget {
     object Downloads : NavTarget()
     object Settings : NavTarget()
     object Sync : NavTarget()
+    object Devices : NavTarget()
+    data class PeerLibrary(val peerId: String, val peerName: String, val peerUrl: String) : NavTarget()
     data class Album(
         val id: Long,
         val title: String,
@@ -286,6 +288,7 @@ object App {
         when (target) {
             is NavTarget.Album -> "album:${target.local}:${target.id}"
             is NavTarget.PeerAlbum -> "peeralbum:${target.peerUrl}:${target.id}"
+            is NavTarget.PeerLibrary -> "peerlibrary:${target.peerUrl}"
             is NavTarget.Artist -> "artist:${target.local}:${target.id}"
             is NavTarget.YtmAlbum -> "ytalbum:${target.browseId}"
             is NavTarget.YtmArtist -> "ytartist:${target.browseId}"

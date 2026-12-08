@@ -41,6 +41,22 @@ object ServerDiscovery {
         return lan.ifEmpty { all }
     }
 
+    /** IPv4-адрес телефона в локальной сети (Wi‑Fi/Ethernet), если есть. */
+    fun localAddress(): String? {
+        val interfaces = runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())
+        val candidates = interfaces.filter { it.isUp && !it.isLoopback }
+        val ordered = candidates.filter { network -> LAN_PREFIXES.any { network.name.orEmpty().startsWith(it) } } + candidates
+        for (network in ordered) {
+            for (address in network.interfaceAddresses) {
+                val ip = address.address
+                if (ip is Inet4Address && ip.isSiteLocalAddress) {
+                    return ip.hostAddress
+                }
+            }
+        }
+        return null
+    }
+
     private fun subnets(accept: (String) -> Boolean): List<String> {
         val result = LinkedHashSet<String>()
         val interfaces = runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())

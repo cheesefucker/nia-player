@@ -1,4 +1,5 @@
 mod background;
+mod devices;
 mod glitch;
 mod home;
 mod menu;
@@ -50,6 +51,7 @@ pub enum Route {
     YtmAlbum(String),
     Downloads,
     Peers,
+    PeerLibrary(PeerOrigin),
     Settings,
     NowPlaying,
 }

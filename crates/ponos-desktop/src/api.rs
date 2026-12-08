@@ -172,6 +172,7 @@ pub struct PeerInfo {
     pub name: String,
     pub base_url: String,
     pub track_count: i64,
+    pub album_count: i64,
     pub last_seen: i64,
     pub last_error: Option<String>,
     pub sync: bool,
@@ -195,6 +196,7 @@ pub struct PeerSyncState {
 #[serde(default)]
 pub struct PeersData {
     pub own_id: String,
+    pub own_name: String,
     pub peers: Vec<PeerInfo>,
 }
 

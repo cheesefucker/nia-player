@@ -4,11 +4,12 @@ use egui::{Align, Color32, CornerRadius, CursorIcon, Layout, Rect, Sense, Stroke
 use serde_json::json;
 
 use super::background::Background;
+use super::devices::{PeerLibraryPage, PeersPage};
 use super::home::HomePage;
 use super::widgets::{self, Button, CardOptions, GridOptions, IconState, TagKind, TrackColumns};
 use super::{Action, Collection, Route, Theme, View, menu};
 use crate::api::{
-    Album, AlbumDetails, Api, Artist, ArtistDetails, ArtistExternal, ArtistTop, Download, Edition, Fetch, MbStatus, PeerOrigin, PeersData, ScanStatus, SourcesStatus, Track, YtmAlbum,
+    Album, AlbumDetails, Api, Artist, ArtistDetails, ArtistExternal, ArtistTop, Download, Edition, Fetch, MbStatus, PeerOrigin, ScanStatus, SourcesStatus, Track, YtmAlbum,
     YtmAlbumCard, YtmArtist, YtmArtistCard, YtmSearch, encode, format_bytes, format_duration, format_long_duration, peer_album_tracks, remote_image,
 };
 use crate::config::DesktopConfig;
@@ -27,6 +28,7 @@ pub enum Page {
     YtmAlbum(YtmAlbumPage),
     Downloads(DownloadsPage),
     Peers(PeersPage),
+    PeerLibrary(Box<PeerLibraryPage>),
     Settings(Box<SettingsPage>),
 }
 
@@ -48,6 +50,7 @@ impl Page {
             Route::YtmAlbum(id) => Page::YtmAlbum(YtmAlbumPage::new(ctx, api, id)),
             Route::Downloads => Page::Downloads(DownloadsPage::new(ctx, api)),
             Route::Peers => Page::Peers(PeersPage::new(ctx, api)),
+            Route::PeerLibrary(origin) => Page::PeerLibrary(Box::new(PeerLibraryPage::new(ctx, api, origin))),
             Route::Settings => Page::Settings(Box::new(SettingsPage::new(ctx, api, config))),
         }
     }
@@ -70,6 +73,7 @@ impl Page {
             Page::YtmAlbum(page) => Route::YtmAlbum(page.id.clone()),
             Page::Downloads(_) => Route::Downloads,
             Page::Peers(_) => Route::Peers,
+            Page::PeerLibrary(page) => Route::PeerLibrary(page.origin.clone()),
             Page::Settings(_) => Route::Settings,
         }
     }
@@ -80,7 +84,7 @@ impl Page {
             Page::Albums(_) | Page::Album(_) | Page::PeerAlbum(_) => Route::Albums,
             Page::Artists(_) | Page::Artist(_) => Route::Artists,
             Page::Downloads(_) => Route::Downloads,
-            Page::Peers(_) => Route::Peers,
+            Page::Peers(_) | Page::PeerLibrary(_) => Route::Peers,
             Page::Settings(_) => Route::Settings,
         }
     }
@@ -104,6 +108,7 @@ impl Page {
             Page::YtmAlbum(page) => page.show(ui, view),
             Page::Downloads(page) => page.show(ui, view),
             Page::Peers(page) => page.show(ui, view),
+            Page::PeerLibrary(page) => page.show(ui, view),
             Page::Settings(page) => page.show(ui, view),
         }
     }
@@ -603,114 +608,6 @@ impl PeerAlbumPage {
         });
         ui.add_space(36.0);
         widgets::track_list(ui, view, &tracks, TrackColumns { cover: false, album: false, header: true, origin: false });
-    }
-}
-
-pub struct PeersPage {
-    data: Fetch<PeersData>,
-    refreshing: bool,
-    polled: Instant,
-}
-
-impl PeersPage {
-    fn new(ctx: &egui::Context, api: &Api) -> PeersPage {
-        let api = api.clone();
-        PeersPage { data: Fetch::spawn(ctx, move || api.get("/api/peers")), refreshing: false, polled: Instant::now() }
-    }
-
-    fn reload(&mut self, ctx: &egui::Context, api: &Api, delay: Duration) {
-        self.polled = Instant::now();
-        let fetch = self.data.clone();
-        let api = api.clone();
-        let ctx = ctx.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(delay);
-            fetch.reload(&ctx, move || api.get("/api/peers"));
-        });
-    }
-
-    fn show(&mut self, ui: &mut Ui, view: &mut View) {
-        if self.refreshing && !self.data.is_busy() {
-            self.refreshing = false;
-        }
-        let Some(data) = self.data.get() else {
-            if let Some(error) = self.data.error() {
-                widgets::error(ui, view, &error);
-            }
-            widgets::loading(ui, view, t("Загружаю устройства…"));
-            return;
-        };
-        let api = view.api.clone();
-        let ctx = ui.ctx().clone();
-        let mut refresh_clicked = false;
-        ui.horizontal(|ui| {
-            widgets::h1(ui, view, t("Устройства"), Some(data.peers.len()));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if !self.refreshing && Button::new(Some("next"), t("Обновить")).show(ui, view).clicked() {
-                    refresh_clicked = true;
-                }
-            });
-        });
-        ui.add_space(14.0 + 8.0 - ui.spacing().item_spacing.y);
-        if refresh_clicked {
-            self.refreshing = true;
-            let starter = api.clone();
-            std::thread::spawn(move || {
-                let _: Result<serde_json::Value, anyhow::Error> = starter.post("/api/peers/refresh", None);
-            });
-            self.reload(&ctx, &api, Duration::from_secs(4));
-        }
-        let syncing = data.peers.iter().any(|peer| peer.sync_state.running);
-        let interval = if syncing { Duration::from_secs(2) } else { Duration::from_secs(15) };
-        if !self.data.is_busy() && self.polled.elapsed() >= interval {
-            self.reload(&ctx, &api, Duration::ZERO);
-        }
-        ui.ctx().request_repaint_after(interval);
-        if data.peers.is_empty() {
-            widgets::muted(ui, view, t("Других устройств в сети не найдено. Установите Ponos Music на другом устройстве в этой сети."));
-            return;
-        }
-        widgets::muted(ui, view, t("Синхронизация скачивает на этот компьютер треки, которых здесь нет. Удалённые у себя треки повторно не скачиваются."));
-        ui.add_space(8.0);
-        let mut toggled: Option<(String, bool)> = None;
-        for peer in &data.peers {
-            let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 64.0), Sense::hover());
-            ui.add_space(-ui.spacing().item_spacing.y);
-            let center_y = rect.center().y;
-            let name = widgets::elided(ui, &peer.name, theme::mono(16.0, 700), view.palette.text, rect.width() * 0.45);
-            ui.painter().galley(pos2(rect.left() + 12.0, center_y - name.size().y / 2.0 - 10.0), name, view.palette.text);
-            let url = widgets::elided(ui, &peer.base_url, theme::mono(13.0, 400), view.palette.muted(), rect.width() * 0.45);
-            ui.painter().galley(pos2(rect.left() + 12.0, center_y - url.size().y / 2.0 + 10.0), url, view.palette.muted());
-            let switch_rect = Rect::from_min_size(pos2(rect.right() - 12.0 - 46.0, center_y - 13.0), vec2(46.0, 26.0));
-            let mut enabled = peer.sync;
-            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(switch_rect).id_salt(("peer-sync", &peer.id)));
-            if widgets::switch(&mut child, view, &mut enabled).changed() {
-                toggled = Some((peer.id.clone(), enabled));
-            }
-            let right = switch_rect.left() - 18.0;
-            let count = tn("{} треков", peer.track_count.max(0) as u64);
-            let count_width = widgets::elided(ui, &count, theme::mono(14.0, 500), view.palette.text, 260.0);
-            ui.painter().galley(pos2(right - count_width.size().x, center_y - count_width.size().y / 2.0 - 8.0), count_width, view.palette.text);
-            let state = &peer.sync_state;
-            let (note, note_color) = if state.running {
-                (tf("Синхронизация: {} из {}", &[&state.done, &state.total]), view.palette.accent)
-            } else if let Some(error) = state.last_error.as_ref().or(peer.last_error.as_ref()) {
-                (tm(error), DANGER)
-            } else if peer.sync && state.last_sync > 0 {
-                (t("Синхронизировано").to_string(), view.palette.muted())
-            } else {
-                (t("В сети").to_string(), view.palette.muted())
-            };
-            let note_galley = widgets::elided(ui, &note, theme::mono(12.0, 400), note_color, 260.0);
-            ui.painter().galley(pos2(right - note_galley.size().x, center_y + 6.0), note_galley, note_color);
-        }
-        if let Some((id, enabled)) = toggled {
-            let poster = api.clone();
-            std::thread::spawn(move || {
-                let _: Result<serde_json::Value, anyhow::Error> = poster.post(&format!("/api/peers/{}/sync?enabled={enabled}", encode(&id)), None);
-            });
-            self.reload(&ctx, &api, Duration::from_millis(400));
-        }
     }
 }
 
@@ -1380,7 +1277,7 @@ fn setting_row(ui: &mut Ui, view: &mut View, label: &str, add: impl FnOnce(&mut 
     ui.add_space(4.0);
 }
 
-fn switch_row(ui: &mut Ui, view: &View, value: &mut bool, title: &str, hint: &str) -> bool {
+pub(super) fn switch_row(ui: &mut Ui, view: &View, value: &mut bool, title: &str, hint: &str) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
         let width = ui.available_width();
@@ -1766,7 +1663,6 @@ impl SettingsPage {
             setting_row(ui, view, t("Порт"), |ui, _| {
                 ui.add(egui::DragValue::new(&mut self.draft.port).range(1024..=65535));
             });
-            switch_row(ui, view, &mut self.draft.lan_access, t("Доступ из локальной сети"), t("Для телефона и других устройств"));
             switch_row(ui, view, &mut self.draft.scan_on_startup, t("Сканировать при запуске"), "");
             switch_row(ui, view, &mut self.draft.musicbrainz_enabled, "MusicBrainz", t("Сопоставлять альбомы с базой MusicBrainz"));
         });

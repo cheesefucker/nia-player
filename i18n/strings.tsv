@@ -299,8 +299,6 @@ Soulseek на телефоне		Soulseek on the phone	Soulseek en el teléfono	�
 Удалённый сервер		Remote server	Servidor remoto	Алыскы сервер
 Адрес сервера		Server address	Dirección del servidor	Сервердин дареги
 Порт		Port	Puerto	Порт
-Доступ из локальной сети		Local network access	Acceso desde la red local	Жергиликтүү тармактан кирүү
-Для телефона и других устройств		For the phone and other devices	Para el teléfono y otros dispositivos	Телефон жана башка түзмөктөр үчүн
 Найти серверы в сети		Find servers on the network	Buscar servidores en la red	Тармакта серверлерди табуу
 Ищу серверы в сети…		Searching for servers…	Buscando servidores…	Серверлер изделүүдө…
 Серверы в сети		Servers on the network	Servidores en la red	Тармактагы серверлер
@@ -529,21 +527,38 @@ ponos установлен пакетом или собран из исходн�
 Загружаю устройства…		Loading devices…	Cargando dispositivos…	Түзмөктөрдү жүктөп жатам…
 Устройства		Devices	Dispositivos	Түзмөктөр
 Других устройств в сети не найдено. Установите Ponos Music на другом устройстве в этой сети.		No other devices found on the network. Install Ponos Music on another device in this network.	No se encontraron otros dispositivos en la red. Instala Ponos Music en otro dispositivo de esta red.	Тармакта башка түзмөктөр табылган жок. Бул тармактагы башка түзмөккө Ponos Music орнотуңуз.
-В сети		Online	En línea	Онлайн
-Синхронизация скачивает на этот компьютер треки, которых здесь нет. Удалённые у себя треки повторно не скачиваются.		Sync downloads to this computer the tracks it doesn't have yet. Tracks you delete here are not downloaded again.	La sincronización descarga en este ordenador las canciones que aún no tiene. Las canciones que elimines aquí no se vuelven a descargar.	Шайкештирүү бул компьютерге азырынча жок тректерди жүктөйт. Бул жерден өчүрүлгөн тректер кайра жүктөлбөйт.
-Синхронизация: {} из {}		Syncing: {} of {}	Sincronizando: {} de {}	Шайкештирүү: {} / {}
-Синхронизировано		Synced	Sincronizado	Шайкештирилди
 Скачивается…		Downloading…	Descargando…	Жүктөлүүдө…
 Скачать на этот компьютер		Download to this computer	Descargar en este ordenador	Бул компьютерге жүктөө
 YouTube: {}		YouTube: {}	YouTube: {}	YouTube: {}
-Сервер, устройства, качество, внешний вид, Soulseek		Server, devices, quality, appearance, Soulseek	Servidor, dispositivos, calidad, apariencia, Soulseek	Сервер, түзмөктөр, сапат, көрүнүш, Soulseek
 С устройства «{}»		From “{}”	Desde «{}»	«{}» түзмөгүнөн
-Устройства в локальной сети, которые раздают свою библиотеку. Треки чужих альбомов играют прямо с них.		Devices on the local network that share their library. Their tracks play directly from them.	Dispositivos de la red local que comparten su biblioteca. Sus canciones se reproducen directamente desde ellos.	Жергиликтүү тармактагы китепканасын бөлүшкөн түзмөктөр. Алардын тректери түз ошолордон ойнотулат.
 Раздавать библиотеку этого телефона		Share this phone's library	Compartir la biblioteca de este teléfono	Бул телефондун китепканасын бөлүшүү
 Другие устройства в сети увидят альбомы телефона и будут играть их напрямую.		Other devices on the network will see the phone's albums and play them directly.	Otros dispositivos de la red verán los álbumes del teléfono y los reproducirán directamente.	Тармактагы башка түзмөктөр телефондун альбомдорун көрүп, түз ойното алышат.
 Найти устройства		Find devices	Buscar dispositivos	Түзмөктөрдү табуу
 Устройств не найдено. Проверь, что устройства в той же сети и раздают библиотеку: {}		No devices found. Make sure they are on the same network and share their library: {}	No se encontraron dispositivos. Comprueba que estén en la misma red y compartan su biblioteca: {}	Түзмөктөр табылган жок. Алар ошол эле тармакта экенин жана китепканасын бөлүшөрүн текшериңиз: {}
-Найдено устройство:		Device found:	Dispositivo encontrado:	Түзмөк табылды:
-Найдено устройств: {}		Devices found: {}	Dispositivos encontrados: {}	Табылган түзмөктөр: {}
-Синхронизация скачивает на телефон треки устройства, которых здесь нет. Удалённые на телефоне треки повторно не скачиваются.		Sync downloads to the phone the device's tracks it doesn't have yet. Tracks you delete on the phone are not downloaded again.	La sincronización descarga en el teléfono las canciones del dispositivo que aún no tiene. Las canciones que elimines en el teléfono no se vuelven a descargar.	Шайкештирүү телефонго азырынча жок тректерди жүктөйт. Телефондон өчүрүлгөн тректер кайра жүктөлбөйт.
 Без имени		Unnamed	Sin nombre	Аты жок
+Устройства с ponos в одной локальной сети объединяются в общую сеть: их библиотеки видны в поиске и альбомах, чужие треки играют напрямую, а синхронизация копирует недостающие треки к себе.		Devices with ponos on the same local network join one network: their libraries show up in search and albums, their tracks play directly, and sync copies missing tracks over.	Los dispositivos con ponos en la misma red local forman una red común: sus bibliotecas aparecen en la búsqueda y los álbumes, sus canciones se reproducen directamente y la sincronización copia las que faltan.	Бир жергиликтүү тармактагы ponos орнотулган түзмөктөр жалпы тармакка бириктирилет: алардын китепканалары издөөдө жана альбомдордо көрүнөт, тректери түз ойнотулат, ал эми шайкештирүү жетишпеген тректерди көчүрөт.
+Сеть устройств выключена. Включите раздачу библиотеки выше, чтобы видеть другие устройства.		The device network is off. Turn on library sharing above to see other devices.	La red de dispositivos está desactivada. Activa compartir la biblioteca arriba para ver otros dispositivos.	Түзмөктөр тармагы өчүк. Башка түзмөктөрдү көрүү үчүн жогорудан китепкананы бөлүшүүнү күйгүзүңүз.
+Это устройство		This device	Este dispositivo	Бул түзмөк
+Приложение подключено к серверу {} — сеть устройств работает на нём.		The app is connected to the server {} — the device network runs there.	La aplicación está conectada al servidor {}: la red de dispositivos funciona en él.	Колдонмо {} серверине туташкан — түзмөктөр тармагы ошол жерде иштейт.
+Раздавать библиотеку в сети		Share the library on the network	Compartir la biblioteca en la red	Китепкананы тармакта бөлүшүү
+Другие устройства увидят библиотеку этого компьютера, смогут слушать и синхронизировать её. Без этого сеть устройств выключена.		Other devices will see this computer's library and can play and sync it. Without this the device network is off.	Otros dispositivos verán la biblioteca de este ordenador y podrán escucharla y sincronizarla. Sin esto, la red de dispositivos está desactivada.	Башка түзмөктөр бул компьютердин китепканасын көрүп, угуп жана шайкештире алышат. Мунсуз түзмөктөр тармагы өчүк.
+{} альбомов	{} альбом|{} альбома|{} альбомов	{} album|{} albums	{} álbum|{} álbumes	{} альбом
+Скачивать на этот компьютер треки этого устройства, которых здесь нет. Удалённые здесь треки повторно не скачиваются.		Download this device's tracks that are missing here to this computer. Tracks deleted here are not downloaded again.	Descargar en este ordenador las canciones de este dispositivo que faltan aquí. Las canciones eliminadas aquí no se vuelven a descargar.	Бул түзмөктүн бул жерде жок тректерин компьютерге жүктөө. Бул жерден өчүрүлгөн тректер кайра жүктөлбөйт.
+Скачиваю «{}» — {} из {}		Downloading “{}” — {} of {}	Descargando «{}»: {} de {}	«{}» жүктөлүүдө — {} / {}
+Последняя синхронизация: {}		Last sync: {}	Última sincronización: {}	Акыркы шайкештирүү: {}
+скачано {} треков	скачан {} трек|скачано {} трека|скачано {} треков	{} track downloaded|{} tracks downloaded	{} canción descargada|{} canciones descargadas	{} трек жүктөлдү
+Ошибок: {}. Последняя: {}		Errors: {}. Last: {}	Errores: {}. Último: {}	Каталар: {}. Акыркысы: {}
+Библиотека устройства		Device library	Biblioteca del dispositivo	Түзмөктүн китепканасы
+Синхронизируется…		Syncing…	Sincronizando…	Шайкештирилүүдө…
+Синхронизировать сейчас		Sync now	Sincronizar ahora	Азыр шайкештирүү
+Скачивание запущено		Download started	Descarga iniciada	Жүктөө башталды
+Скачать всё на этот компьютер		Download everything to this computer	Descargar todo en este ordenador	Баарын бул компьютерге жүктөө
+Недостающие треки скачиваются — прогресс на странице «Устройства».		Missing tracks are downloading — see progress on the Devices page.	Se están descargando las canciones que faltan: el progreso está en la página «Dispositivos».	Жетишпеген тректер жүктөлүүдө — прогресс «Түзмөктөр» барагында.
+Библиотека устройства {} · {}		Library of {} · {}	Biblioteca de {} · {}	{} китепканасы · {}
+Загружаю библиотеку устройства…		Loading the device library…	Cargando la biblioteca del dispositivo…	Түзмөктүн китепканасы жүктөлүүдө…
+На устройстве нет альбомов		The device has no albums	El dispositivo no tiene álbumes	Түзмөктө альбомдор жок
+Фильтр по альбомам и артистам		Filter albums and artists	Filtrar álbumes y artistas	Альбомдор жана аткаруучулар боюнча чыпка
+Каталог устройства недоступен		Device catalog unavailable	Catálogo del dispositivo no disponible	Түзмөктүн каталогу жеткиликсиз
+Скачивать на телефон треки этого устройства, которых здесь нет. Удалённые на телефоне треки повторно не скачиваются.		Download this device's tracks that are missing here to the phone. Tracks deleted on the phone are not downloaded again.	Descargar en el teléfono las canciones de este dispositivo que faltan aquí. Las canciones eliminadas en el teléfono no se vuelven a descargar.	Бул түзмөктүн бул жерде жок тректерин телефонго жүктөө. Телефондон өчүрүлгөн тректер кайра жүктөлбөйт.
+Скачать всё на телефон		Download everything to the phone	Descargar todo en el teléfono	Баарын телефонго жүктөө
+Сеть устройств, общая библиотека и синхронизация		Device network, shared library and sync	Red de dispositivos, biblioteca común y sincronización	Түзмөктөр тармагы, жалпы китепкана жана шайкештирүү
