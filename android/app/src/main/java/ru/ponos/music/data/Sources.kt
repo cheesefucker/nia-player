@@ -1,12 +1,10 @@
 package ru.ponos.music.data
 
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.Track
 import ru.ponos.music.data.api.YtmAlbumPage
 import ru.ponos.music.data.api.YtmArtistPage
 import ru.ponos.music.data.api.YtmSearchResponse
 import ru.ponos.music.data.local.LocalYoutube
-import ru.ponos.music.i18n.tr
 
 object Sources {
 
@@ -15,32 +13,14 @@ object Sources {
     }
 
     suspend fun ytmAlbum(id: String): YtmAlbumPage {
-        if (id.startsWith(LocalYoutube.PREFIX)) {
-            return LocalYoutube.album(id)
-        }
-        if (!ServerStatus.current()) {
-            throw IllegalStateException(tr("Сервер недоступен — открой альбом через поиск без ПК"))
-        }
-        return Api.ytmAlbum(id)
+        return LocalYoutube.album(id)
     }
 
     suspend fun ytmArtist(id: String): YtmArtistPage {
-        if (id.startsWith(LocalYoutube.PREFIX)) {
-            return LocalYoutube.artist(id)
-        }
-        if (!ServerStatus.current()) {
-            throw IllegalStateException(tr("Сервер недоступен — открой артиста через поиск без ПК"))
-        }
-        return Api.ytmArtist(id)
+        return LocalYoutube.artist(id)
     }
 
     suspend fun radio(trackId: Long?, videoId: String?, title: String?, artist: String?): List<Track> {
-        if (ServerStatus.current()) {
-            val remote = runCatching { Api.radio(trackId, videoId, title, artist).tracks }.getOrNull()
-            if (!remote.isNullOrEmpty()) {
-                return remote
-            }
-        }
         return LocalYoutube.radio(videoId, title, artist)
     }
 

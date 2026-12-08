@@ -1,39 +1,19 @@
 package ru.ponos.music.data
 
 import android.os.Build
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 
 object ServerDiscovery {
-    private const val DEFAULT_PORT = 8765
     private const val DISCOVERY_PORT = 8766
     private const val MAGIC = "PONOS-DISCOVER"
-    private const val PARALLEL = 64
     private val LAN_PREFIXES = listOf("wlan", "eth", "swlan", "ap", "wifi")
 
     data class FoundPeer(val id: String, val name: String, val url: String)
-
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(700, TimeUnit.MILLISECONDS)
-        .readTimeout(1500, TimeUnit.MILLISECONDS)
-        .callTimeout(2500, TimeUnit.MILLISECONDS)
-        .retryOnConnectionFailure(false)
-        .build()
 
     fun localSubnets(): List<String> {
         val all = subnets { true }
@@ -72,33 +52,6 @@ object ServerDiscovery {
             }
         }
         return result.toList()
-    }
-
-    suspend fun scan(onProgress: (Int, Int) -> Unit): List<String> = withContext(Dispatchers.IO) {
-        val ports = linkedSetOf(DEFAULT_PORT)
-        runCatching { java.net.URI(AppSettings.serverUrl).port }.getOrNull()?.takeIf { it > 0 }?.let { ports.add(it) }
-        val targets = localSubnets().flatMap { subnet -> (1..254).flatMap { host -> ports.map { port -> "http://$subnet.$host:$port" } } }
-        val done = AtomicInteger(0)
-        val gate = Semaphore(PARALLEL)
-        coroutineScope {
-            targets.map { base ->
-                async {
-                    gate.withPermit {
-                        val found = probe(base)
-                        onProgress(done.incrementAndGet(), targets.size)
-                        if (found) base else null
-                    }
-                }
-            }.awaitAll().filterNotNull()
-        }
-    }
-
-    private fun probe(base: String): Boolean {
-        return runCatching {
-            client.newCall(Request.Builder().url("$base/api/health").build()).execute().use { response ->
-                response.isSuccessful && response.body?.string().orEmpty().contains("music_dir")
-            }
-        }.getOrDefault(false)
     }
 
     /** UDP-обнаружение по контракту Ponos: запрос MAGIC, ответ {"id","name","port"}. */

@@ -10,23 +10,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,52 +29,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.ponos.music.App
-import ru.ponos.music.data.AppSettings
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.db.LocalDb
-import ru.ponos.music.data.scan.LocalScanner
 import ru.ponos.music.i18n.tr
 import ru.ponos.music.i18n.trf
 
 @Composable
 fun SettingsScreen() {
     val context = LocalContext.current
-    var serverUrl by remember { mutableStateOf(AppSettings.serverUrl) }
-    var scanProgress by remember { mutableStateOf<Int?>(null) }
-    var found by remember { mutableStateOf<List<String>?>(null) }
-    var serverTest by remember { mutableStateOf<String?>(null) }
     var importState by remember { mutableStateOf<ImportState?>(null) }
     var importSummary by remember { mutableStateOf<LocalDb.ImportResult?>(null) }
 
     val scope = rememberCoroutineScope()
-
-    fun testServer() {
-        scope.launch {
-            serverTest = tr("Проверка…")
-            val ok = withContext(Dispatchers.IO) { Api.health() }
-            serverTest = if (ok) tr("Сервер доступен") else tr("Сервер недоступен")
-        }
-    }
-
-    fun saveServer() {
-        val value = serverUrl.trim().removeSuffix("/")
-        AppSettings.serverUrl = value
-        serverUrl = value
-        Api.baseUrl = value
-        App.remoteAlbumsCache.value = null
-        App.remoteArtistsCache.value = null
-        App.refreshRemoteAlbums()
-        App.refreshRemoteArtists()
-    }
 
     fun runImport(items: List<LocalDb.ImportedAudio>) {
         scope.launch {
@@ -133,71 +95,7 @@ fun SettingsScreen() {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item { PageTitle(tr("Настройки"), null, back = true) }
-        item {
-            SettingsCard(tr("Сервер")) {
-                Muted(tr("Адрес ПК с ponos: в домашней сети — http://IP:8765, снаружи — адрес Tailscale."))
-                InputField(serverUrl, "http://192.168.1.10:8765") {
-                    serverUrl = it
-                    serverTest = null
-                }
-                androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    ru.ponos.music.ui.library.PonosButton(tr("Сохранить"), accent = true) {
-                        saveServer()
-                        testServer()
-                    }
-                    ru.ponos.music.ui.library.PonosButton(tr("Проверить")) { testServer() }
-                    ru.ponos.music.ui.library.PonosButton(
-                        if (scanProgress != null) trf("Ищу… {}%", scanProgress) else tr("Найти в сети"),
-                        "search",
-                        enabled = scanProgress == null,
-                    ) {
-                        scanProgress = 0
-                        found = null
-                        scope.launch {
-                            val result = ru.ponos.music.data.ServerDiscovery.scan { done, total ->
-                                scanProgress = if (total > 0) done * 100 / total else 100
-                            }
-                            scanProgress = null
-                            found = result
-                            if (result.size == 1) {
-                                serverUrl = result.first()
-                                saveServer()
-                                testServer()
-                            }
-                        }
-                    }
-                }
-                val candidates = found
-                if (candidates != null) {
-                    if (candidates.isEmpty()) {
-                        Muted(trf("В сети {} сервер не найден. ПК включён и в той же Wi-Fi сети?", ru.ponos.music.data.ServerDiscovery.localSubnets().joinToString { "$it.*" }.ifEmpty { tr("(нет Wi-Fi)") }), ru.ponos.music.ui.theme.Danger)
-                    } else {
-                        Muted(if (candidates.size == 1) tr("Найден сервер, адрес сохранён:") else tr("Найдены серверы, выбери:"))
-                        androidx.compose.foundation.layout.FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            for (candidate in candidates) {
-                                ru.ponos.music.ui.library.Chip(candidate.removePrefix("http://"), candidate == serverUrl) {
-                                    serverUrl = candidate
-                                    saveServer()
-                                    testServer()
-                                }
-                            }
-                        }
-                    }
-                }
-                val test = serverTest
-                if (test != null) {
-                    Muted(test, if (test == tr("Сервер доступен")) ru.ponos.music.ui.theme.Accent else ru.ponos.music.ui.theme.Danger)
-                }
-            }
-        }
         item { AppearanceCard() }
-        item { QualityCard() }
         item { ru.ponos.music.ui.components.UpdatesCard() }
         item {
             SettingsCard(tr("Библиотека телефона")) {
@@ -221,10 +119,7 @@ fun SettingsScreen() {
                 }
             }
         }
-        item { ServerLibraryCard() }
-        item { MusicBrainzCard() }
         item { SoulseekCard() }
-        item { PhoneSoulseekCard() }
     }
 
     importState?.let { state ->

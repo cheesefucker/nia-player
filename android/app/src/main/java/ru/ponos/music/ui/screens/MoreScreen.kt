@@ -37,7 +37,7 @@ fun MoreScreen() {
         MoreRow("peer", tr("Устройства"), tr("Сеть устройств, общая библиотека и синхронизация")) {
             App.navigate(NavTarget.Devices)
         }
-        MoreRow("settings", tr("Настройки"), tr("Сервер, качество, внешний вид, Soulseek")) {
+        MoreRow("settings", tr("Настройки"), tr("Внешний вид, обновления, библиотека, Soulseek")) {
             App.navigate(NavTarget.Settings)
         }
     }

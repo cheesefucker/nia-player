@@ -49,14 +49,11 @@ key	ru	en	es	ky
 Ошибка: {}		Error: {}	Error: {}	Ката: {}
 Ошибки ({})		Errors ({})	Errores ({})	Каталар ({})
 Ошибки: {}		Errors: {}	Errores: {}	Каталар: {}
-Ошибок: {}		Errors: {}	Errores: {}	Каталар: {}
 Добавлено		Added	Añadido	Кошулду
 Готово		Done	Listo	Даяр
 Активные		Active	Activas	Активдүү
 Проверяю…		Checking…	Comprobando…	Текшерип жатам…
-Проверка…		Checking…	Comprobando…	Текшерилүүдө…
 Ищу…		Searching…	Buscando…	Издеп жатам…
-Ищу… {}%		Searching… {}%	Buscando… {}%	Издеп жатам… {}%
 {} ч {} мин		{} h {} min	{} h {} min	{} саат {} мүн
 {} мин		{} min	{} min	{} мүн
 {} Б		{} B	{} B	{} Б
@@ -120,7 +117,6 @@ key	ru	en	es	ky
 Убрать из очереди		Remove from queue	Quitar de la cola	Кезектен алып салуу
 Очистить следующие		Clear upcoming	Vaciar las siguientes	Кийинкилерди тазалоо
 Очередь		Queue	Cola	Кезек
-Очередь · {}		Queue · {}	Cola · {}	Кезек · {}
 Вся очередь		Whole queue	Toda la cola	Бүт кезек
 Далее		Up next	A continuación	Кийинкилер
 Очередь закончилась. Включи радио по треку, чтобы продолжить.		The queue is over. Start track radio to keep listening.	La cola ha terminado. Pon la radio de la canción para seguir escuchando.	Кезек бүттү. Улантуу үчүн трек боюнча радиону күйгүз.
@@ -148,8 +144,6 @@ YouTube Music ничего не предложил		YouTube Music suggested noth
 Скачать в библиотеку		Download to library	Descargar a la biblioteca	Китепканага жүктөп алуу
 Скачать в библиотеку (YouTube, Opus)		Download to library (YouTube, Opus)	Descargar a la biblioteca (YouTube, Opus)	Китепканага жүктөп алуу (YouTube, Opus)
 Качается в библиотеку		Downloading to library	Descargando a la biblioteca	Китепканага жүктөлүүдө
-С телефона		From phone	Del teléfono	Телефондон
-С ПК		From computer	Del ordenador	Компьютерден
 К альбому		Go to album	Ir al álbum	Альбомго өтүү
 К артисту		Go to artist	Ir al artista	Аткаруучуга өтүү
 слушал		played	escuchado	угулган
@@ -161,7 +155,6 @@ YouTube Music ничего не предложил		YouTube Music suggested noth
 Библиотека пустая. Проверь папку с музыкой в настройках.		The library is empty. Check the music folder in Settings.	La biblioteca está vacía. Revisa la carpeta de música en Ajustes.	Китепкана бош. Жөндөөлөрдөн музыка папкасын текшер.
 Библиотека пустая. Проверь папку с музыкой в 		The library is empty. Check the music folder in 	La biblioteca está vacía. Revisa la carpeta de música en 	Китепкана бош. Музыка папкасын текшер: 
 настройках		Settings	Ajustes	жөндөөлөр
-Библиотека пустая. Подключи сервер в настройках или положи музыку в папку Music.		The library is empty. Connect a server in Settings or put music into the Music folder.	La biblioteca está vacía. Conecta un servidor en Ajustes o pon música en la carpeta Music.	Китепкана бош. Жөндөөлөрдөн серверди туташтыр же музыканы Music папкасына сал.
 В библиотеке ничего нет — можно поискать в YouTube Music или скачать ниже.		Nothing in the library — search YouTube Music or download below.	No hay nada en la biblioteca: busca en YouTube Music o descarga abajo.	Китепканада эч нерсе жок — YouTube Music'тен издеп же төмөндөн жүктөп ал.
 В библиотеке ничего нет — можно поискать в YouTube Music.		Nothing in the library — try searching YouTube Music.	No hay nada en la biblioteca: prueba a buscar en YouTube Music.	Китепканада эч нерсе жок — YouTube Music'тен издеп көр.
 Нет нужного? 		Not there? 	¿No está? 	Керектүүсү жокпу? 
@@ -247,17 +240,14 @@ YouTube Music ничего не предложил		YouTube Music suggested noth
 Новые папки подключатся после перезапуска.		The new folders will be used after a restart.	Las nuevas carpetas se usarán tras reiniciar.	Жаңы папкалар кайра иштеткенден кийин туташат.
 Перезапустить		Restart	Reiniciar	Кайра иштетүү
 Пересканировать		Rescan	Volver a escanear	Кайра сканерлөө
-Полное		Full	Completo	Толук
 Полное пересканирование		Full rescan	Reescaneo completo	Толук кайра сканерлөө
 Сканирование запущено		Scan started	Escaneo iniciado	Сканерлөө башталды
 Полное сканирование запущено		Full scan started	Escaneo completo iniciado	Толук сканерлөө башталды
 Сканирую… {} / {} папок		Scanning… {} / {} folders	Escaneando… {} / {} carpetas	Сканерлеп жатам… {} / {} папка
 Последний скан: {} · добавлено {}, обновлено {}, удалено {}		Last scan: {} · added {}, updated {}, removed {}	Último escaneo: {} · añadidas {}, actualizadas {}, eliminadas {}	Акыркы сканерлөө: {} · кошулду {}, жаңыртылды {}, өчүрүлдү {}
 Сверка альбомов с открытой музыкальной базой: канонические имена артистов, точный состав совместных релизов и группировка изданий. В MusicBrainz отправляются только названия альбомов и имена артистов.		Matches albums against the open music database: canonical artist names, exact credits of joint releases and grouping of editions. Only album titles and artist names are sent to MusicBrainz.	Compara los álbumes con la base de datos musical abierta: nombres canónicos de artistas, créditos exactos de lanzamientos conjuntos y agrupación de ediciones. A MusicBrainz solo se envían títulos de álbumes y nombres de artistas.	Альбомдорду ачык музыкалык база менен салыштыруу: аткаруучулардын канондук аттары, биргелешкен релиздердин так курамы жана басылыштарды топтоо. MusicBrainz'ке альбомдордун аталыштары жана аткаруучулардын аттары гана жөнөтүлөт.
-Сверка альбомов с открытой музыкальной базой: канонические имена артистов, состав совместных релизов и группировка изданий.		Matches albums against the open music database: canonical artist names, credits of joint releases and grouping of editions.	Compara los álbumes con la base de datos musical abierta: nombres canónicos de artistas, créditos de lanzamientos conjuntos y agrupación de ediciones.	Альбомдорду ачык музыкалык база менен салыштыруу: аткаруучулардын канондук аттары, биргелешкен релиздердин курамы жана басылыштарды топтоо.
 Сверяю… {} из {}		Matching… {} of {}	Comparando… {} de {}	Салыштырып жатам… {}/{}
 Сверено {} из {} альбомов, найдено в базе {}		Matched {} of {} albums, {} found in the database	Comparados {} de {} álbumes, {} encontrados en la base	{}/{} альбом салыштырылды, базада {} табылды
-Сверено {} из {} альбомов, найдено {}		Matched {} of {} albums, {} found	Comparados {} de {} álbumes, {} encontrados	{}/{} альбом салыштырылды, {} табылды
 Сверить новые		Match new	Comparar nuevos	Жаңыларды салыштыруу
 Перепроверить ненайденные		Recheck not found	Revisar los no encontrados	Табылбагандарды кайра текшерүү
 Сверка MusicBrainz запущена		MusicBrainz matching started	Comparación con MusicBrainz iniciada	MusicBrainz менен салыштыруу башталды
@@ -275,7 +265,6 @@ slskd недоступен: {}		slskd unavailable: {}	slskd no disponible: {}	sl
 Soulseek отключён		Soulseek disconnected	Soulseek desconectado	Soulseek ажыратылды
 Аккаунт Soulseek создаётся при первом входе: придумайте ник и пароль.		A Soulseek account is created on first login: make up a nickname and password.	La cuenta de Soulseek se crea al entrar por primera vez: inventa un usuario y una contraseña.	Soulseek аккаунту биринчи киргенде түзүлөт: ник жана сырсөз ойлоп тап.
 Отдельная регистрация не нужна: если такого ника ещё нет в Soulseek, аккаунт создастся при первом входе с этим паролем. Не используй пароль от других сервисов. Пароль хранится только на этом компе, в конфиге slskd.		No separate sign-up needed: if the nickname is free on Soulseek, the account is created on first login with this password. Don't reuse a password from other services. It is stored only on this computer, in the slskd config.	No hace falta registrarse: si el usuario no existe en Soulseek, la cuenta se crea al entrar por primera vez con esta contraseña. No uses una contraseña de otros servicios. Se guarda solo en este ordenador, en la configuración de slskd.	Өзүнчө каттоо керек эмес: мындай ник Soulseek'те жок болсо, аккаунт ушул сырсөз менен биринчи киргенде түзүлөт. Башка кызматтардын сырсөзүн колдонбо. Сырсөз ушул компьютерде гана, slskd конфигинде сакталат.
-Регистрация не нужна: если ника ещё нет в Soulseek, аккаунт создастся при первом входе. Пароль хранится только на сервере, в конфиге slskd.		No sign-up needed: if the nickname is free on Soulseek, the account is created on first login. The password is stored only on the server, in the slskd config.	No hace falta registrarse: si el usuario no existe en Soulseek, la cuenta se crea al entrar por primera vez. La contraseña se guarda solo en el servidor, en la configuración de slskd.	Каттоо керек эмес: ник Soulseek'те жок болсо, аккаунт биринчи киргенде түзүлөт. Сырсөз серверде гана, slskd конфигинде сакталат.
 ник		nickname	usuario	ник
 пароль		password	contraseña	сырсөз
 Ник		Nickname	Usuario	Ник
@@ -286,11 +275,8 @@ Soulseek отключён		Soulseek disconnected	Soulseek desconectado	Soulseek 
 Подключение к Soulseek…		Connecting to Soulseek…	Conectando a Soulseek…	Soulseek'ке туташуу…
 Проверить вход		Test login	Probar el acceso	Кирүүнү текшерүү
 Свой ник		My own nickname	Usuario propio	Өз ник
-Soulseek на телефоне		Soulseek on the phone	Soulseek en el teléfono	Телефондогу Soulseek
-Без ПК поиск и загрузка из Soulseek идут прямо с телефона под отдельным ником, чтобы не выбивать slskd на ПК. Ник придуман автоматически, аккаунт создаётся при первом входе.		Without the computer, Soulseek search and downloads run right on the phone under a separate nickname, so the computer's slskd isn't kicked off. The nickname is generated automatically; the account is created on first login.	Sin el ordenador, la búsqueda y las descargas de Soulseek van directamente desde el teléfono con otro usuario, para no desconectar slskd en el ordenador. El usuario se genera solo y la cuenta se crea al entrar por primera vez.	Компьютерсиз Soulseek'тен издөө жана жүктөө компьютердеги slskd'ни чыгарып салбаш үчүн түз телефондон өзүнчө ник менен жүрөт. Ник автоматтык түрдө ойлонуп табылган, аккаунт биринчи киргенде түзүлөт.
 Движок 		Engine 	Motor 	Кыймылдаткыч 
 Сервер		Server	Servidor	Сервер
-Сервер: {}		Server: {}	Servidor: {}	Сервер: {}
 Порт		Port	Puerto	Порт
 Подключиться		Connect	Conectar	Байланышуу
 Сканировать при запуске		Scan on startup	Escanear al iniciar	Иштеткенде сканерлөө
@@ -306,22 +292,8 @@ Soulseek на телефоне		Soulseek on the phone	Soulseek en el teléfono	�
 потребуется перезапуск		restart required	requiere reiniciar	кайра иштетүү керек
 сервер недоступен		server unavailable	servidor no disponible	сервер жеткиликсиз
 сканирую…		scanning…	escaneando…	сканерлеп жатам…
-Сервер недоступен		Server unavailable	Servidor no disponible	Сервер жеткиликсиз
-Сервер доступен		Server is reachable	Servidor disponible	Сервер жеткиликтүү
-Качество потока		Streaming quality	Calidad de streaming	Агымдын сапаты
-Для треков, которые играют с сервера. Файлы на телефоне всегда в оригинале.		For tracks played from the server. Files on the phone are always original.	Para canciones que suenan desde el servidor. Los archivos del teléfono siempre van en original.	Серверден ойногон тректер үчүн. Телефондогу файлдар дайыма түп нускада.
-Библиотека на сервере		Server library	Biblioteca del servidor	Сервердеги китепкана
 Синхронизация		Sync	Sincronización	Шайкештирүү
-Библиотека ПК на телефон и обратно		Computer library to the phone and back	Biblioteca del ordenador al teléfono y viceversa	Компьютердин китепканасы телефонго жана тескерисинче
-Сервер, качество, внешний вид, Soulseek		Server, quality, appearance, Soulseek	Servidor, calidad, apariencia, Soulseek	Сервер, сапат, сырткы көрүнүш, Soulseek
-Адрес ПК с ponos: в домашней сети — http://IP:8765, снаружи — адрес Tailscale.		Address of the computer running ponos: at home http://IP:8765, outside the Tailscale address.	Dirección del ordenador con ponos: en casa http://IP:8765, fuera la dirección de Tailscale.	ponos иштеген компьютердин дареги: үй тармагында — http://IP:8765, сырттан — Tailscale дареги.
-Проверить		Test	Probar	Текшерүү
-Найти в сети		Find on network	Buscar en la red	Тармактан табуу
-В сети {} сервер не найден. ПК включён и в той же Wi-Fi сети?		No server found on {}. Is the computer on and on the same Wi-Fi?	No se encontró ningún servidor en {}. ¿El ordenador está encendido y en la misma Wi-Fi?	{} тармагында сервер табылган жок. Компьютер күйүкпү жана ошол эле Wi-Fi'дабы?
 (нет Wi-Fi)		(no Wi-Fi)	(sin Wi-Fi)	(Wi-Fi жок)
-Найден сервер, адрес сохранён:		Server found, address saved:	Servidor encontrado, dirección guardada:	Сервер табылды, дарек сакталды:
-Найдены серверы, выбери:		Servers found, pick one:	Servidores encontrados, elige uno:	Серверлер табылды, бирин танда:
-Открыть синхронизацию		Open sync	Abrir sincronización	Шайкештирүүнү ачуу
 Библиотека телефона		Phone library	Biblioteca del teléfono	Телефондун китепканасы
 Музыка берётся из папки Music прямо на месте, без копирования. Новые файлы добавляются при запуске приложения.		Music is read in place from the Music folder, without copying. New files are added when the app starts.	La música se lee directamente de la carpeta Music, sin copiarla. Los archivos nuevos se añaden al abrir la app.	Музыка Music папкасынан көчүрүлбөй түз окулат. Жаңы файлдар колдонмо ачылганда кошулат.
 Чтобы читать .cue (альбомы одним файлом) и обложки из папок, дай приложению доступ ко всем файлам.		To read .cue (single-file albums) and folder covers, give the app access to all files.	Para leer .cue (álbumes en un solo archivo) y portadas de carpetas, da a la app acceso a todos los archivos.	.cue (бир файлдагы альбомдор) жана папкалардагы мукабаларды окуу үчүн колдонмого бардык файлдарга уруксат бер.
@@ -334,12 +306,6 @@ Soulseek на телефоне		Soulseek on the phone	Soulseek en el teléfono	�
 Музыкальных файлов не найдено		No music files found	No se encontraron archivos de música	Музыкалык файлдар табылган жок
 Сканирую Music…		Scanning Music…	Escaneando Music…	Music'ти сканерлеп жатам…
 Папок: {}, треков прочитано: {}, удалено: {}		Folders: {}, tracks read: {}, removed: {}	Carpetas: {}, canciones leídas: {}, eliminadas: {}	Папкалар: {}, окулган тректер: {}, өчүрүлдү: {}
-ещё не было		never	nunca	азырынча болгон жок
-На ПК отправлено: {}		Sent to the computer: {}	Enviadas al ordenador: {}	Компьютерге жөнөтүлдү: {}
-Запуск сканирования библиотеки на ПК…		Starting a library scan on the computer…	Iniciando el escaneo de la biblioteca en el ordenador…	Компьютерде китепкананы сканерлөө башталууда…
-Сканирование запущено на ПК.		Scan started on the computer.	Escaneo iniciado en el ordenador.	Компьютерде сканерлөө башталды.
-Библиотека ПК		Computer library	Biblioteca del ordenador	Компьютердин китепканасы
-Сканировать библиотеку на ПК		Scan the library on the computer	Escanear la biblioteca en el ordenador	Компьютерде китепкананы сканерлөө
 ponos music как приложение		ponos music as an app	ponos music como aplicación	ponos music колдонмо катары
 Иконка на рабочем столе, без адресной строки		An icon on the home screen, no address bar	Un icono en la pantalla de inicio, sin barra de direcciones	Иш столунда сөлөкөт, дарек сабы жок
 Установить		Install	Instalar	Орнотуу
@@ -358,12 +324,8 @@ ponos music уже открыт как приложение.		ponos music is alr
 Не удалось запустить сервер на порту {}: {}. Смените порт в настройках.		Couldn't start the server on port {}: {}. Change the port in Settings.	No se pudo iniciar el servidor en el puerto {}: {}. Cambia el puerto en Ajustes.	Серверди {} портунда иштетүү мүмкүн болгон жок: {}. Жөндөөлөрдөн портту алмаштыр.
 Сервер не запустился: {}		The server didn't start: {}	El servidor no arrancó: {}	Сервер иштеген жок: {}
 Сервер запускается слишком долго		The server is taking too long to start	El servidor tarda demasiado en arrancar	Сервер өтө узак иштетилүүдө
-Сервер недоступен — открой альбом через поиск без ПК		Server unavailable — open the album through search without the computer	Servidor no disponible: abre el álbum desde la búsqueda sin ordenador	Сервер жеткиликсиз — альбомду компьютерсиз издөө аркылуу ач
-Сервер недоступен — открой артиста через поиск без ПК		Server unavailable — open the artist through search without the computer	Servidor no disponible: abre el artista desde la búsqueda sin ordenador	Сервер жеткиликсиз — аткаруучуну компьютерсиз издөө аркылуу ач
-Некорректный адрес: {}{}		Invalid address: {}{}	Dirección no válida: {}{}	Туура эмес дарек: {}{}
 нет источника файла		no file source	no hay origen del archivo	файлдын булагы жок
 не удалось открыть файл		couldn't open the file	no se pudo abrir el archivo	файл ачылган жок
-{}: файл не найден		{}: file not found	{}: archivo no encontrado	{}: файл табылган жок
 не YouTube-трек		not a YouTube track	no es una canción de YouTube	YouTube трек эмес
 трек не найден на YouTube		track not found on YouTube	canción no encontrada en YouTube	трек YouTube'дан табылган жок
 нет аудиопотока		no audio stream	no hay flujo de audio	аудио агым жок
@@ -468,45 +430,16 @@ ponos установлен пакетом или собран из исходн�
 загрузка прервалась		the download was interrupted	la descarga se interrumpió	жүктөө үзүлүп калды
 Новая версия подписана другим ключом: Android не даст поставить её поверх. Удалите приложение и установите APK со страницы релиза.		The new version is signed with a different key, so Android won't install it over this one. Uninstall the app and install the APK from the release page.	La nueva versión está firmada con otra clave y Android no la instalará encima. Desinstala la app e instala el APK desde la página de la versión.	Жаңы версия башка ачкыч менен кол коюлган, Android аны үстүнө орнотпойт. Колдонмону өчүрүп, APK'ны релиз барагынан орнотуңуз.
 Не удалось скачать обновление: {}		Could not download the update: {}	No se pudo descargar la actualización: {}	Жаңыртууну жүктөө мүмкүн болгон жок: {}
-обложка: {}		cover: {}	portada: {}	мукаба: {}
-Не скачано: {}		Not downloaded: {}	Sin descargar: {}	Жүктөлгөн жок: {}
 Сейчас установлена {}		Installed: {}	Instalada: {}	Азыр орнотулган: {}
 Страница релиза		Release page	Página de la versión	Релиз барагы
 Разрешите ponos устанавливать приложения и вернитесь — установка продолжится.		Allow ponos to install apps and come back — the install will continue.	Permite que ponos instale aplicaciones y vuelve: la instalación continuará.	ponos'ко колдонмолорду орнотууга уруксат берип, кайра келиңиз — орнотуу улантылат.
 Версия приложения: {}		App version: {}	Versión de la app: {}	Колдонмонун версиясы: {}
 Проверять автоматически		Check automatically	Comprobar automáticamente	Автоматтык түрдө текшерүү
-Удалить с телефона		Remove from phone	Quitar del teléfono	Телефондон өчүрүү
 В очереди…		Queued…	En cola…	Кезекте…
 Скачиваю {} / {}		Downloading {} / {}	Descargando {} / {}	Жүктөлүүдө {} / {}
-На телефоне		On the phone	En el teléfono	Телефондо
-Докачать на телефон ({} из {})		Finish downloading to phone ({} of {})	Terminar de descargar al teléfono ({} de {})	Телефонго жүктөп бүтүрүү ({} / {})
 Скачать на телефон		Download to phone	Descargar al teléfono	Телефонго жүктөө
-Синхронизация с ПК		Sync with PC	Sincronización con el PC	ПК менен шайкештештирүү
-Отправлять музыку с телефона на ПК		Send music from the phone to the PC	Enviar la música del teléfono al PC	Телефондогу музыканы ПКга жөнөтүү
-Новые альбомы с телефона сами копируются на ПК, когда сервер доступен.		New albums on the phone are copied to the PC automatically when the server is reachable.	Los álbumes nuevos del teléfono se copian solos al PC cuando el servidor está disponible.	Сервер жеткиликтүү болгондо телефондогу жаңы альбомдор ПКга өзү көчүрүлөт.
-Только по Wi‑Fi		Wi‑Fi only	Solo por Wi‑Fi	Wi‑Fi аркылуу гана
-Не тратить мобильный трафик на отправку.		Don't use mobile data for uploads.	No gastar datos móviles en los envíos.	Жөнөтүүгө мобилдик трафикти коротпоо.
-Альбомы с ПК скачиваются на телефон кнопкой на странице альбома.		Albums from the PC are downloaded to the phone with the button on the album page.	Los álbumes del PC se descargan al teléfono con el botón de la página del álbum.	ПКдагы альбомдор телефонго альбом барагындагы баскыч менен жүктөлөт.
-Телефон → ПК		Phone → PC	Teléfono → PC	Телефон → ПК
-Автоотправка выключена в настройках.		Automatic upload is turned off in settings.	El envío automático está desactivado en los ajustes.	Автоматтык жөнөтүү жөндөөлөрдө өчүрүлгөн.
-Музыка с телефона уходит на ПК сама, когда есть Wi‑Fi и сервер доступен.		Music from the phone goes to the PC by itself when there is Wi‑Fi and the server is reachable.	La música del teléfono se envía sola al PC cuando hay Wi‑Fi y el servidor está disponible.	Wi‑Fi бар жана сервер жеткиликтүү болгондо телефондогу музыка ПКга өзү жөнөтүлөт.
-Музыка с телефона уходит на ПК сама, когда сервер доступен.		Music from the phone goes to the PC by itself when the server is reachable.	La música del teléfono se envía sola al PC cuando el servidor está disponible.	Сервер жеткиликтүү болгондо телефондогу музыка ПКга өзү жөнөтүлөт.
-Отправляю {} из {}: {}		Sending {} of {}: {}	Enviando {} de {}: {}	Жөнөтүлүүдө {} / {}: {}
-Ждут отправки: {}		Waiting to be sent: {}	Pendientes de envío: {}	Жөнөтүүнү күтүүдө: {}
-Всё уже на ПК		Everything is already on the PC	Todo está ya en el PC	Баары ПКда
-Отправить сейчас		Send now	Enviar ahora	Азыр жөнөтүү
-Последняя отправка: {}		Last upload: {}	Último envío: {}	Акыркы жөнөтүү: {}
-ПК → телефон		PC → phone	PC → teléfono	ПК → телефон
-Откройте альбом с ПК и нажмите «Скачать на телефон» — он будет играть без сети. Там же его можно удалить с телефона.		Open an album from the PC and tap “Download to phone” — it will play offline. You can remove it from the phone there too.	Abre un álbum del PC y pulsa «Descargar al teléfono»: sonará sin conexión. Allí mismo puedes quitarlo del teléfono.	ПКдагы альбомду ачып, «Телефонго жүктөө» баскычын басыңыз — ал тармаксыз ойнойт. Ошол жерден аны телефондон өчүрсө да болот.
-Последнее скачивание: {}		Last download: {}	Última descarga: {}	Акыркы жүктөө: {}
 Удаляю…		Deleting…	Eliminando…	Өчүрүлүүдө…
-Удалить с ПК		Delete from PC	Eliminar del PC	Компьютерден өчүрүү
-Удалить отовсюду		Delete everywhere	Eliminar de todas partes	Бардык жерден өчүрүү
-на ПК		on the PC	en el PC	компьютерде
-на ПК (не подключён)		on the PC (not connected)	en el PC (no conectado)	компьютерде (туташкан эмес)
-на телефоне: {} треков	на телефоне: {} трек|на телефоне: {} трека|на телефоне: {} треков	on the phone: {} track|on the phone: {} tracks	en el teléfono: {} canción|en el teléfono: {} canciones	телефондо: {} трек
 Удалить «{}»?		Delete “{}”?	¿Eliminar «{}»?	«{}» өчүрүлсүнбү?
-Альбом есть {}. Файлы удаляются насовсем.		The album is {}. Files are deleted permanently.	El álbum está {}. Los archivos se eliminan para siempre.	Альбом {} бар. Файлдар биротоло өчүрүлөт.
 Не удалось удалить файлов: {}		Files not deleted: {}	Archivos no eliminados: {}	Өчүрүлбөгөн файлдар: {}
 Нет треков		No tracks	Sin canciones	Тректер жок
 Альбом недоступен		Album unavailable	Álbum no disponible	Альбом жеткиликсиз
@@ -597,3 +530,7 @@ YouTube: {}		YouTube: {}	YouTube: {}	YouTube: {}
 Этот компьютер виден в локальной сети и может спариваться с другими устройствами. Без спаривания к библиотеке никто не получит доступ.		This computer is visible on the local network and can pair with other devices. Nobody gets access to the library without pairing.	Este ordenador es visible en la red local y puede emparejarse con otros dispositivos. Nadie accede a la biblioteca sin emparejarse.	Бул компьютер жергиликтүү тармакта көрүнөт жана башка түзмөктөр менен жупташа алат. Жупташпай туруп китепканага эч ким кире албайт.
 Это устройство уже спарено — подтверждение заменит прежнюю пару.		This device is already paired — confirming replaces the old pairing.	Este dispositivo ya está emparejado: al confirmar se sustituirá el emparejamiento anterior.	Бул түзмөк мурунтан эле жупташкан — ырастоо мурунку жупту алмаштырат.
 Сейчас: {}		Now: {}	Ahora: {}	Азыр: {}
+{} треков удалятся с устройства насовсем.	{} трек удалится с устройства насовсем.|{} трека удалятся с устройства насовсем.|{} треков удалятся с устройства насовсем.	{} track will be deleted from the device for good.|{} tracks will be deleted from the device for good.	{} canción se borrará del dispositivo para siempre.|{} canciones se borrarán del dispositivo para siempre.	{} трек түзмөктөн биротоло өчүрүлөт.
+Библиотека пустая. Положи музыку в папку Music, скачай через поиск или с другого устройства.		The library is empty. Put music into the Music folder, download it via search or from another device.	La biblioteca está vacía. Pon música en la carpeta Music, descárgala con la búsqueda o desde otro dispositivo.	Китепкана бош. Музыканы Music папкасына сал, издөө аркылуу же башка түзмөктөн жүктө.
+Внешний вид, обновления, библиотека, Soulseek		Appearance, updates, library, Soulseek	Aspecto, actualizaciones, biblioteca, Soulseek	Көрүнүш, жаңыртуулар, китепкана, Soulseek
+Поиск и загрузка из Soulseek идут прямо с телефона под своим ником. Ник придуман автоматически, аккаунт создаётся при первом входе — можно задать свой.		Soulseek search and downloads run right on the phone under its own nickname. The nickname is generated automatically and the account is created on first login — you can set your own.	La búsqueda y descarga de Soulseek se hacen directamente desde el teléfono con su propio apodo. El apodo se genera automáticamente y la cuenta se crea al primer inicio de sesión; puedes poner el tuyo.	Soulseek издөө жана жүктөө түз телефондон өз ник менен иштейт. Ник автоматтык түрдө түзүлөт, аккаунт биринчи киргенде ачылат — өзүңдүкүн койсоң болот.

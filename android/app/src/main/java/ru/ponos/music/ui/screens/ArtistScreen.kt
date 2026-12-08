@@ -18,11 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +46,6 @@ import ru.ponos.music.NavTarget
 import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.ArtistExternal
 import ru.ponos.music.data.api.ExternalRelease
-import ru.ponos.music.data.db.LibraryBuilder
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.player.PlayerController
 import ru.ponos.music.ui.components.CoverImage
@@ -87,7 +84,6 @@ private class ArtistPage(
     val appearsOn: List<AlbumEntry>,
     val tracks: List<PlayItem>,
     val external: ArtistExternal?,
-    val remoteId: Long?,
 )
 
 @Composable
@@ -430,50 +426,25 @@ private fun MissingLine(artist: String, release: ExternalRelease) {
 }
 
 private fun ArtistPage.withExternal(info: ArtistExternal?): ArtistPage {
-    return ArtistPage(name, albums, appearsOn, tracks, info, remoteId)
+    return ArtistPage(name, albums, appearsOn, tracks, info)
 }
 
 private fun loadExternal(page: ArtistPage, refresh: Boolean): ArtistExternal? {
-    val remote = page.remoteId
-    if (remote != null && ru.ponos.music.data.ServerStatus.current()) {
-        val fromServer = runCatching { Api.artistExternal(remote, refresh) }.getOrNull()
-        if (fromServer != null && fromServer.available) {
-            return fromServer
-        }
-    }
     val owned = (page.albums + page.appearsOn).map { it.title }
     return ru.ponos.music.data.local.LocalArtistInfo.get(page.name, owned, refresh)
 }
 
 private fun loadArtist(target: NavTarget.Artist, refresh: Boolean): ArtistPage {
-    if (target.local) {
-        val own = App.db.localAlbumsByArtist(target.id, false)
-        val ownIds = own.map { it.id }.toSet()
-        val features = App.db.localAlbumsByArtist(target.id, true).filter { it.id !in ownIds }
-        val tracks = App.db.localTracksByArtist(target.id, true).map { PlayItem.fromLocal(it) }
-        val name = App.db.artistName(target.id) ?: target.name
-        val remoteId = App.remoteArtistsCache.value?.items
-            ?.firstOrNull { LibraryBuilder.artistMergeKey(it.name) == LibraryBuilder.artistMergeKey(name) }
-            ?.id
-        val external: ArtistExternal? = null
-        return ArtistPage(
-            name = name,
-            albums = own.map { AlbumEntry.fromLocal(it) },
-            appearsOn = features.map { AlbumEntry.fromLocal(it) },
-            tracks = tracks,
-            external = external,
-            remoteId = remoteId,
-        )
-    }
-    val detail = Api.artistDetail(target.id)
-    val tracks = runCatching { App.toPlayItems(Api.artistTracks(target.id)) }.getOrDefault(emptyList())
-    val external: ArtistExternal? = null
+    val own = App.db.localAlbumsByArtist(target.id, false)
+    val ownIds = own.map { it.id }.toSet()
+    val features = App.db.localAlbumsByArtist(target.id, true).filter { it.id !in ownIds }
+    val tracks = App.db.localTracksByArtist(target.id, true).map { PlayItem.fromLocal(it) }
+    val name = App.db.artistName(target.id) ?: target.name
     return ArtistPage(
-        name = detail.name,
-        albums = detail.albums.map { AlbumEntry.fromRemote(it) },
-        appearsOn = detail.appears_on.map { AlbumEntry.fromRemote(it) },
+        name = name,
+        albums = own.map { AlbumEntry.fromLocal(it) },
+        appearsOn = features.map { AlbumEntry.fromLocal(it) },
         tracks = tracks,
-        external = external,
-        remoteId = target.id,
+        external = null,
     )
 }

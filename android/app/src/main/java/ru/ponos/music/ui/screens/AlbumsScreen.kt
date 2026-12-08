@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -41,11 +40,8 @@ import ru.ponos.music.i18n.tr
 @Composable
 fun AlbumsScreen() {
     val libraryTick by App.libraryTick
-    val remote by App.remoteAlbumsCache
-    LaunchedEffect(Unit) {
-        App.refreshRemoteAlbums()
-    }
-    val albums by produceState<List<AlbumEntry>?>(null, libraryTick, remote) {
+    val revision = ru.ponos.music.data.peers.PeerCatalog.revision.value
+    val albums by produceState<List<AlbumEntry>?>(null, libraryTick, revision) {
         value = LibraryData.albums()
     }
     val sorted = remember(albums) {

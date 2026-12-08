@@ -15,7 +15,6 @@ import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import ru.ponos.music.App
-import ru.ponos.music.data.ServerStatus
 import ru.ponos.music.data.api.Api
 import java.io.File
 import java.security.MessageDigest
@@ -126,7 +125,7 @@ object ArtistPhotos {
     }
 
     private fun fetch(name: String, key: String): String? {
-        val bytes = if (ServerStatus.isOnline && Api.isConfigured()) fromServer(name) else fromDeezer(name)
+        val bytes = fromDeezer(name)
         val file = base(key)
         if (bytes == null) {
             File(directory(), "$file.none").writeText("")
@@ -138,21 +137,6 @@ object ArtistPhotos {
         temp.renameTo(target)
         File(directory(), "$file.none").delete()
         return target.absolutePath
-    }
-
-    private fun fromServer(name: String): ByteArray? {
-        val url = "${Api.baseUrl.trimEnd('/')}/api/artist-photo".toHttpUrlOrNull()?.newBuilder()
-            ?.addQueryParameter("name", name)
-            ?.build() ?: return null
-        Api.client.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
-            if (response.code == 404) {
-                return null
-            }
-            if (!response.isSuccessful) {
-                throw IllegalStateException("server ${response.code}")
-            }
-            return response.body?.bytes()?.takeIf { it.size >= MIN_IMAGE_BYTES }
-        }
     }
 
     private fun fromDeezer(name: String): ByteArray? {

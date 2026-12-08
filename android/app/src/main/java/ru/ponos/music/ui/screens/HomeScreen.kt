@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,12 +46,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,7 +59,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.YtmAlbumCard
 import ru.ponos.music.data.api.YtmArtistCard
 import ru.ponos.music.data.api.YtmSearchResponse
@@ -87,7 +82,6 @@ import ru.ponos.music.ui.library.playAlbum
 import ru.ponos.music.ui.library.trackItems
 import ru.ponos.music.ui.theme.Accent
 import ru.ponos.music.ui.theme.AccentLine
-import ru.ponos.music.ui.theme.Base
 import ru.ponos.music.ui.theme.DisplayFont
 import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.OnAccent
@@ -124,14 +118,11 @@ private class Placement(val column: Int, val row: Int, val width: Int, val heigh
 @Composable
 fun HomeScreen() {
     val libraryTick by App.libraryTick
-    val remote by App.remoteAlbumsCache
     val revision = PeerCatalog.revision.value
     LaunchedEffect(Unit) {
-        App.refreshRemoteAlbums()
-        App.refreshRemoteArtists()
         PeerCatalog.refresh()
     }
-    val albums by produceState<List<AlbumEntry>?>(null, libraryTick, remote, revision) {
+    val albums by produceState<List<AlbumEntry>?>(null, libraryTick, revision) {
         value = LibraryData.albums()
     }
     val stats by produceState<LibraryStats?>(null, albums) {
@@ -153,7 +144,7 @@ fun HomeScreen() {
             val picks = remember(list) { recommend(list) }
             if (picks.isEmpty()) {
                 Text(
-                    tr("Библиотека пустая. Подключи сервер в настройках или положи музыку в папку Music."),
+                    tr("Библиотека пустая. Положи музыку в папку Music, скачай через поиск или с другого устройства."),
                     color = TextFaint,
                     fontFamily = MonoFont,
                     fontSize = 14.sp,
@@ -230,12 +221,7 @@ private fun HeroFooter(stats: LibraryStats?) {
 
 private suspend fun playMix() {
     val items = withContext(Dispatchers.IO) {
-        val remote = try {
-            if (Api.isConfigured()) App.toPlayItems(Api.randomTracks(100)) else emptyList()
-        } catch (e: Exception) {
-            emptyList()
-        }
-        remote.ifEmpty { App.db.localTracksAll().shuffled().take(100).map { PlayItem.fromLocal(it) } }
+        App.db.localTracksAll().shuffled().take(100).map { PlayItem.fromLocal(it) }
     }
     PlayerController.playQueue(items, 0)
 }
@@ -585,23 +571,13 @@ private suspend fun searchLibrary(query: String, albums: List<AlbumEntry>): Libr
             val normalized = LibraryBuilder.normalize(text)
             return words.all { normalized.contains(it) }
         }
-        val remote = try {
-            if (Api.isConfigured()) Api.search(query) else null
-        } catch (e: Exception) {
-            null
-        }
         val localTracks = App.db.localTracksAll()
             .filter { matches("${it.title} ${it.artist} ${it.album}") }
             .take(50)
             .map { PlayItem.fromLocal(it) }
         val localKeys = localTracks.map { LibraryBuilder.albumMergeKey(it.artist, it.title) }.toSet()
-        val remoteTracks = remote?.tracks
-            ?.let { App.toPlayItems(it) }
-            ?.filter { LibraryBuilder.albumMergeKey(it.artist, it.title) !in localKeys }
-            ?: emptyList()
-        val remoteKeys = remoteTracks.map { LibraryBuilder.albumMergeKey(it.artist, it.title) }.toSet()
         val peerTracks = PeerCatalog.searchTracks(query)
-            .filter { LibraryBuilder.albumMergeKey(it.track.artist, it.track.album.orEmpty()) !in localKeys && LibraryBuilder.albumMergeKey(it.track.artist, it.track.album.orEmpty()) !in remoteKeys }
+            .filter { LibraryBuilder.albumMergeKey(it.track.artist, it.track.album.orEmpty()) !in localKeys }
             .map {
                 PlayItem.fromPeer(
                     it.track,
@@ -610,9 +586,9 @@ private suspend fun searchLibrary(query: String, albums: List<AlbumEntry>): Libr
                     if (it.track.has_cover == 1) PeerCatalog.coverUrl(it.peerUrl, it.track.album_id) else null,
                 )
             }
-        val artists = mergedArtists(App.db.localArtistsLike(query), remote?.artists ?: emptyList(), PeerCatalog.searchArtists(query))
+        val artists = mergedArtists(App.db.localArtistsLike(query), PeerCatalog.searchArtists(query))
         val albumResults = albums.filter { matches("${it.title} ${it.artist}") }.take(40)
-        LibraryResults(artists, albumResults, localTracks + remoteTracks + peerTracks)
+        LibraryResults(artists, albumResults, localTracks + peerTracks)
     }
 }
 

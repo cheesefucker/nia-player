@@ -455,60 +455,6 @@ class LocalDb(context: Context) :
         }
     }
 
-    fun addPulledTrack(
-        remoteId: Long,
-        mtime: Double,
-        title: String,
-        artist: String,
-        album: String,
-        albumArtist: String?,
-        duration: Double,
-        format: String?,
-        bitrate: Int?,
-        sampleRate: Int?,
-        bitDepth: Int?,
-        localPath: String,
-        size: Long,
-        year: Int? = null,
-        trackNo: Int? = null,
-        discNo: Int? = null,
-    ): Long {
-        val values = ContentValues().apply {
-            put("title", title)
-            put("artist", artist)
-            put("album", album)
-            if (albumArtist != null) put("album_artist", albumArtist) else putNull("album_artist")
-            if (year != null) put("year", year) else putNull("year")
-            if (trackNo != null) put("track_no", trackNo) else putNull("track_no")
-            if (discNo != null) put("disc_no", discNo) else putNull("disc_no")
-            put("duration", duration)
-            put("format", format)
-            if (bitrate != null) put("bitrate", bitrate) else putNull("bitrate")
-            if (sampleRate != null) put("sample_rate", sampleRate) else putNull("sample_rate")
-            if (bitDepth != null) put("bit_depth", bitDepth) else putNull("bit_depth")
-            putNull("album_key")
-            putNull("album_id")
-            putNull("duplicate_of")
-            put("path", localPath)
-            put("size", size)
-            put("mtime", mtime.toLong())
-            put("added_at", System.currentTimeMillis())
-            putNull("cover_path")
-            put("is_local", 0)
-            put("remote_id", remoteId)
-            put("pushed", 0)
-        }
-        val db = writableDatabase
-        val args = arrayOf(remoteId.toString())
-        db.update("tracks", values, "remote_id = ?", args)
-        if (db.rawQuery("SELECT id FROM tracks WHERE remote_id = ?", args).use { it.count == 0 }) {
-            db.insert("tracks", null, values)
-        }
-        return db.rawQuery("SELECT id FROM tracks WHERE remote_id = ?", args).use {
-            if (it.moveToFirst()) it.getLong(0) else 0L
-        }
-    }
-
     class PeerTrackRecord(
         val title: String,
         val artist: String,
@@ -585,9 +531,9 @@ class LocalDb(context: Context) :
         db.delete("tracks", "id = ?", args)
     }
 
-    /** Tracks of a local album that live only on the phone (scanned or downloaded here): local id to file path. */
-    fun ownTracksOfAlbum(albumId: Long): List<Pair<Long, String?>> =
-        rawQuery("SELECT id, path FROM tracks WHERE album_id = ? AND is_local = 1", arrayOf(albumId.toString())).use { c ->
+    /** Все треки альбома телефона: id и путь к файлу. */
+    fun tracksOfAlbum(albumId: Long): List<Pair<Long, String?>> =
+        rawQuery("SELECT id, path FROM tracks WHERE album_id = ?", arrayOf(albumId.toString())).use { c ->
             val result = ArrayList<Pair<Long, String?>>()
             while (c.moveToNext()) {
                 result.add(c.getLong(0) to if (c.isNull(1)) null else c.getString(1))
@@ -595,183 +541,9 @@ class LocalDb(context: Context) :
             result
         }
 
-    /** Tracks of a local album that were downloaded from the PC: local id to remote id. */
-    fun pulledTracksOfAlbum(albumId: Long): List<Pair<Long, Long?>> =
-        rawQuery("SELECT id, remote_id FROM tracks WHERE album_id = ? AND is_local = 0", arrayOf(albumId.toString())).use { c ->
-            val result = ArrayList<Pair<Long, Long?>>()
-            while (c.moveToNext()) {
-                result.add(c.getLong(0) to if (c.isNull(1)) null else c.getLong(1))
-            }
-            result
-        }
-
-    fun pulledTracksByRemote(remoteIds: Collection<Long>): List<Pair<Long, Long?>> {
-        if (remoteIds.isEmpty()) return emptyList()
-        return rawQuery("SELECT id, remote_id FROM tracks WHERE is_local = 0 AND remote_id IN (${remoteIds.joinToString(",")})").use { c ->
-            val result = ArrayList<Pair<Long, Long?>>()
-            while (c.moveToNext()) {
-                result.add(c.getLong(0) to if (c.isNull(1)) null else c.getLong(1))
-            }
-            result
-        }
-    }
-
     fun trackPath(id: Long): String? =
         rawQuery("SELECT path FROM tracks WHERE id = ?", arrayOf(id.toString())).use { c ->
             if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
-        }
-
-    fun pendingUploadCount(extensions: Collection<String>): Int =
-        rawQuery(
-            "SELECT COUNT(*) FROM tracks WHERE is_local = 1 AND pushed = 0 AND clip_start IS NULL AND (" +
-                extensions.joinToString(" OR ") { "lower(path) LIKE '%.$it'" } + ")",
-        ).use { c ->
-            if (c.moveToFirst()) c.getInt(0) else 0
-        }
-
-    fun markPushed(localTrackId: Long, remoteId: Long) {
-        writableDatabase.update(
-            "tracks",
-            ContentValues().apply {
-                put("pushed", 1)
-                put("remote_id", remoteId)
-            },
-            "id = ?",
-            arrayOf(localTrackId.toString()),
-        )
-    }
-
-    fun setPcTracks(list: List<PcTrackRecord>) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            db.delete("pc_tracks", null, null)
-            for (record in list) {
-                db.insert("pc_tracks", null, ContentValues().apply {
-                    put("id", record.id)
-                    put("mtime", record.mtime)
-                    put("title", record.title)
-                    put("artist", record.artist)
-                    put("album", record.album)
-                    put("rel_path", record.relPath)
-                    put("local_path", record.localPath)
-                    put("downloaded", if (record.downloaded) 1 else 0)
-                })
-            }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-    }
-
-    fun setPcAlbums(list: List<PcAlbumRecord>) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            db.delete("pc_albums", null, null)
-            for (record in list) {
-                db.insert("pc_albums", null, ContentValues().apply {
-                    put("id", record.id)
-                    put("title", record.title)
-                    put("artist", record.artist)
-                    if (record.year != null) put("year", record.year) else putNull("year")
-                    put("cover_v", record.coverV)
-                    put("cover_path", record.coverPath)
-                    put("downloaded", if (record.downloaded) 1 else 0)
-                })
-            }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-    }
-
-    fun upsertPcTrack(record: PcTrackRecord) {
-        writableDatabase.insertWithOnConflict("pc_tracks", null, ContentValues().apply {
-            put("id", record.id)
-            put("mtime", record.mtime)
-            put("title", record.title)
-            put("artist", record.artist)
-            put("album", record.album)
-            put("rel_path", record.relPath)
-            put("local_path", record.localPath)
-            put("downloaded", if (record.downloaded) 1 else 0)
-        }, SQLiteDatabase.CONFLICT_REPLACE)
-    }
-
-    fun upsertPcAlbum(record: PcAlbumRecord) {
-        writableDatabase.insertWithOnConflict("pc_albums", null, ContentValues().apply {
-            put("id", record.id)
-            put("title", record.title)
-            put("artist", record.artist)
-            if (record.year != null) put("year", record.year) else putNull("year")
-            put("cover_v", record.coverV)
-            put("cover_path", record.coverPath)
-            put("downloaded", if (record.downloaded) 1 else 0)
-        }, SQLiteDatabase.CONFLICT_REPLACE)
-    }
-
-    fun deletePcTracks(ids: Collection<Long>) {
-        if (ids.isEmpty()) return
-        writableDatabase.delete("pc_tracks", "id IN (${ids.joinToString(",")})", null)
-    }
-
-    fun deletePcAlbum(id: Long) {
-        writableDatabase.delete("pc_albums", "id = ?", arrayOf(id.toString()))
-    }
-
-    /** Remote track ids from [ids] whose files are already on the phone. */
-    fun downloadedPcTracks(ids: Collection<Long>): Set<Long> {
-        if (ids.isEmpty()) return emptySet()
-        val result = HashSet<Long>()
-        rawQuery("SELECT id, local_path FROM pc_tracks WHERE downloaded = 1 AND id IN (${ids.joinToString(",")})").use { c ->
-            while (c.moveToNext()) {
-                val path = if (c.isNull(1)) null else c.getString(1)
-                if (path != null && File(path).exists()) {
-                    result.add(c.getLong(0))
-                }
-            }
-        }
-        return result
-    }
-
-    fun pcTracks(): List<PcTrackRecord> =
-        rawQuery("SELECT id, mtime, title, artist, album, rel_path, local_path, downloaded FROM pc_tracks").use { c ->
-            val result = ArrayList<PcTrackRecord>()
-            while (c.moveToNext()) {
-                result.add(
-                    PcTrackRecord(
-                        id = c.getLong(0),
-                        mtime = c.getDouble(1),
-                        title = c.getString(2) ?: "",
-                        artist = c.getString(3) ?: "",
-                        album = c.getString(4) ?: "",
-                        relPath = if (c.isNull(5)) null else c.getString(5),
-                        localPath = if (c.isNull(6)) null else c.getString(6),
-                        downloaded = c.getInt(7) == 1,
-                    )
-                )
-            }
-            result
-        }
-
-    fun pcAlbums(): List<PcAlbumRecord> =
-        rawQuery("SELECT id, title, artist, year, cover_v, cover_path, downloaded FROM pc_albums").use { c ->
-            val result = ArrayList<PcAlbumRecord>()
-            while (c.moveToNext()) {
-                result.add(
-                    PcAlbumRecord(
-                        id = c.getLong(0),
-                        title = c.getString(1) ?: "",
-                        artist = c.getString(2) ?: "",
-                        year = if (c.isNull(3)) null else c.getInt(3),
-                        coverV = if (c.isNull(4)) null else c.getString(4),
-                        coverPath = if (c.isNull(5)) null else c.getString(5),
-                        downloaded = c.getInt(6) == 1,
-                    )
-                )
-            }
-            result
         }
 
     fun albumCover(id: Long): String? =
@@ -957,7 +729,6 @@ class LocalDb(context: Context) :
         )
     }
 
-    fun localTracksToPush(): List<LocalTrack> = trackQuery("t.is_local = 1 AND t.pushed = 0 AND t.clip_start IS NULL", null, "t.added_at")
 
     fun localStats(): LocalStats {
         rawQuery("SELECT COUNT(*), COALESCE(SUM(duration), 0), COALESCE(SUM(size), 0) FROM tracks").use { c ->
@@ -1080,20 +851,6 @@ class LocalDb(context: Context) :
                 if (sameTitles && dir != null) edition.copy(title = java.io.File(dir).name.replace('_', ' ')) else edition
             }
         }
-
-    fun pcCoverIndex(): Map<String, String> {
-        val map = HashMap<String, String>()
-        rawQuery("SELECT title, artist, cover_path FROM pc_albums WHERE cover_path IS NOT NULL").use { c ->
-            while (c.moveToNext()) {
-                val title = c.getString(0) ?: ""
-                val artist = c.getString(1) ?: ""
-                val path = c.getString(2)
-                map[LibraryBuilder.albumMergeKey(artist, title)] = path
-                map.putIfAbsent(LibraryBuilder.compact(title), path)
-            }
-        }
-        return map
-    }
 
     fun albumIdsByKey(): Map<String, Long> =
         rawQuery("SELECT key, id FROM albums").use { c ->
@@ -1280,27 +1037,6 @@ class LocalDb(context: Context) :
             }
         }
     }
-
-    data class PcTrackRecord(
-        val id: Long,
-        val mtime: Double,
-        val title: String,
-        val artist: String,
-        val album: String,
-        val relPath: String?,
-        val localPath: String?,
-        val downloaded: Boolean,
-    )
-
-    data class PcAlbumRecord(
-        val id: Long,
-        val title: String,
-        val artist: String,
-        val year: Int?,
-        val coverV: String?,
-        val coverPath: String?,
-        val downloaded: Boolean,
-    )
 
     data class LocalTrack(
         val id: Long,

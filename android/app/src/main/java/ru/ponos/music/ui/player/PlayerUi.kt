@@ -53,11 +53,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.player.PlayerController
 import ru.ponos.music.player.RepeatMode
-import ru.ponos.music.player.Source
 import ru.ponos.music.ui.components.PIcon
 import ru.ponos.music.ui.components.formatDuration
 import ru.ponos.music.ui.theme.Accent
@@ -269,13 +267,8 @@ fun rememberAlbumInfo(item: PlayItem): AlbumInfo? {
     val state = produceState<AlbumInfo?>(null, item.key) {
         value = withContext(Dispatchers.IO) {
             try {
-                val remoteAlbum = item.albumId
                 val localAlbum = item.localAlbumId
-                if (item.source != Source.YOUTUBE && item.source != Source.PEER && remoteAlbum != null && item.localId == null) {
-                    val album = Api.albumDetail(remoteAlbum)
-                    val position = album.tracks.indexOfFirst { it.id == item.remoteId } + 1
-                    AlbumInfo(album.track_count, position, album.year)
-                } else if (localAlbum != null) {
+                if (localAlbum != null) {
                     val tracks = App.db.localTracksByAlbum(localAlbum)
                     val position = tracks.indexOfFirst { it.id == item.localId } + 1
                     AlbumInfo(tracks.size, position, tracks.firstOrNull()?.year)
@@ -396,7 +389,7 @@ private fun Slash() {
 private fun albumTarget(item: PlayItem): NavTarget? {
     val local = item.localAlbumId
     if (local != null) {
-        return NavTarget.Album(id = local, title = item.album.orEmpty(), artist = item.artist, cover = item.cover, local = true)
+        return NavTarget.Album(id = local, title = item.album.orEmpty(), artist = item.artist, cover = item.cover)
     }
     val peerUrl = item.peerUrl
     if (item.isPeer && peerUrl != null) {
@@ -413,24 +406,13 @@ private fun albumTarget(item: PlayItem): NavTarget? {
         }
         return null
     }
-    val remote = item.albumId
-    if (remote != null && item.source != Source.YOUTUBE) {
-        return NavTarget.Album(id = remote, title = item.album.orEmpty(), artist = item.artist, cover = item.cover)
-    }
     return null
 }
 
 private fun artistTarget(item: PlayItem): NavTarget? {
     val local = item.localArtistId
     if (local != null) {
-        return NavTarget.Artist(id = local, name = item.artist, local = true)
-    }
-    if (item.isPeer) {
-        return null
-    }
-    val remote = item.artistId
-    if (remote != null && item.source != Source.YOUTUBE) {
-        return NavTarget.Artist(id = remote, name = item.artist)
+        return NavTarget.Artist(id = local, name = item.artist)
     }
     return null
 }

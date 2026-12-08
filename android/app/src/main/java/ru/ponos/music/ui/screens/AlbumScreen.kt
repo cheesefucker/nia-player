@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,7 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
-import ru.ponos.music.data.sync.AlbumRemoval
+import ru.ponos.music.data.local.AlbumRemoval
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,8 +39,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
-import ru.ponos.music.data.api.AlbumDetail
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.Edition
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.ui.components.ErrorView
@@ -79,21 +74,17 @@ private class AlbumPage(
     val currentId: Long,
     val more: List<AlbumEntry>,
     val moreArtist: String?,
-    val local: Boolean = false,
-    val remoteTrackIds: List<Long> = emptyList(),
-    val localAlbumId: Long? = null,
-    val remoteAlbumId: Long? = null,
+    val localAlbumId: Long,
 )
 
 @Composable
 fun AlbumScreen(target: NavTarget.Album) {
     var generation by remember { mutableIntStateOf(0) }
-    val changed = ru.ponos.music.data.sync.AlbumDownloads.changed.intValue
     var result by remember(target) { mutableStateOf<Result<AlbumPage>?>(null) }
-    LaunchedEffect(target, generation, changed) {
+    LaunchedEffect(target, generation) {
         val loaded = runCatching {
             withContext(Dispatchers.IO) {
-                if (target.local) loadLocal(target) else loadRemote(target)
+                loadLocal(target)
             }
         }
         if (loaded.isSuccess || result?.isSuccess != true) {
@@ -136,7 +127,7 @@ private fun AlbumContent(page: AlbumPage, onReload: () -> Unit) {
                             for (edition in page.editions) {
                                 Chip(editionLabel(edition), edition.id == page.currentId) {
                                     if (edition.id != page.currentId) {
-                                        App.navigate(NavTarget.Album(id = edition.id, title = edition.title, artist = "", cover = null, local = page.local))
+                                        App.navigate(NavTarget.Album(id = edition.id, title = edition.title, artist = "", cover = null))
                                     }
                                 }
                             }
@@ -147,8 +138,7 @@ private fun AlbumContent(page: AlbumPage, onReload: () -> Unit) {
                 },
                 actions = {
                     PlayActions(page.items)
-                    PhoneCopyActions(page)
-                    page.localAlbumId?.let { SendToDeviceAction(it) }
+                    SendToDeviceAction(page.localAlbumId)
                     DeleteAlbumAction(page, onReload)
                 },
             )
@@ -208,40 +198,6 @@ private fun AlbumMeta(page: AlbumPage) {
 }
 
 @Composable
-private fun PhoneCopyActions(page: AlbumPage) {
-    if (page.local || page.remoteTrackIds.isEmpty()) {
-        return
-    }
-    val changed = ru.ponos.music.data.sync.AlbumDownloads.changed.intValue
-    val state = ru.ponos.music.data.sync.AlbumDownloads.states[page.currentId]
-    val onPhone by produceState(-1, page.currentId, changed) {
-        value = withContext(Dispatchers.IO) { App.db.downloadedPcTracks(page.remoteTrackIds).size }
-    }
-    val total = page.remoteTrackIds.size
-    val progress = state?.progress
-    when {
-        state != null && state.error == null -> {
-            val label = if (progress == null) tr("В очереди…") else trf("Скачиваю {} / {}", progress.current, progress.total)
-            ru.ponos.music.ui.library.PonosButton(label, "download", enabled = false) {}
-        }
-        onPhone < 0 -> {}
-        onPhone >= total -> {
-            ru.ponos.music.ui.library.PonosButton(tr("На телефоне"), "check", enabled = false) {}
-        }
-        else -> {
-            val label = if (onPhone > 0) trf("Докачать на телефон ({} из {})", onPhone, total) else tr("Скачать на телефон")
-            ru.ponos.music.ui.library.PonosButton(label, "download") {
-                ru.ponos.music.data.sync.AlbumDownloads.download(page.currentId)
-            }
-        }
-    }
-    val error = state?.error
-    if (error != null) {
-        Text(error, color = ru.ponos.music.ui.theme.Danger, fontSize = 13.sp, fontFamily = MonoFont)
-    }
-}
-
-@Composable
 private fun SendToDeviceAction(albumId: Long) {
     ru.ponos.music.data.peers.PeerCatalog.revision.value
     ru.ponos.music.data.peers.Pairing.revision.intValue
@@ -275,14 +231,10 @@ private fun SendToDeviceAction(albumId: Long) {
 
 @Composable
 private fun DeleteAlbumAction(page: AlbumPage, onReload: () -> Unit) {
-    val changed = ru.ponos.music.data.sync.AlbumDownloads.changed.intValue
-    val online by ru.ponos.music.data.ServerStatus.online
-    val phoneCount by produceState(0, page.currentId, page.localAlbumId, changed) {
-        value = withContext(Dispatchers.IO) { AlbumRemoval.phoneTrackCount(page.localAlbumId, page.remoteTrackIds) }
+    val phoneCount by produceState(0, page.currentId) {
+        value = withContext(Dispatchers.IO) { AlbumRemoval.phoneTrackCount(page.localAlbumId) }
     }
-    val onPc = page.remoteAlbumId != null
-    val pcReachable = onPc && online
-    if (phoneCount == 0 && !pcReachable) {
+    if (phoneCount == 0) {
         return
     }
     val scope = rememberCoroutineScope()
@@ -290,28 +242,19 @@ private fun DeleteAlbumAction(page: AlbumPage, onReload: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    fun remove(fromPhone: Boolean, fromPc: Boolean) {
+    fun remove() {
         dialog = false
         busy = true
         error = null
         scope.launch {
             try {
-                var failed = 0
-                if (fromPhone) {
-                    failed = AlbumRemoval.removeFromPhone(page.localAlbumId, page.remoteTrackIds).failed
-                }
-                val remote = page.remoteAlbumId
-                if (fromPc && remote != null) {
-                    AlbumRemoval.removeFromPc(remote)
-                }
+                val failed = AlbumRemoval.removeFromPhone(page.localAlbumId).failed
                 busy = false
                 if (failed > 0) {
                     error = trf("Не удалось удалить файлов: {}", failed)
                     onReload()
-                } else if ((fromPhone && page.local) || (fromPc && !page.local) || (fromPhone && fromPc)) {
-                    App.pop()
                 } else {
-                    onReload()
+                    App.pop()
                 }
             } catch (e: Exception) {
                 busy = false
@@ -331,28 +274,14 @@ private fun DeleteAlbumAction(page: AlbumPage, onReload: () -> Unit) {
             containerColor = ru.ponos.music.ui.theme.Elevated,
             title = { Text(trf("Удалить «{}»?", page.title), color = TextPrimary, fontFamily = MonoFont, fontSize = 18.sp) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val where = buildList {
-                        if (phoneCount > 0) {
-                            add(trn("на телефоне: {} треков", phoneCount))
-                        }
-                        if (onPc) {
-                            add(if (online) tr("на ПК") else tr("на ПК (не подключён)"))
-                        }
-                    }
-                    Text(trf("Альбом есть {}. Файлы удаляются насовсем.", where.joinToString(", ")), color = TextFaint, fontFamily = MonoFont, fontSize = 14.sp)
-                    if (phoneCount > 0) {
-                        ru.ponos.music.ui.library.PonosButton(tr("Удалить с телефона"), "phone", modifier = Modifier.fillMaxWidth()) { remove(fromPhone = true, fromPc = false) }
-                    }
-                    if (pcReachable) {
-                        ru.ponos.music.ui.library.PonosButton(tr("Удалить с ПК"), "pc", modifier = Modifier.fillMaxWidth()) { remove(fromPhone = false, fromPc = true) }
-                    }
-                    if (phoneCount > 0 && pcReachable) {
-                        ru.ponos.music.ui.library.PonosButton(tr("Удалить отовсюду"), "trash", modifier = Modifier.fillMaxWidth()) { remove(fromPhone = true, fromPc = true) }
-                    }
-                }
+                Text(trn("{} треков удалятся с устройства насовсем.", phoneCount), color = TextFaint, fontFamily = MonoFont, fontSize = 14.sp)
             },
             confirmButton = {
+                TextButton(onClick = { remove() }) {
+                    Text(tr("Удалить"), color = ru.ponos.music.ui.theme.Danger, fontFamily = MonoFont)
+                }
+            },
+            dismissButton = {
                 TextButton(onClick = { dialog = false }) {
                     Text(tr("Отмена"), color = TextPrimary, fontFamily = MonoFont)
                 }
@@ -398,7 +327,7 @@ private fun loadLocal(target: NavTarget.Album): AlbumPage {
         artists = if (artists.isEmpty()) {
             listOf(null to (target.artist.ifBlank { first?.artist.orEmpty() }))
         } else {
-            artists.map { (id, name) -> NavTarget.Artist(id = id, name = name, local = true) to name }
+            artists.map { (id, name) -> NavTarget.Artist(id = id, name = name) to name }
         },
         cover = cover,
         year = target.year ?: first?.year,
@@ -408,41 +337,6 @@ private fun loadLocal(target: NavTarget.Album): AlbumPage {
         currentId = target.id,
         more = more,
         moreArtist = artists.firstOrNull()?.second,
-        local = true,
         localAlbumId = target.id,
-        remoteAlbumId = App.db.localAlbums().firstOrNull { it.id == target.id }?.let { AlbumRemoval.remoteAlbumFor(it.artist, it.title) },
-    )
-}
-
-private fun loadRemote(target: NavTarget.Album): AlbumPage {
-    val detail: AlbumDetail = Api.albumDetail(target.id)
-    val artistId = detail.artists.firstOrNull()?.id ?: detail.artist_id
-    val artist = if (artistId != null) {
-        try {
-            Api.artistDetail(artistId)
-        } catch (e: Exception) {
-            null
-        }
-    } else {
-        null
-    }
-    return AlbumPage(
-        title = detail.title,
-        artists = if (detail.artists.isEmpty()) {
-            listOf(null to detail.artist)
-        } else {
-            detail.artists.map { NavTarget.Artist(id = it.id, name = it.name) to it.name }
-        },
-        cover = if (detail.has_cover == 1) Api.albumCoverUrl(detail.id) else target.cover,
-        year = detail.year,
-        items = App.toPlayItems(detail.tracks),
-        duration = detail.duration,
-        editions = detail.editions,
-        currentId = detail.id,
-        more = artist?.albums?.filter { it.id != detail.id }?.map { AlbumEntry.fromRemote(it) } ?: emptyList(),
-        moreArtist = artist?.name,
-        remoteTrackIds = detail.tracks.filter { it.source == null && it.video_id == null }.map { it.id },
-        localAlbumId = AlbumRemoval.localAlbumFor(detail.artist, detail.title),
-        remoteAlbumId = detail.id,
     )
 }

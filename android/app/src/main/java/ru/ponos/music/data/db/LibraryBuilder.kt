@@ -395,10 +395,9 @@ object LibraryBuilder {
         private fun writeAlbums(drafts: Map<String, Draft>): Map<String, Long> {
             val ids = HashMap<String, Long>()
             val existing = db.albumIdsByKey()
-            val pcCovers = db.pcCoverIndex()
             for ((key, draft) in drafts) {
                 val credit = draft.displayCredit.ifEmpty { draft.credit }
-                val cover = resolveCover(draft, pcCovers)
+                val cover = resolveCover(draft)
                 val values = ContentValues().apply {
                     put("title", draft.title)
                     put("artist_credit", credit)
@@ -423,15 +422,10 @@ object LibraryBuilder {
             return ids
         }
 
-        private fun resolveCover(draft: Draft, pcCovers: Map<String, String>): String? {
+        private fun resolveCover(draft: Draft): String? {
             val sample = draft.tracks.firstOrNull { java.io.File(it.path).exists() }?.let { java.io.File(it.path) }
             val legacy = draft.tracks.map { albumKey(it.albumArtistCredit(), it.album) }.distinct()
-            val found = ru.ponos.music.data.scan.CoverExtractor.resolve(db.appContext, draft.key, legacy, sample, java.io.File(draft.dir))
-            if (found != null) {
-                return found
-            }
-            val pc = pcCovers[albumMergeKey(draft.credit, draft.title)] ?: pcCovers[compact(draft.title)]
-            return pc?.takeIf { java.io.File(it).exists() }
+            return ru.ponos.music.data.scan.CoverExtractor.resolve(db.appContext, draft.key, legacy, sample, java.io.File(draft.dir))
         }
 
         private fun writeAlbumArtists(

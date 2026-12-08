@@ -1,6 +1,5 @@
 package ru.ponos.music.ui.library
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -27,7 +26,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.Artist
 import ru.ponos.music.data.db.LibraryBuilder
 import ru.ponos.music.data.db.LocalDb
@@ -53,7 +51,6 @@ data class ArtistEntry(
     val cover: String?,
     val albumCount: Int,
     val localId: Long?,
-    val remoteId: Long?,
     val peerId: String? = null,
     val peerName: String? = null,
     val peerUrl: String? = null,
@@ -65,31 +62,16 @@ data class ArtistEntry(
         get() = when {
             localId != null -> "l$localId"
             isPeer -> "p$peerName:$name"
-            else -> "r$remoteId"
+            else -> "a$name"
         }
 
     fun nav(): NavTarget {
-        val local = localId
-        if (local != null) {
-            return NavTarget.Artist(id = local, name = name, cover = cover, local = true)
-        }
-        return NavTarget.Artist(id = remoteId ?: 0L, name = name, cover = cover)
+        return NavTarget.Artist(id = localId ?: 0L, name = name, cover = cover)
     }
 
     companion object {
         fun fromLocal(artist: LocalDb.LocalArtist): ArtistEntry {
-            return ArtistEntry(artist.name, artist.coverPath, artist.albumCount, artist.id, null)
-        }
-
-        fun fromRemote(artist: Artist): ArtistEntry {
-            val coverAlbum = artist.cover_album_id
-            return ArtistEntry(
-                name = artist.name,
-                cover = if (coverAlbum != null) Api.albumCoverUrl(coverAlbum) else null,
-                albumCount = artist.album_count,
-                localId = null,
-                remoteId = artist.id,
-            )
+            return ArtistEntry(artist.name, artist.coverPath, artist.albumCount, artist.id)
         }
 
         fun fromPeer(artist: ru.ponos.music.data.peers.PeerArtist): ArtistEntry {
@@ -98,7 +80,6 @@ data class ArtistEntry(
                 cover = null,
                 albumCount = artist.albumCount,
                 localId = null,
-                remoteId = null,
                 peerId = artist.peerId,
                 peerName = artist.peerName,
                 peerUrl = artist.peerUrl,
@@ -109,25 +90,15 @@ data class ArtistEntry(
 
 suspend fun mergedArtists(
     local: List<LocalDb.LocalArtist>,
-    remote: List<Artist>,
     peers: List<ru.ponos.music.data.peers.PeerArtist> = emptyList(),
 ): List<ArtistEntry> {
     return withContext(Dispatchers.Default) {
         val localEntries = local.map { ArtistEntry.fromLocal(it) }
-        val remoteByKey = remote.associateBy { LibraryBuilder.artistMergeKey(it.name) }
-        val enriched = localEntries.map { entry ->
-            val match = remoteByKey[LibraryBuilder.artistMergeKey(entry.name)]
-            if (entry.cover == null && match != null) entry.copy(cover = ArtistEntry.fromRemote(match).cover) else entry
-        }
         val localKeys = local.map { LibraryBuilder.artistMergeKey(it.name) }.toSet()
-        val remoteEntries = remote
-            .filter { LibraryBuilder.artistMergeKey(it.name) !in localKeys }
-            .map { ArtistEntry.fromRemote(it) }
-        val coveredKeys = localKeys + remote.map { LibraryBuilder.artistMergeKey(it.name) }.toSet()
         val peerEntries = peers
-            .filter { LibraryBuilder.artistMergeKey(it.name) !in coveredKeys }
+            .filter { LibraryBuilder.artistMergeKey(it.name) !in localKeys }
             .map { ArtistEntry.fromPeer(it) }
-        enriched + remoteEntries + peerEntries
+        localEntries + peerEntries
     }
 }
 
@@ -139,7 +110,7 @@ fun ArtistCard(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit = { if (!artist.isPeer) App.navigate(artist.nav()) },
 ) {
-    val hasMenu = onLongClick == null && (artist.localId != null || artist.remoteId != null || artist.isPeer)
+    val hasMenu = onLongClick == null && (artist.localId != null || artist.isPeer)
     var menu by remember { mutableStateOf(false) }
     if (menu) {
         ArtistMenu(artist, onDismiss = { menu = false })
@@ -155,7 +126,7 @@ fun ArtistCard(
                 .aspectRatio(1f)
                 .shadow(12.dp, RoundedCornerShape(12.dp)),
         ) {
-            val photo = if (artist.localId != null || artist.remoteId != null) ArtistPhotos.photo(artist.name) else null
+            val photo = if (artist.localId != null) ArtistPhotos.photo(artist.name) else null
             val image = photo ?: artist.cover
             if (image == null) {
                 ArtistPlaceholder(artist.name, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))

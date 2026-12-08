@@ -23,16 +23,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,7 +62,6 @@ import ru.ponos.music.ui.theme.Elevated
 import ru.ponos.music.ui.theme.MonoFont
 import ru.ponos.music.ui.theme.OnAccent
 import ru.ponos.music.ui.theme.Overlay1
-import ru.ponos.music.ui.theme.Surface
 import ru.ponos.music.ui.theme.TextFaint
 import ru.ponos.music.ui.theme.TextPrimary
 import ru.ponos.music.i18n.tr
@@ -419,7 +414,6 @@ fun TrackRow(
 private fun SourceMark(item: PlayItem) {
     val icon = when {
         item.source == Source.LOCAL -> "phone"
-        item.source == Source.REMOTE -> "server"
         item.source == Source.PEER -> "peer"
         else -> null
     }
@@ -443,7 +437,7 @@ fun sameTrack(a: PlayItem, b: PlayItem): Boolean {
 fun albumNav(item: PlayItem): NavTarget? {
     val local = item.localAlbumId
     if (local != null) {
-        return NavTarget.Album(id = local, title = item.album.orEmpty(), artist = item.artist, cover = item.cover, local = true)
+        return NavTarget.Album(id = local, title = item.album.orEmpty(), artist = item.artist, cover = item.cover)
     }
     val peerUrl = item.peerUrl
     if (item.isPeer && peerUrl != null) {
@@ -470,7 +464,7 @@ fun albumNav(item: PlayItem): NavTarget? {
 fun artistNav(item: PlayItem): NavTarget? {
     val local = item.localArtistId
     if (local != null) {
-        return NavTarget.Artist(id = local, name = item.artist, local = true)
+        return NavTarget.Artist(id = local, name = item.artist)
     }
     if (item.isPeer) {
         return null

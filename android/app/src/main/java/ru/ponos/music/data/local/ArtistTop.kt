@@ -2,14 +2,6 @@ package ru.ponos.music.data.local
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.Request
-import ru.ponos.music.data.ServerStatus
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.player.PlayItem
 import java.text.Normalizer
 
@@ -34,7 +26,7 @@ object ArtistTop {
         }
         val loaded = withContext(Dispatchers.IO) {
             try {
-                if (ServerStatus.isOnline && Api.isConfigured()) fromServer(name) else fromYoutube(name)
+                fromYoutube(name)
             } catch (e: Exception) {
                 android.util.Log.w("ArtistTop", "top for $name failed", e)
                 null
@@ -79,21 +71,6 @@ object ArtistTop {
     private fun titleKey(title: String): String {
         val base = featuring.replace(brackets.replace(title.lowercase(), " "), "")
         return latinKey(base).ifEmpty { latinKey(title) }
-    }
-
-    private fun fromServer(name: String): List<String> {
-        val url = "${Api.baseUrl.trimEnd('/')}/api/artist-top".toHttpUrlOrNull()!!.newBuilder()
-            .addQueryParameter("name", name)
-            .build()
-        val body = Api.client.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IllegalStateException("server ${response.code}")
-            }
-            response.body?.string().orEmpty()
-        }
-        val data = Api.json.parseToJsonElement(body) as? JsonObject ?: return emptyList()
-        val titles = data["titles"] as? JsonArray ?: return emptyList()
-        return titles.mapNotNull { it.jsonPrimitive.contentOrNull }
     }
 
     private suspend fun fromYoutube(name: String): List<String> {

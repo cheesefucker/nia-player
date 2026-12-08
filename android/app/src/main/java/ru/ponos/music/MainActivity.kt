@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -83,7 +82,6 @@ import ru.ponos.music.ui.screens.DownloadsScreen
 import ru.ponos.music.ui.screens.HomeScreen
 import ru.ponos.music.ui.screens.MoreScreen
 import ru.ponos.music.ui.screens.SettingsScreen
-import ru.ponos.music.ui.screens.SyncScreen
 import ru.ponos.music.ui.theme.Accent
 import ru.ponos.music.ui.theme.Base
 import ru.ponos.music.ui.theme.Border
@@ -293,26 +291,13 @@ class MainActivity : ComponentActivity() {
                     android.util.Log.i("DebugCmd", "dropped ${tracks.size} tracks of $album")
                 }
             }
-            "discover" -> lifecycleScope.launch {
-                val started = System.currentTimeMillis()
-                val found = ru.ponos.music.data.ServerDiscovery.scan { _, _ -> }
-                android.util.Log.i("DebugCmd", "discover subnets=${ru.ponos.music.data.ServerDiscovery.localSubnets()} found=$found in ${System.currentTimeMillis() - started}ms")
-            }
             "downloads" -> App.goToRoot(NavTarget.Downloads)
-            "server" -> intent.getStringExtra("url")?.let {
-                AppSettings.serverUrl = it
-                ru.ponos.music.data.api.Api.baseUrl = it
-                App.remoteAlbumsCache.value = null
-                App.remoteArtistsCache.value = null
-                App.refreshRemoteAlbums()
-                App.refreshRemoteArtists()
-            }
             "settings" -> App.navigate(NavTarget.Settings)
             "devices" -> App.navigate(NavTarget.Devices)
             "lang" -> AppSettings.language = intent.getStringExtra("code").orEmpty()
             "back" -> App.pop()
             "album" -> App.db.localAlbums().firstOrNull { album -> album.title.contains(intent.getStringExtra("q").orEmpty(), ignoreCase = true) }?.let {
-                App.navigate(NavTarget.Album(id = it.id, title = it.title, artist = it.artist, cover = it.coverPath, local = true))
+                App.navigate(NavTarget.Album(id = it.id, title = it.title, artist = it.artist, cover = it.coverPath))
                 val index = intent.getIntExtra("i", -1)
                 if (index >= 0) {
                     PlayerController.playQueue(App.toLocalPlayItems(App.db.localTracksByAlbum(it.id)), index)
@@ -322,11 +307,8 @@ class MainActivity : ComponentActivity() {
             "artist" -> {
                 val query = intent.getStringExtra("q").orEmpty()
                 val local = App.db.localArtists().firstOrNull { artist -> artist.albumCount > 1 && artist.name.contains(query, ignoreCase = true) }
-                val remote = App.remoteArtistsCache.value?.items?.firstOrNull { artist -> artist.name.contains(query, ignoreCase = true) }
                 if (local != null) {
-                    App.navigate(NavTarget.Artist(id = local.id, name = local.name, cover = local.coverPath, local = true))
-                } else if (remote != null) {
-                    App.navigate(App.remoteArtistNav(remote.id, remote.name))
+                    App.navigate(NavTarget.Artist(id = local.id, name = local.name, cover = local.coverPath))
                 }
             }
         }
@@ -452,8 +434,7 @@ private fun RootContent() {
         Box(Modifier.fillMaxSize()) {
             val onRoot = stack.size == 1 && navEntries.any { it.target::class == current::class }
             val libraryTick by App.libraryTick
-            val remoteAlbums by App.remoteAlbumsCache
-            val wallpaper by produceState(emptyList<String>(), libraryTick, remoteAlbums) {
+            val wallpaper by produceState(emptyList<String>(), libraryTick) {
                 value = ru.ponos.music.ui.library.LibraryData.albums().mapNotNull { it.cover }.take(24)
             }
             BoxWithConstraints(
@@ -645,7 +626,6 @@ private fun ScreenFor(target: NavTarget) {
         is NavTarget.More -> MoreScreen()
         is NavTarget.Downloads -> DownloadsScreen()
         is NavTarget.Settings -> SettingsScreen()
-        is NavTarget.Sync -> SyncScreen()
         is NavTarget.Devices -> ru.ponos.music.ui.screens.DevicesScreen()
         is NavTarget.PeerLibrary -> ru.ponos.music.ui.screens.PeerLibraryScreen(target)
         is NavTarget.Album -> AlbumScreen(target)

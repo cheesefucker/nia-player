@@ -31,15 +31,13 @@ import ru.ponos.music.i18n.tr
 @Composable
 fun ArtistsScreen() {
     val libraryTick by App.libraryTick
-    val remote by App.remoteArtistsCache
     val revision = PeerCatalog.revision.value
     LaunchedEffect(Unit) {
-        App.refreshRemoteArtists()
         PeerCatalog.refresh()
     }
-    val artists by produceState<List<ArtistEntry>?>(null, libraryTick, remote, revision) {
+    val artists by produceState<List<ArtistEntry>?>(null, libraryTick, revision) {
         val local = withContext(Dispatchers.IO) { App.db.localArtists() }
-        value = mergedArtists(local, remote?.items ?: emptyList(), PeerCatalog.searchArtists("")).sortedBy { it.name.lowercase() }
+        value = mergedArtists(local, PeerCatalog.searchArtists("")).sortedBy { it.name.lowercase() }
     }
     val visible = artists ?: emptyList()
     val letters = remember(artists) { ru.ponos.music.ui.library.letterIndex(visible.map { it.name }, 2, 1) }

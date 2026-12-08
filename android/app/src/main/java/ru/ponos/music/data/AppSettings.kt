@@ -4,17 +4,10 @@ import android.content.Context
 import android.content.SharedPreferences
 
 object AppSettings {
-    const val DEFAULT_SERVER = "http://192.168.1.50:8765"
 
     private const val PREFS = "ponos_music"
-    private const val KEY_SERVER = "server_url"
-    private const val KEY_QUALITY = "stream_quality"
-    private const val KEY_AUTO_UPLOAD = "auto_upload"
-    private const val KEY_UPLOAD_WIFI_ONLY = "upload_wifi_only"
     private const val KEY_CHECK_UPDATES = "check_updates"
     private const val KEY_SKIPPED_UPDATE = "skipped_update"
-    private const val KEY_LAST_PULL = "last_pull"
-    private const val KEY_LAST_PUSH = "last_push"
     private const val KEY_STYLIZED_COVERS = "ponos.stylizedCovers"
     private const val KEY_LANGUAGE = "ponos.language"
     private const val KEY_DEVICE_ID = "ponos.deviceId"
@@ -61,10 +54,6 @@ object AppSettings {
             ru.ponos.music.i18n.I18n.apply(value)
         }
 
-    var serverUrl: String
-        get() = prefs.getString(KEY_SERVER, DEFAULT_SERVER) ?: DEFAULT_SERVER
-        set(value) = prefs.edit().putString(KEY_SERVER, value).apply()
-
     /** Стабильный идентификатор устройства для P2P-обнаружения; генерируется один раз. */
     val deviceId: String
         get() {
@@ -103,18 +92,6 @@ object AppSettings {
         }
     }
 
-    var streamQuality: String
-        get() = prefs.getString(KEY_QUALITY, "original") ?: "original"
-        set(value) = prefs.edit().putString(KEY_QUALITY, value).apply()
-
-    var autoUpload: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_UPLOAD, true)
-        set(value) = prefs.edit().putBoolean(KEY_AUTO_UPLOAD, value).apply()
-
-    var uploadWifiOnly: Boolean
-        get() = prefs.getBoolean(KEY_UPLOAD_WIFI_ONLY, true)
-        set(value) = prefs.edit().putBoolean(KEY_UPLOAD_WIFI_ONLY, value).apply()
-
     var checkUpdates: Boolean
         get() = prefs.getBoolean(KEY_CHECK_UPDATES, true)
         set(value) = prefs.edit().putBoolean(KEY_CHECK_UPDATES, value).apply()
@@ -122,14 +99,6 @@ object AppSettings {
     var skippedUpdate: String
         get() = prefs.getString(KEY_SKIPPED_UPDATE, "") ?: ""
         set(value) = prefs.edit().putString(KEY_SKIPPED_UPDATE, value).apply()
-
-    var lastPull: Long
-        get() = prefs.getLong(KEY_LAST_PULL, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_PULL, value).apply()
-
-    var lastPush: Long
-        get() = prefs.getLong(KEY_LAST_PUSH, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_PUSH, value).apply()
 
     private val stylizedState = androidx.compose.runtime.mutableStateOf<Boolean?>(null)
 

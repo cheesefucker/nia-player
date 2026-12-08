@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DesktopWindows
-import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -171,48 +169,11 @@ fun EmptyView(message: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SourceIcon(isLocal: Boolean, modifier: Modifier = Modifier) {
-    Icon(
-        imageVector = if (isLocal) Icons.Outlined.Smartphone else Icons.Outlined.DesktopWindows,
-        contentDescription = if (isLocal) tr("С телефона") else tr("С ПК"),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.size(16.dp),
-    )
-}
-
-@Composable
-fun SourceBadges(hasLocal: Boolean, hasRemote: Boolean, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (hasLocal) {
-            Icon(
-                imageVector = Icons.Outlined.Smartphone,
-                contentDescription = tr("С телефона"),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-        if (hasRemote) {
-            Icon(
-                imageVector = Icons.Outlined.DesktopWindows,
-                contentDescription = tr("С ПК"),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-    }
-}
-
-@Composable
 fun TrackRow(
     title: String,
     subtitle: String?,
     duration: Double?,
     cover: String? = null,
-    source: Boolean? = null,
     isCurrent: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
@@ -246,10 +207,6 @@ fun TrackRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-        if (source != null) {
-            SourceIcon(isLocal = source)
-            Spacer(Modifier.width(6.dp))
         }
         if (trailing != null) {
             trailing()

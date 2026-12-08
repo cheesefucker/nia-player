@@ -7,9 +7,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.local.ArtistPhotos
-import ru.ponos.music.data.sync.AlbumDownloads
 import ru.ponos.music.i18n.tr
 import ru.ponos.music.i18n.trf
 import ru.ponos.music.data.Sources
@@ -35,13 +33,6 @@ fun AlbumMenu(album: AlbumEntry, onDismiss: () -> Unit) {
         })
     }
     links.add(searchLink("${album.artist} ${album.title}".trim(), false, onDismiss))
-    val remote = album.remoteId
-    if (remote != null && !album.onPhone && !album.isPeer) {
-        links.add(MenuLinkItem("download", tr("Скачать на телефон"), null, false) {
-            AlbumDownloads.download(remote)
-            onDismiss()
-        })
-    }
     MenuSheet(
         onDismiss = onDismiss,
         header = { MenuHeader(album.cover, album.title, album.artist, meta) },
@@ -52,7 +43,7 @@ fun AlbumMenu(album: AlbumEntry, onDismiss: () -> Unit) {
 
 @Composable
 fun ArtistMenu(artist: ArtistEntry, onDismiss: () -> Unit) {
-    val photo = if (artist.localId != null || artist.remoteId != null) ArtistPhotos.photo(artist.name) else null
+    val photo = if (artist.localId != null) ArtistPhotos.photo(artist.name) else null
     val tiles = if (artist.isPeer) emptyList() else collectionTiles({ loadArtistItems(artist) }, onDismiss)
     val links = if (artist.isPeer) {
         listOf(searchLink(artist.name, false, onDismiss))
@@ -82,11 +73,8 @@ fun ArtistMenu(artist: ArtistEntry, onDismiss: () -> Unit) {
 }
 
 private fun loadArtistItems(artist: ArtistEntry): List<PlayItem> {
-    val local = artist.localId
-    if (local != null) {
-        return App.db.localTracksByArtist(local, true).map { PlayItem.fromLocal(it) }
-    }
-    return App.toPlayItems(Api.artistTracks(artist.remoteId ?: return emptyList()))
+    val local = artist.localId ?: return emptyList()
+    return App.db.localTracksByArtist(local, true).map { PlayItem.fromLocal(it) }
 }
 
 private fun openAlbumArtist(album: AlbumEntry) {
@@ -94,19 +82,14 @@ private fun openAlbumArtist(album: AlbumEntry) {
     if (local != null) {
         val first = App.db.albumArtists(local).firstOrNull()
         if (first != null) {
-            App.navigate(NavTarget.Artist(id = first.first, name = first.second, local = true))
+            App.navigate(NavTarget.Artist(id = first.first, name = first.second))
             return
         }
     }
     val key = ru.ponos.music.data.db.LibraryBuilder.artistMergeKey(album.artist)
     val localArtist = App.db.localArtists().firstOrNull { ru.ponos.music.data.db.LibraryBuilder.artistMergeKey(it.name) == key }
     if (localArtist != null) {
-        App.navigate(NavTarget.Artist(id = localArtist.id, name = localArtist.name, local = true))
-        return
-    }
-    val remoteArtist = App.remoteArtistsCache.value?.items?.firstOrNull { ru.ponos.music.data.db.LibraryBuilder.artistMergeKey(it.name) == key }
-    if (remoteArtist != null) {
-        App.navigate(NavTarget.Artist(id = remoteArtist.id, name = remoteArtist.name))
+        App.navigate(NavTarget.Artist(id = localArtist.id, name = localArtist.name))
     }
 }
 

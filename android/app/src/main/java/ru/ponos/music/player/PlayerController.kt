@@ -24,8 +24,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.ponos.music.audio.AnalyzingRenderersFactory
-import ru.ponos.music.data.AppSettings
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.Track
 import java.io.File
 import ru.ponos.music.i18n.tr
@@ -166,8 +164,8 @@ object PlayerController {
         sync()
     }
 
-    fun playTracks(tracks: List<Track>, startIndex: Int, localPaths: Map<Long, String?> = emptyMap()) {
-        playQueue(tracks.map { PlayItem.fromRemote(it, localPaths[it.id]) }, startIndex)
+    fun playTracks(tracks: List<Track>, startIndex: Int) {
+        playQueue(tracks.map { PlayItem.fromRemote(it) }, startIndex)
     }
 
     fun playRandom(items: List<PlayItem>) {
@@ -362,32 +360,6 @@ object PlayerController {
         }
     }
 
-    fun setQuality(quality: String) {
-        if (AppSettings.streamQuality == quality) {
-            return
-        }
-        AppSettings.streamQuality = quality
-        if (!isReady) {
-            return
-        }
-        val currentIndex = player.currentMediaItemIndex
-        val position = player.currentPosition
-        for (i in 0 until player.mediaItemCount) {
-            val item = itemAt(i)
-            if (item != null && item.source == Source.REMOTE && i != currentIndex) {
-                player.replaceMediaItem(i, toMediaItem(item))
-            }
-        }
-        val currentItem = itemAt(currentIndex)
-        if (currentItem != null && currentItem.source == Source.REMOTE) {
-            val wasPlaying = player.playWhenReady
-            player.replaceMediaItem(currentIndex, toMediaItem(currentItem))
-            player.seekTo(currentIndex, position)
-            player.prepare()
-            player.playWhenReady = wasPlaying
-        }
-    }
-
     fun startRadio(seed: PlayItem) {
         if (mutableState.value.radioLoading) {
             return
@@ -396,7 +368,7 @@ object PlayerController {
         io.launch {
             try {
                 val response = ru.ponos.music.data.Sources.radio(
-                    trackId = if (seed.source == Source.YOUTUBE || seed.source == Source.PEER) null else seed.remoteId,
+                    trackId = null,
                     videoId = seed.videoId,
                     title = if (seed.videoId == null) seed.title else null,
                     artist = if (seed.videoId == null) seed.artist else null,

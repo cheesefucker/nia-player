@@ -1,15 +1,12 @@
 package ru.ponos.music.player
 
 import kotlinx.serialization.Serializable
-import ru.ponos.music.data.AppSettings
-import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.Track
 import ru.ponos.music.data.db.LocalDb
-import java.io.File
 import java.util.Locale
 
 @Serializable
-enum class Source { LOCAL, REMOTE, PEER, YOUTUBE }
+enum class Source { LOCAL, PEER, YOUTUBE }
 
 @Serializable
 enum class RepeatMode { OFF, ALL, ONE }
@@ -63,7 +60,7 @@ data class PlayItem(
         if (source == Source.PEER && peer != null && remoteId != null) {
             return ru.ponos.music.data.peers.Pairing.sign("${peer.trimEnd('/')}/api/sync/track/$remoteId/file")
         }
-        return Api.streamUrl(remoteId ?: 0L, AppSettings.streamQuality)
+        throw IllegalStateException("no stream for $key")
     }
 
     fun qualityParts(): List<String> {
@@ -125,40 +122,17 @@ data class PlayItem(
             )
         }
 
-        fun fromRemote(track: Track, localPath: String? = null): PlayItem {
-            val video = track.video_id
-            if (video != null) {
-                return PlayItem(
-                    key = "yt:$video",
-                    title = track.title,
-                    artist = track.artist,
-                    album = track.album,
-                    duration = track.duration,
-                    cover = track.thumbnail,
-                    source = Source.YOUTUBE,
-                    videoId = video,
-                    thumbnail = track.thumbnail,
-                )
-            }
-            val local = localPath != null && File(localPath).exists()
+        fun fromRemote(track: Track): PlayItem {
             return PlayItem(
-                key = "r:${track.id}",
+                key = "yt:${track.video_id}",
                 title = track.title,
                 artist = track.artist,
                 album = track.album,
                 duration = track.duration,
-                cover = if (track.has_cover == 1 && track.album_id > 0) Api.albumCoverUrl(track.album_id) else null,
-                source = if (local) Source.LOCAL else Source.REMOTE,
-                path = if (local) localPath else null,
-                remoteId = track.id,
-                albumId = track.album_id.takeIf { it > 0 },
-                artistId = track.album_artist_id,
-                trackNo = track.track_no,
-                discNo = track.disc_no,
-                format = track.format,
-                bitrate = track.bitrate,
-                sampleRate = track.sample_rate,
-                bitDepth = track.bit_depth,
+                cover = track.thumbnail,
+                source = Source.YOUTUBE,
+                videoId = track.video_id,
+                thumbnail = track.thumbnail,
             )
         }
 

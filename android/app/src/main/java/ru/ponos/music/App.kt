@@ -8,20 +8,16 @@ import androidx.compose.runtime.mutableStateOf
 import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.ServerDiscovery
 import ru.ponos.music.data.api.Api
-import ru.ponos.music.data.api.Album
-import ru.ponos.music.data.api.Artist
 import ru.ponos.music.data.api.Track
 import ru.ponos.music.data.db.LocalDb
 import ru.ponos.music.data.peers.PeerCatalog
 import ru.ponos.music.data.peers.PeerServer
-import ru.ponos.music.data.scan.LocalScanner
 import ru.ponos.music.data.scan.ScanProgress
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.player.PlayerController
 import ru.ponos.music.player.Source
 import ru.ponos.music.ui.theme.AppTheme
 import ru.ponos.music.ui.theme.NeutralPalette
-import ru.ponos.music.ui.theme.parseImagePalette
 import ru.ponos.music.ui.theme.seedFromPixels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +26,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 
 sealed class NavTarget {
     object Home : NavTarget()
@@ -40,7 +35,6 @@ sealed class NavTarget {
     object More : NavTarget()
     object Downloads : NavTarget()
     object Settings : NavTarget()
-    object Sync : NavTarget()
     object Devices : NavTarget()
     data class PeerLibrary(val peerId: String, val peerName: String, val peerUrl: String) : NavTarget()
     data class Album(
@@ -51,7 +45,6 @@ sealed class NavTarget {
         val year: Int? = null,
         val trackCount: Int = 0,
         val duration: Double = 0.0,
-        val local: Boolean = false,
     ) : NavTarget()
     data class PeerAlbum(
         val id: Long,
@@ -64,7 +57,7 @@ sealed class NavTarget {
         val peerUrl: String,
         val peerName: String,
     ) : NavTarget()
-    data class Artist(val id: Long, val name: String, val cover: String? = null, val local: Boolean = false) : NavTarget()
+    data class Artist(val id: Long, val name: String, val cover: String? = null) : NavTarget()
     data class YtmAlbum(val browseId: String, val title: String, val thumbnail: String? = null) : NavTarget()
     data class YtmArtist(val browseId: String, val name: String, val thumbnail: String? = null) : NavTarget()
 }
@@ -79,10 +72,6 @@ class ScanState(
     val fileName: String,
 )
 
-class RemoteAlbums(val items: List<Album>, val loadedAt: Long)
-
-class RemoteArtists(val items: List<Artist>, val loadedAt: Long)
-
 object App {
     const val NEUTRAL_THEME = "neutral:"
     const val COVER_SEPARATOR = "\n"
@@ -91,7 +80,6 @@ object App {
     const val THEME_PRIORITY_NOW_PLAYING = 2
 
     private const val MAX_DETAILS = 6
-    private const val remoteCacheTtlMs = 10 * 60 * 1000L
 
     lateinit var context: Context
     lateinit var db: LocalDb
@@ -118,11 +106,7 @@ object App {
     val libraryTick = mutableStateOf(0)
     val scanState = mutableStateOf<ScanState?>(null)
     val scanAlbums = mutableStateOf<List<ScannedAlbum>>(emptyList())
-    val remoteAlbumsCache = mutableStateOf<RemoteAlbums?>(null)
-    val remoteArtistsCache = mutableStateOf<RemoteArtists?>(null)
     private val ioScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val albumsRefreshing = AtomicBoolean(false)
-    private val artistsRefreshing = AtomicBoolean(false)
 
     private class ThemeRequest(val url: String, val priority: Int, val order: Int)
 
@@ -159,48 +143,6 @@ object App {
         scanAlbums.value = emptyList()
     }
 
-    fun refreshRemoteAlbums() {
-        val current = remoteAlbumsCache.value
-        if (current != null && System.currentTimeMillis() - current.loadedAt < remoteCacheTtlMs) return
-        if (!albumsRefreshing.compareAndSet(false, true)) return
-        ioScope.launch {
-            try {
-                val items = Api.albums(limit = 5000)
-                remoteAlbumsCache.value = RemoteAlbums(items, System.currentTimeMillis())
-            } catch (e: Exception) {
-                val stale = remoteAlbumsCache.value
-                remoteAlbumsCache.value = if (stale == null) {
-                    RemoteAlbums(emptyList(), System.currentTimeMillis())
-                } else {
-                    RemoteAlbums(stale.items, System.currentTimeMillis())
-                }
-            } finally {
-                albumsRefreshing.set(false)
-            }
-        }
-    }
-
-    fun refreshRemoteArtists() {
-        val current = remoteArtistsCache.value
-        if (current != null && System.currentTimeMillis() - current.loadedAt < remoteCacheTtlMs) return
-        if (!artistsRefreshing.compareAndSet(false, true)) return
-        ioScope.launch {
-            try {
-                val items = Api.artists()
-                remoteArtistsCache.value = RemoteArtists(items, System.currentTimeMillis())
-            } catch (e: Exception) {
-                val stale = remoteArtistsCache.value
-                remoteArtistsCache.value = if (stale == null) {
-                    RemoteArtists(emptyList(), System.currentTimeMillis())
-                } else {
-                    RemoteArtists(stale.items, System.currentTimeMillis())
-                }
-            } finally {
-                artistsRefreshing.set(false)
-            }
-        }
-    }
-
     val current: NavTarget
         get() = stack.value.last()
 
@@ -214,8 +156,6 @@ object App {
         this.context = context.applicationContext
         AppSettings.init(context)
         ru.ponos.music.data.peers.Pairing.init(context)
-        Api.baseUrl = AppSettings.serverUrl
-        ru.ponos.music.data.ServerStatus.start()
         db = LocalDb(context.applicationContext)
         ru.ponos.music.ui.library.History.init(context)
         ru.ponos.music.data.local.PhoneDownloads.init(context)
@@ -287,10 +227,10 @@ object App {
 
     fun screenKey(target: NavTarget): String =
         when (target) {
-            is NavTarget.Album -> "album:${target.local}:${target.id}"
+            is NavTarget.Album -> "album:${target.id}"
             is NavTarget.PeerAlbum -> "peeralbum:${target.peerUrl}:${target.id}"
             is NavTarget.PeerLibrary -> "peerlibrary:${target.peerUrl}"
-            is NavTarget.Artist -> "artist:${target.local}:${target.id}"
+            is NavTarget.Artist -> "artist:${target.id}"
             is NavTarget.YtmAlbum -> "ytalbum:${target.browseId}"
             is NavTarget.YtmArtist -> "ytartist:${target.browseId}"
             else -> target.toString()
@@ -314,14 +254,11 @@ object App {
         stack.value = listOf(root)
     }
 
-    fun remoteAlbumCover(albumId: Long): String = Api.albumCoverUrl(albumId)
-
     fun trackThemeUrl(item: PlayItem?): String? {
         if (item == null) return null
         return when (item.source) {
             Source.LOCAL -> item.cover
             Source.YOUTUBE -> item.cover
-            Source.REMOTE -> item.cover
             Source.PEER -> item.cover
         }
     }
@@ -397,7 +334,7 @@ object App {
         var pixels: IntArray? = null
         val bitmap = try {
             if (part.startsWith("http://") || part.startsWith("https://")) {
-                val response = Api.client.newCall(Api.coverRequest(part)).execute()
+                val response = Api.client.newCall(okhttp3.Request.Builder().url(part).get().build()).execute()
                 try {
                     if (!response.isSuccessful) {
                         null
@@ -431,40 +368,11 @@ object App {
         return pixels
     }
 
-    fun remoteAlbumNav(album: Album): NavTarget.Album =
-        NavTarget.Album(
-            id = album.id,
-            title = album.title,
-            artist = album.artist,
-            cover = remoteAlbumCover(album.id),
-            year = album.year,
-            trackCount = album.track_count,
-            duration = album.duration,
-        )
-
-    fun remoteArtistNav(artistId: Long, name: String, cover: String? = null): NavTarget.Artist =
-        NavTarget.Artist(id = artistId, name = name, cover = cover)
-
     fun toPlayItem(track: LocalDb.LocalTrack): PlayItem = PlayItem.fromLocal(track)
 
     fun toLocalPlayItems(tracks: List<LocalDb.LocalTrack>): List<PlayItem> = tracks.map { PlayItem.fromLocal(it) }
 
-    fun localPaths(): Map<Long, String?> {
-        val paths = mutableMapOf<Long, String?>()
-        try {
-            for (record in db.pcTracks()) {
-                paths[record.id] = record.localPath
-            }
-        } catch (e: Exception) {
-            android.util.Log.w("App", "pc tracks unavailable", e)
-        }
-        return paths
-    }
-
-    fun toPlayItems(tracks: List<Track>): List<PlayItem> {
-        val paths = localPaths()
-        return tracks.map { PlayItem.fromRemote(it, paths[it.id]) }
-    }
+    fun toPlayItems(tracks: List<Track>): List<PlayItem> = tracks.map { PlayItem.fromRemote(it) }
 
     fun playTrack(track: Track, queue: List<Track>) {
         val items = toPlayItems(queue)
