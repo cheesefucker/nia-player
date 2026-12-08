@@ -624,7 +624,7 @@ fun YtmSearch(query: String) {
                 }
                 if (data.albums.isNotEmpty()) {
                     item(key = "yt-albums-title") { SectionTitle(tr("Альбомы и синглы")) }
-                    ytmAlbumRows(data.albums, "yt-albums")
+                    item(key = "yt-albums") { YtmAlbumRow(data.albums) }
                 }
                 if (data.songs.isNotEmpty()) {
                     item(key = "yt-songs-title") { SectionTitle(tr("Треки")) }
@@ -654,22 +654,11 @@ fun YtmArtistRow(artists: List<YtmArtistCard>) {
     }
 }
 
-fun LazyListScope.ytmAlbumRows(albums: List<YtmAlbumCard>, keyPrefix: String) {
-    albums.chunked(2).forEachIndexed { index, row ->
-        item(key = "$keyPrefix-$index") {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                for (album in row) {
-                    YtmAlbumCardView(album, Modifier.weight(1f))
-                }
-                if (row.size < 2) {
-                    Spacer(Modifier.weight(1f))
-                }
-            }
+@Composable
+fun YtmAlbumRow(albums: List<YtmAlbumCard>) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        items(albums, key = { it.browse_id }) { album ->
+            YtmAlbumCardView(album, Modifier.width(150.dp))
         }
     }
 }
