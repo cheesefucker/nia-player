@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::discovery::{DISCOVERY_PORT, MAGIC};
 use crate::error::{ApiResult, json};
-use crate::pairing::{self, AUTH_HEADER, PairedDevice, now};
+use crate::pairing::{self, AUTH_HEADER, PairedDevice, PeerError, now};
 use crate::peer_sync;
 
 const PEER_TIMEOUT_SECS: u64 = 75;
@@ -245,18 +245,22 @@ pub fn authorized(builder: reqwest::blocking::RequestBuilder, peer_id: &str) -> 
 }
 
 pub fn fetch_manifest(base_url: &str, peer_id: &str) -> Result<Value, String> {
+    load_manifest(base_url, peer_id).map_err(PeerError::message)
+}
+
+fn load_manifest(base_url: &str, peer_id: &str) -> Result<Value, PeerError> {
     let url = format!("{base_url}/api/sync/manifest");
-    let response = authorized(http_client(Duration::from_secs(10)).get(&url), peer_id).send().map_err(|error| error.to_string())?;
+    let response = authorized(http_client(Duration::from_secs(10)).get(&url), peer_id).send().map_err(|_| PeerError::Unreachable)?;
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
-        return Err("the device does not recognize this pairing; remove it and pair again".into());
+        return Err(PeerError::Failed("the device does not recognize this pairing; remove it and pair again".into()));
     }
     if response.status() == reqwest::StatusCode::FORBIDDEN {
-        return Err("the device does not allow listening to its library".into());
+        return Err(PeerError::Failed("the device does not allow listening to its library".into()));
     }
     if !response.status().is_success() {
-        return Err(format!("manifest status {}", response.status()));
+        return Err(PeerError::Failed(format!("manifest status {}", response.status())));
     }
-    response.json().map_err(|error| error.to_string())
+    response.json().map_err(|_| PeerError::Unreachable)
 }
 
 fn probe(device: &PairedDevice, base_url: &str, name: &str, force: bool) {
@@ -269,13 +273,15 @@ fn probe(device: &PairedDevice, base_url: &str, name: &str, force: bool) {
     }
     let synced = pairing::sync_permissions(&device.id);
     let permissions = pairing::device(&device.id).map(|stored| stored.permissions).unwrap_or_default();
+    let listen = permissions.iter().any(|item| item == "listen");
     let fetched = match synced {
         Err(error) => Err(error),
-        Ok(()) if !permissions.iter().any(|item| item == "listen") => Err("the device does not allow listening to its library".to_string()),
-        Ok(()) => fetch_manifest(base_url, &device.id),
+        Ok(()) if !listen => Ok(None),
+        Ok(()) => load_manifest(base_url, &device.id).map(Some),
     };
+    let display = if name.is_empty() { device.name.clone() } else { name.to_string() };
     match fetched {
-        Ok(manifest) => {
+        Ok(Some(manifest)) => {
             let track_count = manifest
                 .get("tracks")
                 .and_then(Value::as_array)
@@ -288,7 +294,7 @@ fn probe(device: &PairedDevice, base_url: &str, name: &str, force: bool) {
                 .unwrap_or(0);
             upsert(Peer {
                 id: device.id.clone(),
-                name: if name.is_empty() { device.name.clone() } else { name.to_string() },
+                name: display,
                 base_url: base_url.to_string(),
                 last_seen: current,
                 manifest: Some(Arc::new(manifest)),
@@ -299,11 +305,31 @@ fn probe(device: &PairedDevice, base_url: &str, name: &str, force: bool) {
                 permissions,
             });
         }
-        Err(error) => {
-            log::warn!("peers: manifest {base_url}: {error}");
+        Ok(None) => {
             upsert(Peer {
                 id: device.id.clone(),
-                name: if name.is_empty() { device.name.clone() } else { name.to_string() },
+                name: display,
+                base_url: base_url.to_string(),
+                last_seen: current,
+                manifest: None,
+                manifest_at: 0,
+                track_count: 0,
+                album_count: 0,
+                last_error: None,
+                permissions,
+            });
+        }
+        Err(PeerError::Unreachable) => {
+            log::info!("peers: {base_url} does not respond");
+            if let Some(previous) = known(&device.id) {
+                upsert(Peer { permissions, ..previous });
+            }
+        }
+        Err(PeerError::Failed(error)) => {
+            log::warn!("peers: {base_url}: {error}");
+            upsert(Peer {
+                id: device.id.clone(),
+                name: display,
                 base_url: base_url.to_string(),
                 last_seen: current,
                 manifest: None,

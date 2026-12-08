@@ -136,7 +136,7 @@ fun PonosButton(
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = if (accent) 24.dp else 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         val color = if (accent) OnAccent else TextPrimary
         if (icon != null) {

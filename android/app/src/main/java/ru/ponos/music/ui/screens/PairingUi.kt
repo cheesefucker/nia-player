@@ -33,7 +33,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -142,41 +143,60 @@ fun Radar(size: Dp) {
     )
 }
 
-/** Плитки прав с иконками; показываются только права из [available]. */
+/** Плитки прав с иконками сеткой 2×2; показываются только права из [available]. */
 @Composable
 fun PermissionTiles(available: List<String>, selected: List<String>, onChange: (List<String>) -> Unit) {
     val shown = Pairing.PERMISSIONS.filter { it in available }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (permission in shown) {
-            val on = permission in selected
-            val fill by animateColorAsState(if (on) Accent.copy(alpha = 0.16f) else Surface1.copy(alpha = 0.5f), label = "tile-fill")
-            val stroke by animateColorAsState(if (on) Accent.copy(alpha = 0.55f) else Border, label = "tile-stroke")
-            val tint by animateColorAsState(if (on) Accent else TextFaint, label = "tile-tint")
-            val lift by animateFloatAsState(if (on) -3f else 0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "tile-lift")
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(84.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(fill)
-                    .border(1.dp, stroke, RoundedCornerShape(14.dp))
-                    .clickable { onChange(Pairing.clean(if (on) selected - permission else selected + permission)) },
-            ) {
-                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.offset(y = lift.dp)) { PIcon(permissionIcon(permission), 24.dp, tint) }
-                    Spacer(Modifier.height(8.dp))
-                    Text(permissionLabel(permission), color = if (on) TextPrimary else TextFaint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1)
-                }
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = on,
-                    enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(),
-                    exit = scaleOut() + fadeOut(),
-                    modifier = Modifier.align(Alignment.TopEnd).padding(7.dp),
-                ) {
-                    Box(Modifier.size(16.dp).clip(CircleShape).background(Accent), contentAlignment = Alignment.Center) {
-                        PIcon("check", 11.dp, OnAccent)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (pair in shown.chunked(2)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (permission in pair) {
+                    PermissionTile(permission, permission in selected, Modifier.weight(1f)) {
+                        onChange(Pairing.clean(if (permission in selected) selected - permission else selected + permission))
                     }
                 }
+                if (pair.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionTile(permission: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val fill by animateColorAsState(if (on) Accent.copy(alpha = 0.16f) else Surface1.copy(alpha = 0.5f), label = "tile-fill")
+    val stroke by animateColorAsState(if (on) Accent.copy(alpha = 0.55f) else Border, label = "tile-stroke")
+    val tint by animateColorAsState(if (on) Accent else TextFaint, label = "tile-tint")
+    val scale by animateFloatAsState(if (on) 1.08f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "tile-scale")
+    Row(
+        modifier
+            .height(56.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(fill)
+            .border(1.dp, stroke, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.scale(scale)) { PIcon(permissionIcon(permission), 22.dp, tint) }
+        Text(
+            permissionLabel(permission),
+            color = if (on) TextPrimary else TextFaint,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = MonoFont,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        androidx.compose.animation.AnimatedVisibility(
+            visible = on,
+            enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(),
+            exit = scaleOut() + fadeOut(),
+        ) {
+            Box(Modifier.size(18.dp).clip(CircleShape).background(Accent), contentAlignment = Alignment.Center) {
+                PIcon("check", 12.dp, OnAccent)
             }
         }
     }
@@ -215,10 +235,10 @@ fun PermissionIcons(permissions: List<String>, pending: List<String>, onClick: (
 fun CodeBlock(code: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(tr("Код должен совпасть на обоих устройствах"), color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             code.take(6).forEachIndexed { index, digit ->
                 if (index == 3) {
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
                 }
                 val appear = remember(code) { Animatable(0f) }
                 LaunchedEffect(code) {
@@ -227,7 +247,8 @@ fun CodeBlock(code: String) {
                 }
                 Box(
                     Modifier
-                        .size(width = 34.dp, height = 46.dp)
+                        .weight(1f)
+                        .height(52.dp)
                         .graphicsLayer {
                             alpha = appear.value.coerceIn(0f, 1f)
                             translationY = (1f - appear.value) * 24f
@@ -237,7 +258,7 @@ fun CodeBlock(code: String) {
                         .border(1.dp, Accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(digit.toString(), color = Accent, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFont)
+                    Text(digit.toString(), color = Accent, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFont)
                 }
             }
         }
@@ -277,13 +298,38 @@ fun DialogHeader(eyebrow: String, name: String, live: Boolean) {
 
 @Composable
 private fun PonosDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    AlertDialog(
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        containerColor = Elevated,
-        shape = RoundedCornerShape(26.dp),
-        text = { Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) { content() } },
-        confirmButton = {},
-    )
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        val appear = remember { Animatable(0.92f) }
+        LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy)) }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .graphicsLayer {
+                    scaleX = appear.value
+                    scaleY = appear.value
+                }
+                .clip(RoundedCornerShape(28.dp))
+                .background(Elevated)
+                .verticalScroll(rememberScrollState())
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            content()
+        }
+    }
+}
+
+/** Кнопки диалога во всю ширину: основная сверху, вторая под ней. */
+@Composable
+private fun DialogButtons(primary: String, primaryIcon: String, secondary: String, onPrimary: () -> Unit, onSecondary: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PonosButton(primary, primaryIcon, accent = true, modifier = Modifier.fillMaxWidth()) { onPrimary() }
+        PonosButton(secondary, "close", modifier = Modifier.fillMaxWidth()) { onSecondary() }
+    }
 }
 
 @Composable
@@ -310,10 +356,7 @@ fun PairingRequestDialog() {
                 SectionLabel(tr("Общий доступ"), tr("Одинаков для обоих устройств — снимите лишнее"))
                 PermissionTiles(request.offered, grant) { grant = it }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PonosButton(tr("Спарить"), "check", accent = true) { Pairing.accept(request.requestId, grant) }
-                PonosButton(tr("Отклонить"), "close") { Pairing.reject(request.requestId) }
-            }
+            DialogButtons(tr("Спарить"), "check", tr("Отклонить"), { Pairing.accept(request.requestId, grant) }, { Pairing.reject(request.requestId) })
         }
         return
     }
@@ -324,10 +367,7 @@ fun PairingRequestDialog() {
         DialogHeader(tr("Новые права"), offer.name, true)
         Text(tr("Устройство предлагает изменить общий доступ:"), color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont)
         PermissionTiles(offered, grant) { grant = it }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PonosButton(tr("Принять"), "check", accent = true) { Pairing.changePermissions(offer.id, grant) }
-            PonosButton(tr("Отклонить"), "close") { Pairing.rejectOffer(offer.id) }
-        }
+        DialogButtons(tr("Принять"), "check", tr("Отклонить"), { Pairing.changePermissions(offer.id, grant) }, { Pairing.rejectOffer(offer.id) })
     }
 }
 
@@ -353,25 +393,22 @@ fun OutgoingPairingDialog(name: String, url: String, onClose: () -> Unit) {
             state == null -> {
                 SectionLabel(tr("Общий доступ"), tr("Одинаков для обоих устройств"))
                 PermissionTiles(Pairing.PERMISSIONS, grant) { grant = it }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PonosButton(tr("Отправить запрос"), "link", accent = true) {
-                        sending = true
-                        scope.launch {
-                            try {
-                                pairingId = Pairing.start(url, grant).pairingId
-                            } catch (e: Exception) {
-                                error = e.message ?: tr("Не удалось подключиться")
-                            }
-                            sending = false
+                DialogButtons(tr("Отправить запрос"), "link", tr("Отмена"), {
+                    sending = true
+                    scope.launch {
+                        try {
+                            pairingId = Pairing.start(url, grant).pairingId
+                        } catch (e: Exception) {
+                            error = e.message ?: tr("Не удалось подключиться")
                         }
+                        sending = false
                     }
-                    PonosButton(tr("Отмена"), "close") { close() }
-                }
+                }, { close() })
             }
             state.state == "waiting" -> {
                 CodeBlock(state.code)
                 WaitingDots(tr("Подтвердите на другом устройстве"))
-                PonosButton(tr("Отмена"), "close") { close() }
+                PonosButton(tr("Отмена"), "close", modifier = Modifier.fillMaxWidth()) { close() }
             }
             else -> {
                 val (text, failed) = when (state.state) {
@@ -399,6 +436,6 @@ private fun Result(text: String, failed: Boolean, onClose: () -> Unit) {
             PIcon(if (failed) "close" else "check", 30.dp, color)
         }
         Text(text, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
-        PonosButton(tr("Закрыть"), "check", accent = true) { onClose() }
+        PonosButton(tr("Закрыть"), "check", accent = true, modifier = Modifier.fillMaxWidth()) { onClose() }
     }
 }

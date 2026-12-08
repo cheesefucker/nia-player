@@ -416,17 +416,31 @@ pub fn reconcile(id: &str, remote: &[String], remote_proposed: Option<&[String]>
 }
 
 /// Запрашивает у спаренного устройства его взгляд на общие права и сверяется с ним.
-pub fn sync_permissions(id: &str) -> Result<(), String> {
-    let device = device(id).ok_or("device is not paired")?;
-    let http = client(6).map_err(|error| error.detail)?;
-    let response = http.get(format!("{}/api/pair/permissions", device.url)).header(AUTH_HEADER, device.token()).send().map_err(|error| error.to_string())?;
+pub enum PeerError {
+    Unreachable,
+    Failed(String),
+}
+
+impl PeerError {
+    pub fn message(self) -> String {
+        match self {
+            PeerError::Unreachable => "the device does not respond".to_string(),
+            PeerError::Failed(message) => message,
+        }
+    }
+}
+
+pub fn sync_permissions(id: &str) -> Result<(), PeerError> {
+    let device = device(id).ok_or_else(|| PeerError::Failed("device is not paired".into()))?;
+    let http = client(6).map_err(|error| PeerError::Failed(error.detail))?;
+    let response = http.get(format!("{}/api/pair/permissions", device.url)).header(AUTH_HEADER, device.token()).send().map_err(|_| PeerError::Unreachable)?;
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
-        return Err("the device does not recognize this pairing; remove it and pair again".into());
+        return Err(PeerError::Failed("the device does not recognize this pairing; remove it and pair again".into()));
     }
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(());
     }
-    let answer: Value = response.error_for_status().and_then(|response| response.json()).map_err(|error| error.to_string())?;
+    let answer: Value = response.error_for_status().and_then(|response| response.json()).map_err(|_| PeerError::Unreachable)?;
     let list = |key: &str| -> Option<Vec<String>> { answer.get(key).and_then(Value::as_array).map(|items| items.iter().filter_map(Value::as_str).map(str::to_string).collect()) };
     let Some(remote) = list("permissions") else {
         return Ok(());
