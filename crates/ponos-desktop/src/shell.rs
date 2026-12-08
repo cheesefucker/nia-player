@@ -137,6 +137,9 @@ pub fn start_backend(config: &DesktopConfig) -> Backend {
             return Backend { base: local, embedded: false, notice: Some(notice) };
         }
     };
+    if config.lan_access {
+        ponos_server::spawn_responder(config.port);
+    }
     let data = config::data_dir();
     let _ = std::fs::create_dir_all(&data);
     let downloads = PathBuf::from(&config.downloads_dir);

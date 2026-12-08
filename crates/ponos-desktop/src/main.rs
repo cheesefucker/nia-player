@@ -3,6 +3,7 @@
 mod api;
 mod art;
 mod config;
+mod discovery;
 mod i18n;
 mod images;
 #[cfg(target_os = "linux")]

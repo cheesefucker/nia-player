@@ -297,6 +297,13 @@ Soulseek на телефоне		Soulseek on the phone	Soulseek en el teléfono	�
 Порт		Port	Puerto	Порт
 Доступ из локальной сети		Local network access	Acceso desde la red local	Жергиликтүү тармактан кирүү
 Для телефона и других устройств		For the phone and other devices	Para el teléfono y otros dispositivos	Телефон жана башка түзмөктөр үчүн
+Найти серверы в сети		Find servers on the network	Buscar servidores en la red	Тармакта серверлерди табуу
+Ищу серверы в сети…		Searching for servers…	Buscando servidores…	Серверлер изделүүдө…
+Серверы в сети		Servers on the network	Servidores en la red	Тармактагы серверлер
+Серверов не найдено		No servers found	No se encontraron servidores	Сервер табылган жок
+Подключиться		Connect	Conectar	Байланышуу
+Сервер найден: {} — сохраните и перезапустите		Server found: {} — save and restart	Servidor encontrado: {} — guarde y reinicie	Сервер табылды: {} — сактап, кайра ишке түшүрүңүз
+Сервер не отвечает		Server is not responding	El servidor no responde	Сервер жооп бербейт
 Сканировать при запуске		Scan on startup	Escanear al iniciar	Иштеткенде сканерлөө
 Приложение		App	Aplicación	Колдонмо
 Сворачивать в трей		Minimize to tray	Minimizar a la bandeja	Трейге жыйыштыруу

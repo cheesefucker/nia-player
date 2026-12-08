@@ -12,6 +12,7 @@ use crate::api::{
     YtmAlbumCard, YtmArtist, YtmArtistCard, YtmSearch, encode, format_bytes, format_duration, format_long_duration, remote_image,
 };
 use crate::config::DesktopConfig;
+use crate::discovery::FoundServer;
 use crate::i18n::{self, t, tf, tm, tn};
 use crate::theme::{self, DANGER};
 
@@ -1125,6 +1126,8 @@ pub struct SettingsPage {
     sources: Fetch<SourcesStatus>,
     scan: Fetch<ScanStatus>,
     musicbrainz: Fetch<MbStatus>,
+    found: Fetch<Vec<FoundServer>>,
+    searched: bool,
     polled: Instant,
     soulseek_user: String,
     soulseek_password: String,
@@ -1201,6 +1204,8 @@ impl SettingsPage {
             sources: Fetch::spawn(ctx, move || sources_api.get("/api/sources/status")),
             scan: Fetch::spawn(ctx, move || scan_api.get("/api/library/status")),
             musicbrainz: Fetch::spawn(ctx, move || mb_api.get("/api/musicbrainz/status")),
+            found: Fetch::spawn(ctx, || Ok(Vec::new())),
+            searched: false,
             polled: Instant::now(),
             soulseek_user: String::new(),
             soulseek_password: String::new(),
@@ -1452,6 +1457,51 @@ impl SettingsPage {
                 setting_row(ui, view, t("Адрес сервера"), |ui, view| {
                     widgets::input(ui, view, &mut self.draft.remote_url, "http://192.168.1.10:8765", field_width, true, false);
                 });
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
+                    let scanning = self.found.is_busy();
+                    if Button::new(None, t("Найти серверы в сети")).enabled(!scanning).show(ui, view).clicked() {
+                        self.searched = true;
+                        self.found.reload(ui.ctx(), crate::discovery::scan);
+                    }
+                    if scanning {
+                        widgets::small(ui, view, t("Ищу серверы в сети…"));
+                    }
+                });
+                if self.searched && !self.found.is_busy() {
+                    match self.found.get() {
+                        Some(servers) if servers.is_empty() => {
+                            ui.add_space(8.0);
+                            widgets::muted(ui, view, t("Серверов не найдено"));
+                        }
+                        Some(servers) => {
+                            ui.add_space(8.0);
+                            widgets::label(ui, t("Серверы в сети"), theme::mono(15.0, 500), view.palette.muted());
+                            for server in servers {
+                                ui.add_space(4.0);
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 10.0;
+                                    widgets::label(ui, &server.name, theme::mono(16.0, 700), view.palette.text);
+                                    widgets::label(ui, &server.url, theme::mono(14.0, 400), view.palette.muted());
+                                    if Button::new(None, t("Подключиться")).show(ui, view).clicked() {
+                                        self.draft.remote_url = server.url.clone();
+                                        let api = Api::new(&server.url);
+                                        let name = server.name.clone();
+                                        view.actions.push(Action::Background(Box::new(move |_: &Api| {
+                                            if api.health() {
+                                                Ok(tf("Сервер найден: {} — сохраните и перезапустите", &[&name]).into())
+                                            } else {
+                                                Err(anyhow::anyhow!(crate::i18n::tm(t("Сервер не отвечает"))))
+                                            }
+                                        })));
+                                    }
+                                });
+                            }
+                        }
+                        None => {}
+                    }
+                }
                 return;
             }
             setting_row(ui, view, t("Порт"), |ui, _| {

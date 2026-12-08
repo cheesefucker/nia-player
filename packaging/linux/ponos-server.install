@@ -1,7 +1,7 @@
 post_install() {
-    /usr/lib/ponos/ponos-server-enable.sh "$1" || true
+    /usr/lib/ponos/ponos-server-enable.sh || true
 }
 
 post_upgrade() {
-    /usr/lib/ponos/ponos-server-enable.sh "$1" || true
+    /usr/lib/ponos/ponos-server-enable.sh || true
 }

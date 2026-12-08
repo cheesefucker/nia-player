@@ -1,3 +1,4 @@
+mod discovery;
 mod downloads;
 mod error;
 mod files;
@@ -18,6 +19,7 @@ use tower_http::services::{ServeDir, ServeFile};
 
 use ponos_core::config::settings;
 
+pub use discovery::{spawn_responder, DISCOVERY_PORT};
 pub use error::ApiError;
 
 pub fn router() -> Router {
