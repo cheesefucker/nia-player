@@ -68,6 +68,7 @@ import ru.ponos.music.data.api.YtmAlbumCard
 import ru.ponos.music.data.api.YtmArtistCard
 import ru.ponos.music.data.api.YtmSearchResponse
 import ru.ponos.music.data.db.LibraryBuilder
+import ru.ponos.music.data.peers.PeerCatalog
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.player.PlayerController
 import ru.ponos.music.ui.components.CoverImage
@@ -124,11 +125,13 @@ private class Placement(val column: Int, val row: Int, val width: Int, val heigh
 fun HomeScreen() {
     val libraryTick by App.libraryTick
     val remote by App.remoteAlbumsCache
+    val revision = PeerCatalog.revision.value
     LaunchedEffect(Unit) {
         App.refreshRemoteAlbums()
         App.refreshRemoteArtists()
+        PeerCatalog.refresh()
     }
-    val albums by produceState<List<AlbumEntry>?>(null, libraryTick, remote) {
+    val albums by produceState<List<AlbumEntry>?>(null, libraryTick, remote, revision) {
         value = LibraryData.albums()
     }
     val stats by produceState<LibraryStats?>(null, albums) {
@@ -499,7 +502,8 @@ private class LibraryResults(val artists: List<ArtistEntry>, val albums: List<Al
 
 @Composable
 fun LibrarySearch(query: String, albums: List<AlbumEntry>, onYoutube: () -> Unit) {
-    val results by produceState<LibraryResults?>(null, query, albums) {
+    val revision = PeerCatalog.revision.value
+    val results by produceState<LibraryResults?>(null, query, albums, revision) {
         delay(200)
         value = searchLibrary(query, albums)
     }
@@ -595,9 +599,20 @@ private suspend fun searchLibrary(query: String, albums: List<AlbumEntry>): Libr
             ?.let { App.toPlayItems(it) }
             ?.filter { LibraryBuilder.albumMergeKey(it.artist, it.title) !in localKeys }
             ?: emptyList()
-        val artists = mergedArtists(App.db.localArtistsLike(query), remote?.artists ?: emptyList())
+        val remoteKeys = remoteTracks.map { LibraryBuilder.albumMergeKey(it.artist, it.title) }.toSet()
+        val peerTracks = PeerCatalog.searchTracks(query)
+            .filter { LibraryBuilder.albumMergeKey(it.track.artist, it.track.album.orEmpty()) !in localKeys && LibraryBuilder.albumMergeKey(it.track.artist, it.track.album.orEmpty()) !in remoteKeys }
+            .map {
+                PlayItem.fromPeer(
+                    it.track,
+                    it.peerUrl,
+                    it.peerName,
+                    if (it.track.has_cover == 1) PeerCatalog.coverUrl(it.peerUrl, it.track.album_id) else null,
+                )
+            }
+        val artists = mergedArtists(App.db.localArtistsLike(query), remote?.artists ?: emptyList(), PeerCatalog.searchArtists(query))
         val albumResults = albums.filter { matches("${it.title} ${it.artist}") }.take(40)
-        LibraryResults(artists, albumResults, localTracks + remoteTracks)
+        LibraryResults(artists, albumResults, localTracks + remoteTracks + peerTracks)
     }
 }
 

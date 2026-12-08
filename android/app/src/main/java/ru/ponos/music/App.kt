@@ -12,6 +12,7 @@ import ru.ponos.music.data.api.Album
 import ru.ponos.music.data.api.Artist
 import ru.ponos.music.data.api.Track
 import ru.ponos.music.data.db.LocalDb
+import ru.ponos.music.data.peers.PeerCatalog
 import ru.ponos.music.data.peers.PeerServer
 import ru.ponos.music.data.scan.LocalScanner
 import ru.ponos.music.data.scan.ScanProgress
@@ -25,6 +26,7 @@ import ru.ponos.music.ui.theme.seedFromPixels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
@@ -48,6 +50,17 @@ sealed class NavTarget {
         val trackCount: Int = 0,
         val duration: Double = 0.0,
         val local: Boolean = false,
+    ) : NavTarget()
+    data class PeerAlbum(
+        val id: Long,
+        val title: String,
+        val artist: String,
+        val cover: String?,
+        val year: Int? = null,
+        val trackCount: Int = 0,
+        val duration: Double = 0.0,
+        val peerUrl: String,
+        val peerName: String,
     ) : NavTarget()
     data class Artist(val id: Long, val name: String, val cover: String? = null, val local: Boolean = false) : NavTarget()
     data class YtmAlbum(val browseId: String, val title: String, val thumbnail: String? = null) : NavTarget()
@@ -207,6 +220,17 @@ object App {
         PlayerController.onPlay { ru.ponos.music.ui.library.History.record(it) }
         peerServer = PeerServer(context.applicationContext)
         startPeerSharing()
+        startPeerCatalogLoop()
+    }
+
+    /** Периодически обновляет каталог пиров (UDP-поиск + кэш манифестов). */
+    private fun startPeerCatalogLoop() {
+        ioScope.launch {
+            while (isActive) {
+                PeerCatalog.refresh()
+                delay(60_000)
+            }
+        }
     }
 
     /** Запускает локальный P2P-сервер и UDP-резпондер, если раздача включена. */
@@ -254,11 +278,12 @@ object App {
     }
 
     fun isDetail(target: NavTarget): Boolean =
-        target is NavTarget.Album || target is NavTarget.YtmAlbum || target is NavTarget.Artist || target is NavTarget.YtmArtist
+        target is NavTarget.Album || target is NavTarget.PeerAlbum || target is NavTarget.YtmAlbum || target is NavTarget.Artist || target is NavTarget.YtmArtist
 
     fun screenKey(target: NavTarget): String =
         when (target) {
             is NavTarget.Album -> "album:${target.local}:${target.id}"
+            is NavTarget.PeerAlbum -> "peeralbum:${target.peerUrl}:${target.id}"
             is NavTarget.Artist -> "artist:${target.local}:${target.id}"
             is NavTarget.YtmAlbum -> "ytalbum:${target.browseId}"
             is NavTarget.YtmArtist -> "ytartist:${target.browseId}"
@@ -291,6 +316,7 @@ object App {
             Source.LOCAL -> item.cover
             Source.YOUTUBE -> item.cover
             Source.REMOTE -> item.cover
+            Source.PEER -> item.cover
         }
     }
 

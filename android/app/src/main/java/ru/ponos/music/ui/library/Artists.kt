@@ -54,9 +54,19 @@ data class ArtistEntry(
     val albumCount: Int,
     val localId: Long?,
     val remoteId: Long?,
+    val peerId: String? = null,
+    val peerName: String? = null,
+    val peerUrl: String? = null,
 ) {
+    val isPeer: Boolean
+        get() = peerUrl != null
+
     val key: String
-        get() = if (localId != null) "l$localId" else "r$remoteId"
+        get() = when {
+            localId != null -> "l$localId"
+            isPeer -> "p$peerName:$name"
+            else -> "r$remoteId"
+        }
 
     fun nav(): NavTarget {
         val local = localId
@@ -81,10 +91,27 @@ data class ArtistEntry(
                 remoteId = artist.id,
             )
         }
+
+        fun fromPeer(artist: ru.ponos.music.data.peers.PeerArtist): ArtistEntry {
+            return ArtistEntry(
+                name = artist.name,
+                cover = null,
+                albumCount = artist.albumCount,
+                localId = null,
+                remoteId = null,
+                peerId = artist.peerId,
+                peerName = artist.peerName,
+                peerUrl = artist.peerUrl,
+            )
+        }
     }
 }
 
-suspend fun mergedArtists(local: List<LocalDb.LocalArtist>, remote: List<Artist>): List<ArtistEntry> {
+suspend fun mergedArtists(
+    local: List<LocalDb.LocalArtist>,
+    remote: List<Artist>,
+    peers: List<ru.ponos.music.data.peers.PeerArtist> = emptyList(),
+): List<ArtistEntry> {
     return withContext(Dispatchers.Default) {
         val localEntries = local.map { ArtistEntry.fromLocal(it) }
         val remoteByKey = remote.associateBy { LibraryBuilder.artistMergeKey(it.name) }
@@ -96,7 +123,11 @@ suspend fun mergedArtists(local: List<LocalDb.LocalArtist>, remote: List<Artist>
         val remoteEntries = remote
             .filter { LibraryBuilder.artistMergeKey(it.name) !in localKeys }
             .map { ArtistEntry.fromRemote(it) }
-        enriched + remoteEntries
+        val coveredKeys = localKeys + remote.map { LibraryBuilder.artistMergeKey(it.name) }.toSet()
+        val peerEntries = peers
+            .filter { LibraryBuilder.artistMergeKey(it.name) !in coveredKeys }
+            .map { ArtistEntry.fromPeer(it) }
+        enriched + remoteEntries + peerEntries
     }
 }
 
@@ -106,9 +137,9 @@ fun ArtistCard(
     artist: ArtistEntry,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
-    onClick: () -> Unit = { App.navigate(artist.nav()) },
+    onClick: () -> Unit = { if (!artist.isPeer) App.navigate(artist.nav()) },
 ) {
-    val hasMenu = onLongClick == null && (artist.localId != null || artist.remoteId != null)
+    val hasMenu = onLongClick == null && (artist.localId != null || artist.remoteId != null || artist.isPeer)
     var menu by remember { mutableStateOf(false) }
     if (menu) {
         ArtistMenu(artist, onDismiss = { menu = false })
@@ -145,6 +176,10 @@ fun ArtistCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (artist.isPeer) {
+            Spacer(Modifier.height(4.dp))
+            PeerBadge(name = artist.peerName.orEmpty(), modifier = Modifier.fillMaxWidth())
+        }
         if (artist.albumCount > 0) {
             Text(
                 text = trf("{} альб.", artist.albumCount),

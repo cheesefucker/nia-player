@@ -1,0 +1,131 @@
+package ru.ponos.music.ui.screens
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ru.ponos.music.App
+import ru.ponos.music.NavTarget
+import ru.ponos.music.data.peers.PeerCatalog
+import ru.ponos.music.player.PlayItem
+import ru.ponos.music.ui.components.ErrorView
+import ru.ponos.music.ui.components.LoadingView
+import ru.ponos.music.ui.library.BackBar
+import ru.ponos.music.ui.library.BackFrame
+import ru.ponos.music.ui.library.DetailHeader
+import ru.ponos.music.ui.library.PlayActions
+import ru.ponos.music.ui.library.screenPadding
+import ru.ponos.music.ui.library.trackItems
+import ru.ponos.music.ui.nowplaying.PageBackdrop
+import ru.ponos.music.ui.player.CoverTheme
+import ru.ponos.music.ui.theme.MonoFont
+import ru.ponos.music.ui.theme.TextFaint
+import ru.ponos.music.ui.theme.TextPrimary
+import ru.ponos.music.i18n.tr
+import ru.ponos.music.i18n.trf
+import ru.ponos.music.i18n.trn
+import java.util.Locale
+
+private class PeerAlbumPage(
+    val title: String,
+    val artist: String,
+    val cover: String?,
+    val year: Int?,
+    val items: List<PlayItem>,
+    val duration: Double,
+    val peerName: String,
+)
+
+@Composable
+fun PeerAlbumScreen(target: NavTarget.PeerAlbum) {
+    var generation by remember { mutableIntStateOf(0) }
+    val revision = PeerCatalog.revision.value
+    var result by remember(target) { mutableStateOf<Result<PeerAlbumPage>?>(null) }
+    LaunchedEffect(target, generation, revision) {
+        val loaded = runCatching {
+            val tracks = PeerCatalog.albumTracks(target.peerUrl, target.id)
+            val first = tracks.firstOrNull()
+            PeerAlbumPage(
+                title = target.title.ifBlank { first?.album.orEmpty() },
+                artist = target.artist.ifBlank { first?.artist.orEmpty() },
+                cover = target.cover,
+                year = target.year,
+                items = tracks.map { PlayItem.fromPeer(it, target.peerUrl, target.peerName, target.cover) },
+                duration = tracks.sumOf { it.duration ?: 0.0 },
+                peerName = target.peerName,
+            )
+        }
+        if (loaded.isSuccess || result?.isSuccess != true) {
+            result = loaded
+        }
+    }
+    CoverTheme(result?.getOrNull()?.cover ?: target.cover, App.THEME_PRIORITY_PAGE)
+    Box(Modifier.fillMaxSize()) {
+        PageBackdrop(result?.getOrNull()?.cover ?: target.cover)
+        val page = result?.getOrNull()
+        val error = result?.exceptionOrNull()
+        when {
+            page != null -> PeerAlbumContent(page)
+            error != null -> BackFrame {
+                ErrorView(error.message ?: tr("Альбом не найден")) { generation += 1 }
+            }
+            else -> BackFrame { LoadingView() }
+        }
+    }
+}
+
+@Composable
+private fun PeerAlbumContent(page: PeerAlbumPage) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
+        item(key = "bar") { BackBar() }
+        item(key = "header") {
+            DetailHeader(
+                eyebrow = trf("С устройства «{}»", page.peerName),
+                title = page.title,
+                cover = page.cover,
+                meta = { PeerAlbumMeta(page) },
+                actions = { PlayActions(page.items) },
+            )
+        }
+        trackItems(page.items, keyPrefix = "peeralbum")
+    }
+}
+
+@Composable
+private fun PeerAlbumMeta(page: PeerAlbumPage) {
+    Text(
+        text = page.artist,
+        color = TextPrimary,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFamily = MonoFont,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(bottom = 4.dp),
+    )
+    val parts = listOfNotNull(
+        page.year?.toString(),
+        trn("{} треков", page.items.size),
+        longDuration(page.duration),
+        page.items.mapNotNull { it.format?.uppercase(Locale.ROOT) }.distinct().joinToString(", ").ifBlank { null },
+    )
+    Text(
+        text = parts.joinToString(" · "),
+        color = TextFaint,
+        fontSize = 14.sp,
+        fontFamily = MonoFont,
+        textAlign = TextAlign.Center,
+    )
+}

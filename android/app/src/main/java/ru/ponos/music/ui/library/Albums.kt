@@ -41,6 +41,7 @@ import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.api.Album
 import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.db.LocalDb
+import ru.ponos.music.data.peers.PeerCatalog
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.player.PlayerController
 import ru.ponos.music.ui.components.CoverImage
@@ -68,14 +69,38 @@ data class AlbumEntry(
     val editions: Int = 1,
     val onPhone: Boolean = localId != null,
     val onPc: Boolean = remoteId != null,
+    val peerId: String? = null,
+    val peerName: String? = null,
+    val peerUrl: String? = null,
 ) {
+    val isPeer: Boolean
+        get() = peerUrl != null
+
     val key: String
-        get() = if (localId != null) "l$localId" else "r$remoteId"
+        get() = when {
+            localId != null -> "l$localId"
+            isPeer -> "p${peerUrl}:${remoteId}"
+            else -> "r$remoteId"
+        }
 
     fun nav(): NavTarget {
         val local = localId
         if (local != null) {
             return NavTarget.Album(id = local, title = title, artist = artist, cover = cover, year = year, trackCount = trackCount, duration = duration, local = true)
+        }
+        val peer = peerUrl
+        if (isPeer && peer != null) {
+            return NavTarget.PeerAlbum(
+                id = remoteId ?: 0L,
+                title = title,
+                artist = artist,
+                cover = cover,
+                year = year,
+                trackCount = trackCount,
+                duration = duration,
+                peerUrl = peer,
+                peerName = peerName.orEmpty(),
+            )
         }
         return NavTarget.Album(id = remoteId ?: 0L, title = title, artist = artist, cover = cover, year = year, trackCount = trackCount, duration = duration)
     }
@@ -111,6 +136,23 @@ data class AlbumEntry(
                 editions = album.edition_count,
             )
         }
+
+        fun fromPeer(album: ru.ponos.music.data.peers.PeerAlbum): AlbumEntry {
+            return AlbumEntry(
+                title = album.title,
+                artist = album.artist,
+                cover = if (album.hasCover) ru.ponos.music.data.peers.PeerCatalog.coverUrl(album.peerUrl, album.id) else null,
+                year = album.year,
+                trackCount = album.trackCount,
+                duration = album.duration,
+                addedAt = 0L,
+                localId = null,
+                remoteId = album.id,
+                peerId = album.peerId,
+                peerName = album.peerName,
+                peerUrl = album.peerUrl,
+            )
+        }
     }
 }
 
@@ -121,6 +163,10 @@ suspend fun loadAlbumItems(album: AlbumEntry): List<PlayItem> {
         val local = album.localId
         if (local != null) {
             App.db.localTracksByAlbum(local).map { PlayItem.fromLocal(it) }
+        } else if (album.isPeer) {
+            val peerUrl = album.peerUrl.orEmpty()
+            val tracks = PeerCatalog.albumTracks(peerUrl, album.remoteId ?: 0L)
+            tracks.map { PlayItem.fromPeer(it, peerUrl, album.peerName.orEmpty(), album.cover) }
         } else {
             App.toPlayItems(Api.albumDetail(album.remoteId ?: 0L).tracks)
         }
@@ -187,13 +233,17 @@ fun AlbumCard(
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
-            LocationBadge(
-                onPhone = album.onPhone,
-                onPc = album.onPc,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp),
-            )
+            if (album.isPeer) {
+                PeerBadge(name = album.peerName.orEmpty(), modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
+            } else {
+                LocationBadge(
+                    onPhone = album.onPhone,
+                    onPc = album.onPc,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp),
+                )
+            }
         }
         Spacer(Modifier.height(10.dp))
         Text(
@@ -249,4 +299,20 @@ fun LocationBadge(onPhone: Boolean, onPc: Boolean, modifier: Modifier = Modifier
             PIcon("pc", 14.dp, if (onPhone) TextPrimary else TextFaint)
         }
     }
+}
+
+@Composable
+fun PeerBadge(name: String, modifier: Modifier = Modifier) {
+    Text(
+        text = name,
+        color = TextPrimary,
+        fontSize = 12.sp,
+        fontFamily = MonoFont,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Crust.copy(alpha = 0.82f))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
 }

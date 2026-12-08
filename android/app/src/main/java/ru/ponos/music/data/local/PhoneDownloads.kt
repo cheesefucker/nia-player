@@ -464,7 +464,6 @@ object PhoneDownloads {
     private fun rebuild() {
         App.db.rebuildLibrary()
         App.libraryTick.value++
-        ru.ponos.music.data.sync.AutoUpload.trigger()
     }
 
     private fun download(url: String): ByteArray? {

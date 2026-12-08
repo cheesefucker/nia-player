@@ -104,5 +104,13 @@
   - [x] `App.kt`: `peerServer` + `startPeerSharing()/stopPeerSharing()` — запуск сервера и `ServerDiscovery.startResponder(port)` при `shareLibrary` в `init()`;
   - Примечание: `/api/artist-photo` на Android не реализуем (нет хранилища фото артистов, а fallback на обложку запрещён решением) — десктоп для origin-артистов с Android просто не покажет фото; клипы (clip_start/clip_end) отдаются как полный файл.
   - Проверено: `./gradlew :app:compileDebugKotlin` — ok; ручной прогон на устройстве не выполнялся.
-- [ ] Этап 5
+- [x] Этап 5 — Android клиентская часть (сводная библиотека, проверено компиляцией 08.12.2026):
+  - [x] `data/peers/PeerCatalog.kt`: кэш манифестов пиров (TTL 5 мин), `refresh(force)` (UDP-скан + манифесты, `revision` — compose state), `peerAlbums()`, `searchTracks(query)`/`searchArtists(query)` (дедуп по albumMergeKey/artistMergeKey, приоритет — порядок пиров), `coverUrl`;
+  - [x] Сводная библиотека: `LibraryData.albums()` объединяет LocalDb + remote + peer-альбомы; `ArtistsScreen`/поиск в `HomeScreen` — локальные + remote + peer-артисты и треки; origin-копия не вытесняет локальную/remote-копию;
+  - [x] `PlayItem`: `Source.PEER`, `peerUrl`/`peerName`, `streamUri()` строится по пиру-источнику; `PlayerController` — seed радио не грузит peer-треки как remote/youtube; `PlayerUi.rememberAlbumInfo` не грузит `Api.albumDetail` для PEER (id коллидируют); `History.albumKey` для PEER → null;
+  - [x] `AlbumEntry`/`ArtistEntry`: peer-поля, `fromPeer`, бейдж «на устройстве X» (`PeerBadge`); origin-альбомы не открываются локально — `NavTarget.PeerAlbum` → `PeerAlbumScreen` (треки через `/api/sync/manifest` пира, играет напрямую); origin-артисты не открываются (меню только «Поиск»); в строках треков — иконка `peer` (`SourceMark`, `PonosIcons`); у origin-треков радио скрыто, «К артисту» скрыт;
+  - [x] Push-синхронизация отключена: триггеры AutoUpload убраны (MainActivity, ServerStatus, PhoneDownloads), карточка «Синхронизация с ПК» из SettingsScreen, строка «Синхронизация» из MoreScreen (код SyncScreen/SyncManager не удалён); pull-альбомов и AlbumDownloads («копирование по требованию») сохранены;
+  - [x] Настройки: карточка «Устройства» — список найденных пиров (scanUdp), toggle «раздавать библиотеку» (`shareLibrary` → startPeerSharing/stopPeerSharing); ручной ввод адреса сервера сохранён;
+  - [x] `App.kt`: `NavTarget.PeerAlbum` + screenKey/`isDetail`/theme; `startPeerCatalogLoop()` — refresh каждые 60s;
+  - Проверено: `./gradlew :app:compileDebugKotlin` — BUILD SUCCESSFUL (2 предупреждения — существующие, не от этих правок); ручной прогон на устройстве не выполнялся.
 - [ ] Этап 6

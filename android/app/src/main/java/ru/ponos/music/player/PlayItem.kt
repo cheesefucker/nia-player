@@ -9,7 +9,7 @@ import java.io.File
 import java.util.Locale
 
 @Serializable
-enum class Source { LOCAL, REMOTE, YOUTUBE }
+enum class Source { LOCAL, REMOTE, PEER, YOUTUBE }
 
 @Serializable
 enum class RepeatMode { OFF, ALL, ONE }
@@ -41,9 +41,14 @@ data class PlayItem(
     val bitDepth: Int? = null,
     val clipStart: Double? = null,
     val clipEnd: Double? = null,
+    val peerUrl: String? = null,
+    val peerName: String? = null,
 ) {
     val isYoutube: Boolean
         get() = source == Source.YOUTUBE
+
+    val isPeer: Boolean
+        get() = source == Source.PEER
 
     fun streamUri(): String {
         val file = path
@@ -53,6 +58,10 @@ data class PlayItem(
         val video = videoId
         if (source == Source.YOUTUBE && video != null) {
             return "yt://$video"
+        }
+        val peer = peerUrl
+        if (source == Source.PEER && peer != null && remoteId != null) {
+            return "${peer.trimEnd('/')}/api/sync/track/$remoteId/file"
         }
         return Api.streamUrl(remoteId ?: 0L, AppSettings.streamQuality)
     }
@@ -150,6 +159,28 @@ data class PlayItem(
                 bitrate = track.bitrate,
                 sampleRate = track.sample_rate,
                 bitDepth = track.bit_depth,
+            )
+        }
+
+        fun fromPeer(track: Track, peerUrl: String, peerName: String, cover: String?): PlayItem {
+            return PlayItem(
+                key = "p:${peerUrl}:${track.id}",
+                title = track.title,
+                artist = track.artist,
+                album = track.album,
+                duration = track.duration,
+                cover = cover,
+                source = Source.PEER,
+                remoteId = track.id,
+                albumId = track.album_id.takeIf { it > 0 },
+                trackNo = track.track_no,
+                discNo = track.disc_no,
+                format = track.format,
+                bitrate = track.bitrate,
+                sampleRate = track.sample_rate,
+                bitDepth = track.bit_depth,
+                peerUrl = peerUrl,
+                peerName = peerName,
             )
         }
     }

@@ -47,7 +47,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.ponos.music.App
-import ru.ponos.music.NavTarget
 import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.db.LocalDb
@@ -62,8 +61,9 @@ fun SettingsScreen() {
     var scanProgress by remember { mutableStateOf<Int?>(null) }
     var found by remember { mutableStateOf<List<String>?>(null) }
     var serverTest by remember { mutableStateOf<String?>(null) }
-    var autoUpload by remember { mutableStateOf(AppSettings.autoUpload) }
-    var wifiOnly by remember { mutableStateOf(AppSettings.uploadWifiOnly) }
+    var shareLibrary by remember { mutableStateOf(AppSettings.shareLibrary) }
+    var peerScanBusy by remember { mutableStateOf(false) }
+    var discovered by remember { mutableStateOf<List<ru.ponos.music.data.ServerDiscovery.FoundPeer>?>(null) }
     var importState by remember { mutableStateOf<ImportState?>(null) }
     var importSummary by remember { mutableStateOf<LocalDb.ImportResult?>(null) }
 
@@ -202,19 +202,22 @@ fun SettingsScreen() {
         item { AppearanceCard() }
         item { QualityCard() }
         item {
-            SettingsCard(tr("Синхронизация с ПК")) {
+            SettingsCard(tr("Устройства")) {
+                Muted(tr("Устройства в локальной сети, которые раздают свою библиотеку. Треки чужих альбомов играют прямо с них."))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("Отправлять музыку с телефона на ПК"), color = ru.ponos.music.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = ru.ponos.music.ui.theme.MonoFont)
-                        Muted(tr("Новые альбомы с телефона сами копируются на ПК, когда сервер доступен."))
+                        Text(tr("Раздавать библиотеку этого телефона"), color = ru.ponos.music.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = ru.ponos.music.ui.theme.MonoFont)
+                        Muted(tr("Другие устройства в сети увидят альбомы телефона и будут играть их напрямую."))
                     }
                     Switch(
-                        checked = autoUpload,
+                        checked = shareLibrary,
                         onCheckedChange = {
-                            autoUpload = it
-                            AppSettings.autoUpload = it
+                            shareLibrary = it
+                            AppSettings.shareLibrary = it
                             if (it) {
-                                ru.ponos.music.data.sync.AutoUpload.trigger()
+                                App.startPeerSharing()
+                            } else {
+                                App.stopPeerSharing()
                             }
                         },
                         colors = androidx.compose.material3.SwitchDefaults.colors(
@@ -224,26 +227,38 @@ fun SettingsScreen() {
                         ),
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Только по Wi‑Fi"), color = ru.ponos.music.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = ru.ponos.music.ui.theme.MonoFont)
-                        Muted(tr("Не тратить мобильный трафик на отправку."))
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ru.ponos.music.ui.library.PonosButton(
+                        if (peerScanBusy) tr("Ищу…") else tr("Найти устройства"),
+                        "search",
+                        enabled = !peerScanBusy,
+                    ) {
+                        peerScanBusy = true
+                        discovered = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { ru.ponos.music.data.ServerDiscovery.scanUdp() }
+                            discovered = result
+                            peerScanBusy = false
+                        }
                     }
-                    Switch(
-                        checked = wifiOnly,
-                        onCheckedChange = {
-                            wifiOnly = it
-                            AppSettings.uploadWifiOnly = it
-                        },
-                        colors = androidx.compose.material3.SwitchDefaults.colors(
-                            checkedTrackColor = ru.ponos.music.ui.theme.Accent,
-                            checkedThumbColor = ru.ponos.music.ui.theme.OnAccent,
-                            uncheckedTrackColor = ru.ponos.music.ui.theme.Surface1,
-                        ),
-                    )
                 }
-                Muted(tr("Альбомы с ПК скачиваются на телефон кнопкой на странице альбома."))
-                ru.ponos.music.ui.library.PonosButton(tr("Открыть синхронизацию"), "sync") { App.navigate(NavTarget.Sync) }
+                val devices = discovered
+                if (devices != null) {
+                    if (devices.isEmpty()) {
+                        Muted(trf("Устройств не найдено. Проверь, что устройства в той же сети и раздают библиотеку: {}", ru.ponos.music.data.ServerDiscovery.localSubnets().joinToString { "$it.*" }.ifEmpty { tr("(нет Wi-Fi)") }), ru.ponos.music.ui.theme.Danger)
+                    } else {
+                        Muted(if (devices.size == 1) tr("Найдено устройство:") else trf("Найдено устройств: {}", devices.size))
+                        for (device in devices) {
+                            Column(Modifier.padding(vertical = 4.dp)) {
+                                Text(device.name.ifBlank { tr("Без имени") }, color = ru.ponos.music.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = ru.ponos.music.ui.theme.MonoFont)
+                                Muted(device.url)
+                            }
+                        }
+                    }
+                }
             }
         }
         item { ru.ponos.music.ui.components.UpdatesCard() }

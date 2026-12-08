@@ -28,7 +28,7 @@ fun AlbumMenu(album: AlbumEntry, onDismiss: () -> Unit) {
         onDismiss()
         App.navigate(album.nav())
     })
-    if (album.artist.isNotBlank()) {
+    if (!album.isPeer && album.artist.isNotBlank()) {
         links.add(MenuLinkItem("artists", tr("К артисту"), album.artist, true) {
             onDismiss()
             openAlbumArtist(album)
@@ -36,7 +36,7 @@ fun AlbumMenu(album: AlbumEntry, onDismiss: () -> Unit) {
     }
     links.add(searchLink("${album.artist} ${album.title}".trim(), false, onDismiss))
     val remote = album.remoteId
-    if (remote != null && !album.onPhone) {
+    if (remote != null && !album.onPhone && !album.isPeer) {
         links.add(MenuLinkItem("download", tr("Скачать на телефон"), null, false) {
             AlbumDownloads.download(remote)
             onDismiss()
@@ -53,6 +53,18 @@ fun AlbumMenu(album: AlbumEntry, onDismiss: () -> Unit) {
 @Composable
 fun ArtistMenu(artist: ArtistEntry, onDismiss: () -> Unit) {
     val photo = if (artist.localId != null || artist.remoteId != null) ArtistPhotos.photo(artist.name) else null
+    val tiles = if (artist.isPeer) emptyList() else collectionTiles({ loadArtistItems(artist) }, onDismiss)
+    val links = if (artist.isPeer) {
+        listOf(searchLink(artist.name, false, onDismiss))
+    } else {
+        listOf(
+            MenuLinkItem("artists", tr("К артисту"), artist.name, true) {
+                onDismiss()
+                App.navigate(artist.nav())
+            },
+            searchLink(artist.name, false, onDismiss),
+        )
+    }
     MenuSheet(
         onDismiss = onDismiss,
         header = {
@@ -64,14 +76,8 @@ fun ArtistMenu(artist: ArtistEntry, onDismiss: () -> Unit) {
                 round = true,
             )
         },
-        tiles = collectionTiles({ loadArtistItems(artist) }, onDismiss),
-        links = listOf(
-            MenuLinkItem("artists", tr("К артисту"), artist.name, true) {
-                onDismiss()
-                App.navigate(artist.nav())
-            },
-            searchLink(artist.name, false, onDismiss),
-        ),
+        tiles = tiles,
+        links = links,
     )
 }
 

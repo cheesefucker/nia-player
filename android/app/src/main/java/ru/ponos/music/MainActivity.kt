@@ -380,7 +380,6 @@ class MainActivity : ComponentActivity() {
                     android.util.Log.e("LocalScan", "ошибка сканирования: " + e.message, e)
                 } finally {
                     App.finishScan()
-                    ru.ponos.music.data.sync.AutoUpload.trigger()
                 }
             }
         }
@@ -645,6 +644,7 @@ private fun ScreenFor(target: NavTarget) {
         is NavTarget.Settings -> SettingsScreen()
         is NavTarget.Sync -> SyncScreen()
         is NavTarget.Album -> AlbumScreen(target)
+        is NavTarget.PeerAlbum -> ru.ponos.music.ui.screens.PeerAlbumScreen(target)
         is NavTarget.Artist -> ArtistScreen(target)
         is NavTarget.YtmAlbum -> ru.ponos.music.ui.screens.YtmAlbumScreen(target)
         is NavTarget.YtmArtist -> ru.ponos.music.ui.screens.YtmArtistScreen(target)

@@ -420,6 +420,7 @@ private fun SourceMark(item: PlayItem) {
     val icon = when {
         item.source == Source.LOCAL -> "phone"
         item.source == Source.REMOTE -> "server"
+        item.source == Source.PEER -> "peer"
         else -> null
     }
     if (icon != null) {
@@ -444,6 +445,21 @@ fun albumNav(item: PlayItem): NavTarget? {
     if (local != null) {
         return NavTarget.Album(id = local, title = item.album.orEmpty(), artist = item.artist, cover = item.cover, local = true)
     }
+    val peerUrl = item.peerUrl
+    if (item.isPeer && peerUrl != null) {
+        val remote = item.albumId
+        if (remote != null) {
+            return NavTarget.PeerAlbum(
+                id = remote,
+                title = item.album.orEmpty(),
+                artist = item.artist,
+                cover = item.cover,
+                peerUrl = peerUrl,
+                peerName = item.peerName.orEmpty(),
+            )
+        }
+        return null
+    }
     val remote = item.albumId
     if (remote != null && !item.isYoutube) {
         return NavTarget.Album(id = remote, title = item.album.orEmpty(), artist = item.artist, cover = item.cover)
@@ -455,6 +471,9 @@ fun artistNav(item: PlayItem): NavTarget? {
     val local = item.localArtistId
     if (local != null) {
         return NavTarget.Artist(id = local, name = item.artist, local = true)
+    }
+    if (item.isPeer) {
+        return null
     }
     val remote = item.artistId
     if (remote != null && !item.isYoutube) {

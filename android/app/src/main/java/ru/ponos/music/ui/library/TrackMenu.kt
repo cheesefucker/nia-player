@@ -234,10 +234,12 @@ private fun trackTiles(item: PlayItem, queueIndex: Int?, current: Int, onDismiss
             onDismiss()
         })
     }
-    tiles.add(MenuTile("radio", tr("Радио")) {
-        PlayerController.startRadio(item)
-        onDismiss()
-    })
+    if (!item.isPeer) {
+        tiles.add(MenuTile("radio", tr("Радио")) {
+            PlayerController.startRadio(item)
+            onDismiss()
+        })
+    }
     return tiles
 }
 

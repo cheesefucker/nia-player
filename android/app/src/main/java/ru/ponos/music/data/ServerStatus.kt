@@ -60,9 +60,6 @@ object ServerStatus {
         }
         online.value = ok
         checked = true
-        if (ok) {
-            ru.ponos.music.data.sync.AutoUpload.trigger()
-        }
         return ok
     }
 

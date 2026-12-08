@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.ponos.music.App
+import ru.ponos.music.data.peers.PeerCatalog
 import ru.ponos.music.ui.components.LoadingView
 import ru.ponos.music.ui.library.ArtistCard
 import ru.ponos.music.ui.library.ArtistEntry
@@ -31,12 +32,14 @@ import ru.ponos.music.i18n.tr
 fun ArtistsScreen() {
     val libraryTick by App.libraryTick
     val remote by App.remoteArtistsCache
+    val revision = PeerCatalog.revision.value
     LaunchedEffect(Unit) {
         App.refreshRemoteArtists()
+        PeerCatalog.refresh()
     }
-    val artists by produceState<List<ArtistEntry>?>(null, libraryTick, remote) {
+    val artists by produceState<List<ArtistEntry>?>(null, libraryTick, remote, revision) {
         val local = withContext(Dispatchers.IO) { App.db.localArtists() }
-        value = mergedArtists(local, remote?.items ?: emptyList()).sortedBy { it.name.lowercase() }
+        value = mergedArtists(local, remote?.items ?: emptyList(), PeerCatalog.searchArtists("")).sortedBy { it.name.lowercase() }
     }
     val visible = artists ?: emptyList()
     val letters = remember(artists) { ru.ponos.music.ui.library.letterIndex(visible.map { it.name }, 2, 1) }

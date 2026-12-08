@@ -396,7 +396,7 @@ object PlayerController {
         io.launch {
             try {
                 val response = ru.ponos.music.data.Sources.radio(
-                    trackId = if (seed.source == Source.YOUTUBE) null else seed.remoteId,
+                    trackId = if (seed.source == Source.YOUTUBE || seed.source == Source.PEER) null else seed.remoteId,
                     videoId = seed.videoId,
                     title = if (seed.videoId == null) seed.title else null,
                     artist = if (seed.videoId == null) seed.artist else null,

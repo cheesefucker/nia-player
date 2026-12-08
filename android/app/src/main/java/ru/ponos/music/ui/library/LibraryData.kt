@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import ru.ponos.music.App
 import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.db.LibraryBuilder
+import ru.ponos.music.data.peers.PeerCatalog
 import ru.ponos.music.player.PlayItem
 
 object History {
@@ -42,8 +43,11 @@ object History {
         if (local != null) {
             return "l$local"
         }
+        if (item.isPeer || item.isYoutube) {
+            return null
+        }
         val remote = item.albumId
-        if (remote != null && !item.isYoutube) {
+        if (remote != null) {
             return "r$remote"
         }
         return null
@@ -72,7 +76,11 @@ object LibraryData {
             val remoteEntries = remote
                 .filter { LibraryBuilder.albumMergeKey(it.artist, it.title) !in localKeys }
                 .map { AlbumEntry.fromRemote(it) }
-            (localEntries + remoteEntries).sortedByDescending { it.addedAt }
+            val coveredKeys = localKeys + remote.map { LibraryBuilder.albumMergeKey(it.artist, it.title) }.toSet()
+            val peerEntries = PeerCatalog.peerAlbums()
+                .filter { LibraryBuilder.albumMergeKey(it.artist, it.title) !in coveredKeys }
+                .map { AlbumEntry.fromPeer(it) }
+            (localEntries + remoteEntries + peerEntries).sortedByDescending { it.addedAt }
         }
     }
 

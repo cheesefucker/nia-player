@@ -27,6 +27,7 @@ data class Album(
     val mb_release_group_id: String? = null,
     val track_count: Int = 0,
     val duration: Double = 0.0,
+    val is_primary: Int = 0,
 )
 
 @Serializable
@@ -185,6 +186,7 @@ data class SyncManifest(
     val tracks: List<Track> = emptyList(),
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
+    val peer_id: String? = null,
 )
 
 @Serializable

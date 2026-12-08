@@ -271,7 +271,7 @@ fun rememberAlbumInfo(item: PlayItem): AlbumInfo? {
             try {
                 val remoteAlbum = item.albumId
                 val localAlbum = item.localAlbumId
-                if (item.source != Source.YOUTUBE && remoteAlbum != null && item.localId == null) {
+                if (item.source != Source.YOUTUBE && item.source != Source.PEER && remoteAlbum != null && item.localId == null) {
                     val album = Api.albumDetail(remoteAlbum)
                     val position = album.tracks.indexOfFirst { it.id == item.remoteId } + 1
                     AlbumInfo(album.track_count, position, album.year)
@@ -398,6 +398,21 @@ private fun albumTarget(item: PlayItem): NavTarget? {
     if (local != null) {
         return NavTarget.Album(id = local, title = item.album.orEmpty(), artist = item.artist, cover = item.cover, local = true)
     }
+    val peerUrl = item.peerUrl
+    if (item.isPeer && peerUrl != null) {
+        val remote = item.albumId
+        if (remote != null) {
+            return NavTarget.PeerAlbum(
+                id = remote,
+                title = item.album.orEmpty(),
+                artist = item.artist,
+                cover = item.cover,
+                peerUrl = peerUrl,
+                peerName = item.peerName.orEmpty(),
+            )
+        }
+        return null
+    }
     val remote = item.albumId
     if (remote != null && item.source != Source.YOUTUBE) {
         return NavTarget.Album(id = remote, title = item.album.orEmpty(), artist = item.artist, cover = item.cover)
@@ -409,6 +424,9 @@ private fun artistTarget(item: PlayItem): NavTarget? {
     val local = item.localArtistId
     if (local != null) {
         return NavTarget.Artist(id = local, name = item.artist, local = true)
+    }
+    if (item.isPeer) {
+        return null
     }
     val remote = item.artistId
     if (remote != null && item.source != Source.YOUTUBE) {
@@ -425,13 +443,15 @@ fun TrackActions(item: PlayItem, subtle: Boolean = false) {
     val background = if (subtle) Color.Transparent else TextPrimary.copy(alpha = 0.08f)
     val idle = if (subtle) TextPrimary.copy(alpha = 0.3f) else TextPrimary
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        RoundIconButton(
-            icon = "radio",
-            onClick = { PlayerController.startRadio(item) },
-            background = background,
-            enabled = !state.radioLoading,
-            tint = if (state.radioLoading) TextFaint else idle,
-        )
+        if (!item.isPeer) {
+            RoundIconButton(
+                icon = "radio",
+                onClick = { PlayerController.startRadio(item) },
+                background = background,
+                enabled = !state.radioLoading,
+                tint = if (state.radioLoading) TextFaint else idle,
+            )
+        }
         if (item.isYoutube) {
             RoundIconButton(
                 icon = if (saved) "check" else "download",
