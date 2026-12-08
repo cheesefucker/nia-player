@@ -32,8 +32,15 @@ data class PeerAlbum(
 object PeerCatalog {
     private const val manifestTtlMs = 5 * 60 * 1000L
 
+    /** Спаренные устройства, которые сейчас в сети. */
     val peers = mutableStateListOf<ServerDiscovery.FoundPeer>()
+
+    /** Найденные в сети, но не спаренные устройства. */
+    val nearby = mutableStateListOf<ServerDiscovery.FoundPeer>()
     val revision = mutableStateOf(0)
+    val searching = mutableStateOf(false)
+
+    private val errorsByPeer = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private val albumsByPeer = java.util.concurrent.ConcurrentHashMap<String, List<PeerAlbum>>()
     private val manifestsByPeer = java.util.concurrent.ConcurrentHashMap<String, SyncManifest>()
@@ -45,28 +52,88 @@ object PeerCatalog {
         .readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(45, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
+        .addInterceptor { chain ->
+            val request = chain.request()
+            val device = Pairing.deviceForUrl(request.url.toString())
+            if (device == null || request.header(Pairing.AUTH_HEADER) != null) {
+                chain.proceed(request)
+            } else {
+                chain.proceed(request.newBuilder().header(Pairing.AUTH_HEADER, Pairing.token(device)).build())
+            }
+        }
         .build()
+
+    private val probeClient = OkHttpClient.Builder()
+        .connectTimeout(2, TimeUnit.SECONDS)
+        .readTimeout(3, TimeUnit.SECONDS)
+        .callTimeout(4, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false)
+        .build()
+
+    fun errorOf(peerUrl: String): String? = errorsByPeer[peerUrl]
+
+    fun isOnline(id: String): Boolean = peers.toList().any { it.id == id }
+
+    fun peerById(id: String): ServerDiscovery.FoundPeer? = peers.toList().firstOrNull { it.id == id }
+
+    fun dropPeer(id: String) {
+        if (id.isEmpty()) {
+            return
+        }
+        val gone = peers.toList().filter { it.id == id }
+        for (peer in gone) {
+            albumsByPeer.remove(peer.url)
+            manifestsByPeer.remove(peer.url)
+            loadedAtByPeer.remove(peer.url)
+            errorsByPeer.remove(peer.url)
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            peers.removeAll { it.id == id }
+            revision.value = revision.value + 1
+        }
+    }
+
+    private fun reachable(url: String): Boolean = runCatching {
+        probeClient.newCall(Request.Builder().url("${url.trimEnd('/')}/api/pair/info").get().build()).execute().use { it.isSuccessful }
+    }.getOrDefault(false)
 
     fun peerAlbums(): List<PeerAlbum> {
         return albumsByPeer.values.flatten().sortedWith(compareBy({ it.peerName.lowercase() }, { it.artist.lowercase() }, { it.title.lowercase() }))
     }
 
     fun coverUrl(peerUrl: String, albumId: Long): String {
-        return "${peerUrl.trimEnd('/')}/api/sync/album/$albumId/cover"
+        return Pairing.sign("${peerUrl.trimEnd('/')}/api/sync/album/$albumId/cover")
     }
 
-    /** UDP-поиск пиров + кэш манифестов. Возвращает true, если набор пиров или альбомов изменился. */
+    /**
+     * UDP-поиск устройств: спаренные попадают в [peers] (их манифесты кэшируются), остальные — в [nearby].
+     * Спаренные устройства, не ответившие на широковещательный запрос, проверяются по последнему адресу.
+     * Возвращает true, если набор устройств или альбомов изменился.
+     */
     suspend fun refresh(force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+        withContext(Dispatchers.Main) { searching.value = true }
         val found = ServerDiscovery.scanUdp()
-        val current = ArrayList(peers)
-        val currentUrls = HashSet<String>()
+        val paired = ArrayList<ServerDiscovery.FoundPeer>()
+        val unpaired = ArrayList<ServerDiscovery.FoundPeer>()
         for (peer in found) {
-            currentUrls.add(peer.url)
+            if (Pairing.isPaired(peer.id)) {
+                Pairing.updateAddress(peer.id, peer.url, peer.name)
+                paired.add(peer)
+            } else {
+                unpaired.add(peer)
+            }
         }
-        var changed = peers.toList() != found
-        peers.clear()
-        peers.addAll(found)
-        for (peer in found) {
+        for (device in Pairing.devices()) {
+            if (paired.any { it.id == device.id } || device.url.isEmpty()) {
+                continue
+            }
+            if (reachable(device.url)) {
+                paired.add(ServerDiscovery.FoundPeer(device.id, device.name, device.url))
+            }
+        }
+        var changed = peers.toList() != paired || nearby.toList() != unpaired
+        val currentUrls = paired.map { it.url }.toSet()
+        for (peer in paired) {
             val loadedAt = loadedAtByPeer[peer.url] ?: 0L
             if (!force && System.currentTimeMillis() - loadedAt < manifestTtlMs) {
                 continue
@@ -83,11 +150,14 @@ object PeerCatalog {
                     albumsByPeer[peer.url] = albums
                     changed = true
                 }
+                errorsByPeer.remove(peer.url)
                 loadedAtByPeer[peer.url] = System.currentTimeMillis()
             } catch (e: Exception) {
+                errorsByPeer[peer.url] = e.message ?: e.toString()
                 albumsByPeer.remove(peer.url)
                 manifestsByPeer.remove(peer.url)
                 loadedAtByPeer.remove(peer.url)
+                changed = true
             } finally {
                 synchronized(refreshing) {
                     refreshing.remove(peer.url)
@@ -101,23 +171,38 @@ object PeerCatalog {
             loadedAtByPeer.remove(url)
             changed = true
         }
-        if (changed) {
-            revision.value = revision.value + 1
+        withContext(Dispatchers.Main) {
+            peers.clear()
+            peers.addAll(paired)
+            nearby.clear()
+            nearby.addAll(unpaired)
+            searching.value = false
+            if (changed) {
+                revision.value = revision.value + 1
+            }
         }
-        PeerSync.schedule(found)
+        PeerSync.schedule(paired)
         changed
     }
 
-    fun fetchManifest(peerUrl: String): SyncManifest {
+    private fun readManifest(peerUrl: String): String {
         val request = Request.Builder().url("${peerUrl.trimEnd('/')}/api/sync/manifest").get().build()
-        val text = client.newCall(request).execute().use { response ->
+        return client.newCall(request).execute().use { response ->
+            when (response.code) {
+                401 -> throw IllegalStateException("the device does not recognize this pairing; remove it and pair again")
+                403 -> throw IllegalStateException("the device does not allow listening to its library")
+            }
             if (!response.isSuccessful) {
                 throw IllegalStateException("HTTP ${response.code}")
             }
             response.body?.string().orEmpty()
         }
-        val manifest = Api.json.decodeFromString<SyncManifest>(text)
+    }
+
+    fun fetchManifest(peerUrl: String): SyncManifest {
+        val manifest = Api.json.decodeFromString<SyncManifest>(readManifest(peerUrl))
         manifestsByPeer[peerUrl] = manifest
+        Pairing.deviceForUrl(peerUrl)?.let { device -> manifest.permissions?.let { Pairing.setReceived(device.id, it) } }
         return manifest
     }
 
@@ -129,14 +214,10 @@ object PeerCatalog {
     fun peerByUrl(peerUrl: String): ServerDiscovery.FoundPeer? = peers.toList().firstOrNull { it.url.trimEnd('/') == peerUrl.trimEnd('/') }
 
     private fun fetchAlbums(peer: ServerDiscovery.FoundPeer): List<PeerAlbum> {
-        val request = Request.Builder().url("${peer.url.trimEnd('/')}/api/sync/manifest").get().build()
-        val text = client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IllegalStateException("HTTP ${response.code}")
-            }
-            response.body?.string().orEmpty()
-        }
-        manifestsByPeer[peer.url] = Api.json.decodeFromString<SyncManifest>(text)
+        val text = readManifest(peer.url)
+        val manifest = Api.json.decodeFromString<SyncManifest>(text)
+        manifestsByPeer[peer.url] = manifest
+        manifest.permissions?.let { Pairing.setReceived(peer.id, it) }
         val root = JSONObject(text)
         val stats = HashMap<Long, DoubleArray>()
         val tracks = root.optJSONArray("tracks") ?: org.json.JSONArray()

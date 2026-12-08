@@ -612,6 +612,8 @@ private fun RootContent() {
             QueuePanel(onClose = { App.queueOpen.value = false })
         }
 
+        ru.ponos.music.ui.screens.PairingRequestDialog()
+
         RadioToast(
             Modifier
                 .align(Alignment.BottomCenter)

@@ -5,6 +5,7 @@ mod home;
 mod menu;
 mod now;
 mod pages;
+mod pairing;
 mod queue;
 mod spectrum;
 mod updates;
@@ -224,6 +225,7 @@ pub struct PonosApp<'a> {
     last_frame: Instant,
     meter_carry: f32,
     now: now::NowState,
+    inbox: pairing::Inbox,
 }
 
 fn history_path() -> std::path::PathBuf {
@@ -279,6 +281,7 @@ impl<'a> PonosApp<'a> {
             last_frame: Instant::now(),
             meter_carry: 0.0,
             now: now::NowState::default(),
+            inbox: pairing::Inbox::new(),
             shared,
         }
     }
@@ -440,7 +443,7 @@ impl<'a> PonosApp<'a> {
                 Ok(())
             }),
             Action::PlayPeerAlbum(origin, album_id, shuffle) => self.run_player_job(ctx, move |api, player| {
-                let manifest: serde_json::Value = api.get(&format!("{}/api/sync/manifest", origin.url))?;
+                let manifest: serde_json::Value = api.get(&origin.link("/api/sync/manifest"))?;
                 let tracks = crate::api::peer_album_tracks(&manifest, album_id, &origin);
                 if tracks.is_empty() {
                     anyhow::bail!("{}", t("Нет треков"));
@@ -1204,6 +1207,14 @@ impl eframe::App for PonosApp<'_> {
             }
         }
         self.queue_panel(&ctx, &mut actions);
+        let palette = self.palette;
+        let mut inbox = std::mem::replace(&mut self.inbox, pairing::Inbox::new());
+        {
+            let mut parts = self.view_parts(time);
+            let view = &mut parts.view(&palette, &mut actions);
+            inbox.show(&ctx, view);
+        }
+        self.inbox = inbox;
         if playing && !self.spectrum.idle() {
             ctx.request_repaint_after(Duration::from_millis(16));
         } else if !self.spectrum.idle() {

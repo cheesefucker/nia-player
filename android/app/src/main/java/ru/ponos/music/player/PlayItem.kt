@@ -61,7 +61,7 @@ data class PlayItem(
         }
         val peer = peerUrl
         if (source == Source.PEER && peer != null && remoteId != null) {
-            return "${peer.trimEnd('/')}/api/sync/track/$remoteId/file"
+            return ru.ponos.music.data.peers.Pairing.sign("${peer.trimEnd('/')}/api/sync/track/$remoteId/file")
         }
         return Api.streamUrl(remoteId ?: 0L, AppSettings.streamQuality)
     }

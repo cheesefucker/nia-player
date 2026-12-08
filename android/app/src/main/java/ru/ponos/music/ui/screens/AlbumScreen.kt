@@ -148,6 +148,7 @@ private fun AlbumContent(page: AlbumPage, onReload: () -> Unit) {
                 actions = {
                     PlayActions(page.items)
                     PhoneCopyActions(page)
+                    page.localAlbumId?.let { SendToDeviceAction(it) }
                     DeleteAlbumAction(page, onReload)
                 },
             )
@@ -237,6 +238,38 @@ private fun PhoneCopyActions(page: AlbumPage) {
     val error = state?.error
     if (error != null) {
         Text(error, color = ru.ponos.music.ui.theme.Danger, fontSize = 13.sp, fontFamily = MonoFont)
+    }
+}
+
+@Composable
+private fun SendToDeviceAction(albumId: Long) {
+    ru.ponos.music.data.peers.PeerCatalog.revision.value
+    ru.ponos.music.data.peers.Pairing.revision.intValue
+    var open by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val targets = ru.ponos.music.data.peers.PeerCatalog.peers.toList().filter { ru.ponos.music.data.peers.Pairing.device(it.id)?.receives("upload") == true }
+    if (targets.isEmpty()) {
+        return
+    }
+    ru.ponos.music.ui.library.PonosButton(tr("Отправить на устройство"), "peer") { open = true }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            containerColor = ru.ponos.music.ui.theme.Elevated,
+            title = { Text(tr("Отправить на устройство"), color = TextPrimary, fontFamily = MonoFont, fontSize = 18.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (peer in targets) {
+                        ru.ponos.music.ui.library.PonosButton(peer.name, "peer", modifier = Modifier.fillMaxWidth()) {
+                            open = false
+                            ru.ponos.music.data.peers.PeerSync.pushAlbum(peer, albumId)
+                            android.widget.Toast.makeText(context, trf("Альбом отправляется на {} — прогресс на странице «Устройства».", peer.name), android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(tr("Отмена"), color = TextPrimary, fontFamily = MonoFont) } },
+        )
     }
 }
 

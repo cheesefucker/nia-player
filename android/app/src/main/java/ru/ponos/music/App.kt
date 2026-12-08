@@ -213,6 +213,7 @@ object App {
         initialized = true
         this.context = context.applicationContext
         AppSettings.init(context)
+        ru.ponos.music.data.peers.Pairing.init(context)
         Api.baseUrl = AppSettings.serverUrl
         ru.ponos.music.data.ServerStatus.start()
         db = LocalDb(context.applicationContext)

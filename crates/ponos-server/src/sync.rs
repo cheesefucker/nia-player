@@ -1,10 +1,12 @@
 use std::path::{Path as FsPath, PathBuf};
 
 use axum::Router;
-use axum::extract::{Multipart, Path, Query};
+use axum::body::Bytes;
+use axum::extract::{Extension, Multipart, Path, Query};
 use axum::http::{HeaderMap, header};
 use axum::response::Response;
 use axum::routing::{get, post};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use ponos_core::config::{device_id, settings};
@@ -15,6 +17,7 @@ use ponos_core::textfix::clean_text;
 use ponos_core::{covers, tags};
 
 use crate::error::{ApiError, ApiResult, blocking, json};
+use crate::pairing::{Caller, own_name};
 use crate::files::{attachment, serve_file};
 use crate::library::{FullQuery, rows_value, scan_status_value, stats_row};
 use crate::stream::{load_track, segment_file};
@@ -32,13 +35,16 @@ pub fn routes() -> Router {
         .route("/api/sync/upload/track", post(upload_track))
         .route("/api/sync/upload/cover", post(upload_cover))
         .route("/api/sync/delete/track/{id}", post(delete_track))
+        .route("/api/peer/upload", post(peer_upload))
+        .route("/api/peer/upload-cover", post(peer_upload_cover))
         .route("/api/sync/scan", post(start_scan))
         .route("/api/sync/status", get(status))
         .layer(axum::extract::DefaultBodyLimit::max(MAX_UPLOAD_SIZE + MAX_COVER_SIZE + 1024 * 1024))
 }
 
-async fn manifest() -> ApiResult {
-    json(|| {
+async fn manifest(caller: Option<Extension<Caller>>) -> ApiResult {
+    let permissions = caller.map(|Extension(caller)| caller.permissions()).unwrap_or_default();
+    json(move || {
         let conn = db::connect()?;
         let music_dir = settings().music_dir.to_string_lossy().into_owned();
         let mut tracks = db::query(
@@ -69,6 +75,8 @@ async fn manifest() -> ApiResult {
         Ok(json!({
             "schema": 1,
             "peer_id": device_id(),
+            "name": own_name(),
+            "permissions": permissions,
             "music_dir": music_dir,
             "generated_at": now(),
             "stats": stats_row(&conn)?,
@@ -280,53 +288,131 @@ async fn upload_track(mut multipart: Multipart) -> ApiResult {
     let Some((filename, data)) = file else {
         return Err(ApiError::new(422, "file is required"));
     };
-    json(move || {
-        let suffix = extension(&filename);
-        if !ALLOWED_AUDIO_EXTS.contains(&suffix.as_str()) {
-            let shown = if suffix.is_empty() { "неизвестный".to_string() } else { format!(".{suffix}") };
-            return Err(ApiError::bad_request(format!("формат {shown} не поддерживается")));
+    json(move || store_upload(meta, filename, data, cover)).await
+}
+
+fn store_upload(meta: UploadMeta, filename: String, data: Vec<u8>, cover: Option<(String, Vec<u8>)>) -> Result<Value, ApiError> {
+    let suffix = extension(&filename);
+    if !ALLOWED_AUDIO_EXTS.contains(&suffix.as_str()) {
+        let shown = if suffix.is_empty() { "неизвестный".to_string() } else { format!(".{suffix}") };
+        return Err(ApiError::bad_request(format!("формат {shown} не поддерживается")));
+    }
+    let stem = FsPath::new(&filename).file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
+    let base_name = if stem.is_empty() { format!("Track {}", meta.track_no.unwrap_or(1)) } else { stem };
+    let music_dir = &settings().music_dir;
+    let target_dir = if !meta.directory.trim().is_empty() {
+        music_dir.join(meta.directory.trim().trim_matches('/'))
+    } else {
+        let artist = if meta.artist.trim().is_empty() { "Unknown Artist" } else { meta.artist.trim() };
+        let album = if meta.album.trim().is_empty() { "Unknown Album" } else { meta.album.trim() };
+        music_dir.join(artist).join(album)
+    };
+    if !settings().is_inside_music(&target_dir) || target_dir.components().any(|part| matches!(part, std::path::Component::ParentDir)) {
+        return Err(ApiError::bad_request("каталог вне музыкальной библиотеки"));
+    }
+    std::fs::create_dir_all(&target_dir)?;
+    let target = unique_target(&target_dir, &format!("{base_name}.{suffix}"));
+    std::fs::write(&target, &data)?;
+    let mut cover_data: Option<Vec<u8>> = None;
+    if let Some((cover_name, bytes)) = cover {
+        let cover_ext = extension(&cover_name);
+        if ALLOWED_IMAGE_EXTS.contains(&cover_ext.as_str()) && !bytes.is_empty() {
+            let folder_cover = target_dir.join(format!("cover.{cover_ext}"));
+            if !folder_cover.exists() {
+                std::fs::write(&folder_cover, &bytes)?;
+            }
+            cover_data = Some(bytes);
         }
-        let stem = FsPath::new(&filename).file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
-        let base_name = if stem.is_empty() { format!("Track {}", meta.track_no.unwrap_or(1)) } else { stem };
-        let music_dir = &settings().music_dir;
-        let target_dir = if !meta.directory.trim().is_empty() {
-            music_dir.join(meta.directory.trim().trim_matches('/'))
-        } else {
-            let artist = if meta.artist.trim().is_empty() { "Unknown Artist" } else { meta.artist.trim() };
-            let album = if meta.album.trim().is_empty() { "Unknown Album" } else { meta.album.trim() };
-            music_dir.join(artist).join(album)
-        };
-        if !settings().is_inside_music(&target_dir) || target_dir.components().any(|part| matches!(part, std::path::Component::ParentDir)) {
+    }
+    let mut conn = db::connect()?;
+    let track_id = write_track(&conn, &target, &meta)?;
+    rebuild(&mut conn)?;
+    let result = track_response(&conn, track_id)?;
+    if let Some(bytes) = cover_data {
+        let album_id = result.get("album_id").and_then(Value::as_i64).unwrap_or(0);
+        let path = covers::cover_path(album_id);
+        if std::fs::read(&path).ok().as_deref() != Some(bytes.as_slice()) {
+            std::fs::create_dir_all(settings().covers_dir())?;
+            std::fs::write(&path, &bytes)?;
+            conn.execute("UPDATE albums SET has_cover = 1 WHERE id = ?", [album_id])?;
+        }
+    }
+    Ok(Value::Object(result))
+}
+
+#[derive(Deserialize)]
+struct PeerUploadQuery {
+    #[serde(default)]
+    filename: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    artist: String,
+    #[serde(default)]
+    album: String,
+    album_artist: Option<String>,
+    year: Option<i64>,
+    track_no: Option<i64>,
+    disc_no: Option<i64>,
+    duration: Option<f64>,
+    #[serde(default)]
+    directory: String,
+}
+
+async fn peer_upload(Query(query): Query<PeerUploadQuery>, body: Bytes) -> ApiResult {
+    if body.is_empty() {
+        return Err(ApiError::new(422, "file is required"));
+    }
+    if body.len() > MAX_UPLOAD_SIZE {
+        return Err(ApiError::bad_request("файл слишком большой"));
+    }
+    let filename = if query.filename.trim().is_empty() { "track.flac".to_string() } else { query.filename.clone() };
+    let meta = UploadMeta {
+        title: query.title,
+        artist: query.artist,
+        album: query.album,
+        album_artist: query.album_artist.filter(|text| !text.trim().is_empty()),
+        year: query.year,
+        track_no: query.track_no,
+        disc_no: query.disc_no,
+        duration: query.duration,
+        directory: query.directory,
+    };
+    json(move || store_upload(meta, filename, body.to_vec(), None)).await
+}
+
+#[derive(Deserialize)]
+struct PeerCoverQuery {
+    directory: String,
+    #[serde(default)]
+    filename: String,
+}
+
+async fn peer_upload_cover(Query(query): Query<PeerCoverQuery>, body: Bytes) -> ApiResult {
+    if body.is_empty() || body.len() > MAX_COVER_SIZE {
+        return Err(ApiError::bad_request("invalid cover"));
+    }
+    json(move || {
+        let directory = settings().music_dir.join(query.directory.trim().trim_matches('/'));
+        if !settings().is_inside_music(&directory) || directory.components().any(|part| matches!(part, std::path::Component::ParentDir)) {
             return Err(ApiError::bad_request("каталог вне музыкальной библиотеки"));
         }
-        std::fs::create_dir_all(&target_dir)?;
-        let target = unique_target(&target_dir, &format!("{base_name}.{suffix}"));
-        std::fs::write(&target, &data)?;
-        let mut cover_data: Option<Vec<u8>> = None;
-        if let Some((cover_name, bytes)) = cover {
-            let cover_ext = extension(&cover_name);
-            if ALLOWED_IMAGE_EXTS.contains(&cover_ext.as_str()) && !bytes.is_empty() {
-                let folder_cover = target_dir.join(format!("cover.{cover_ext}"));
-                if !folder_cover.exists() {
-                    std::fs::write(&folder_cover, &bytes)?;
-                }
-                cover_data = Some(bytes);
-            }
+        let suffix = extension(&query.filename);
+        let suffix = if ALLOWED_IMAGE_EXTS.contains(&suffix.as_str()) { suffix } else { "jpg".to_string() };
+        std::fs::create_dir_all(&directory)?;
+        let target = directory.join(format!("cover.{suffix}"));
+        if !target.exists() {
+            std::fs::write(&target, &body)?;
         }
-        let mut conn = db::connect()?;
-        let track_id = write_track(&conn, &target, &meta)?;
-        rebuild(&mut conn)?;
-        let result = track_response(&conn, track_id)?;
-        if let Some(bytes) = cover_data {
-            let album_id = result.get("album_id").and_then(Value::as_i64).unwrap_or(0);
-            let path = covers::cover_path(album_id);
-            if std::fs::read(&path).ok().as_deref() != Some(bytes.as_slice()) {
-                std::fs::create_dir_all(settings().covers_dir())?;
-                std::fs::write(&path, &bytes)?;
-                conn.execute("UPDATE albums SET has_cover = 1 WHERE id = ?", [album_id])?;
-            }
+        let conn = db::connect()?;
+        let prefix = format!("{}/%", directory.to_string_lossy());
+        let album_id: Option<i64> = conn.query_row("SELECT album_id FROM tracks WHERE file LIKE ? LIMIT 1", [&prefix], |row| row.get(0)).ok();
+        if let Some(album_id) = album_id {
+            std::fs::create_dir_all(settings().covers_dir())?;
+            std::fs::write(covers::cover_path(album_id), &body)?;
+            conn.execute("UPDATE albums SET has_cover = 1 WHERE id = ?", [album_id])?;
         }
-        Ok(Value::Object(result))
+        Ok(json!({"saved": true}))
     })
     .await
 }

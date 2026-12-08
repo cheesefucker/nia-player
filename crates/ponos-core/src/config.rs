@@ -15,6 +15,7 @@ pub struct Settings {
     pub slskd_api_key: String,
     pub ffmpeg: String,
     pub yt_dlp: String,
+    pub lan_open: bool,
 }
 
 static SETTINGS: OnceLock<Settings> = OnceLock::new();
@@ -59,6 +60,7 @@ impl Settings {
             slskd_api_key: text("SLSKD_API_KEY", ""),
             ffmpeg: text("FFMPEG", "ffmpeg"),
             yt_dlp: text("YT_DLP", "yt-dlp"),
+            lan_open: flag("LAN_OPEN", false),
         }
     }
 

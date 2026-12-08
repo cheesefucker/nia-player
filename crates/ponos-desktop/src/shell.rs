@@ -134,6 +134,7 @@ fn init_core(config: &DesktopConfig) {
         slskd_api_key: String::new(),
         ffmpeg: config::bundled("ffmpeg"),
         yt_dlp: config::bundled("yt-dlp"),
+        lan_open: config.lan_open,
     });
 }
 
@@ -179,6 +180,7 @@ pub fn start_backend(config: &DesktopConfig) -> Backend {
         slskd_api_key: slskd.api_key,
         ffmpeg: config::bundled("ffmpeg"),
         yt_dlp: config::bundled("yt-dlp"),
+        lan_open: config.lan_open,
     });
     if config.lan_access {
         ponos_server::spawn_responder(config.port);
@@ -214,7 +216,7 @@ pub fn start_backend(config: &DesktopConfig) -> Backend {
                     }
                 };
                 let _ = ready_tx.send(None);
-                if let Err(error) = axum::serve(listener, ponos_server::router()).await {
+                if let Err(error) = axum::serve(listener, ponos_server::router().into_make_service_with_connect_info::<SocketAddr>()).await {
                     log::error!("server: {error}");
                 }
             });

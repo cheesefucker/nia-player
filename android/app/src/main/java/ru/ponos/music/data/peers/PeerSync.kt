@@ -15,6 +15,10 @@ import ru.ponos.music.data.api.Api
 import ru.ponos.music.data.api.Track
 import ru.ponos.music.data.db.LibraryBuilder
 import ru.ponos.music.data.db.LocalDb
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -36,6 +40,7 @@ object PeerSync {
         val errors: Int = 0,
         val lastError: String? = null,
         val lastSync: Long = 0L,
+        val mode: String = "pull",
     )
 
     /** id пира → состояние последней синхронизации. */
@@ -51,6 +56,15 @@ object PeerSync {
     private val lock = Mutex()
 
     fun isEnabled(peerId: String): Boolean = peerId.isNotEmpty() && peerId in AppSettings.syncPeers
+
+    fun canDownload(peerId: String): Boolean = Pairing.device(peerId)?.receives("download") == true
+
+    fun forget(peerId: String) {
+        if (peerId in AppSettings.syncPeers) {
+            AppSettings.syncPeers = AppSettings.syncPeers - peerId
+        }
+        states.remove(peerId)
+    }
 
     fun setEnabled(peer: ServerDiscovery.FoundPeer, enabled: Boolean) {
         if (peer.id.isEmpty()) {
@@ -71,7 +85,7 @@ object PeerSync {
     /** Запускает синхронизацию со всеми найденными пирами, для которых она включена. */
     fun schedule(peers: List<ServerDiscovery.FoundPeer>) {
         for (peer in peers) {
-            if (isEnabled(peer.id) && states[peer.id]?.running != true) {
+            if (isEnabled(peer.id) && canDownload(peer.id) && states[peer.id]?.running != true) {
                 sync(peer)
             }
         }
@@ -152,6 +166,10 @@ object PeerSync {
     }
 
     private fun run(peer: ServerDiscovery.FoundPeer, albumId: Long?) {
+        if (!canDownload(peer.id)) {
+            update(peer) { it.copy(running = false, lastError = "the device did not allow downloading") }
+            return
+        }
         val manifest = try {
             PeerCatalog.fetchManifest(peer.url)
         } catch (e: Exception) {
@@ -168,7 +186,7 @@ object PeerSync {
                 !isPresent(index, track) &&
                 pulledKey(track) !in pulled
         }
-        update(peer) { it.copy(running = wanted.isNotEmpty(), done = 0, total = wanted.size, downloaded = 0, errors = 0, lastError = null) }
+        update(peer) { it.copy(running = wanted.isNotEmpty(), done = 0, total = wanted.size, downloaded = 0, errors = 0, lastError = null, mode = "pull") }
         if (wanted.isEmpty()) {
             update(peer) { it.copy(running = false, lastSync = System.currentTimeMillis()) }
             return
@@ -183,7 +201,7 @@ object PeerSync {
             val target = uniqueFile(folder, fileName(track))
             val partial = File(folder, target.name + ".part")
             try {
-                Api.downloadFile("${peer.url.trimEnd('/')}/api/sync/track/${track.id}/file", partial)
+                Api.downloadFile(Pairing.sign("${peer.url.trimEnd('/')}/api/sync/track/${track.id}/file?download=1"), partial)
                 if (!partial.renameTo(target)) {
                     partial.copyTo(target, overwrite = true)
                     partial.delete()
@@ -227,4 +245,128 @@ object PeerSync {
         }
         update(peer) { it.copy(running = false, done = wanted.size, current = "", lastSync = System.currentTimeMillis()) }
     }
+
+    private val uploadClient = okhttp3.OkHttpClient.Builder()
+        .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(10, java.util.concurrent.TimeUnit.MINUTES)
+        .writeTimeout(10, java.util.concurrent.TimeUnit.MINUTES)
+        .retryOnConnectionFailure(false)
+        .build()
+
+    /** Отправляет альбом телефона на спаренное устройство, если оно разрешило добавлять треки. */
+    fun pushAlbum(peer: ServerDiscovery.FoundPeer, albumId: Long) {
+        val key = stateKey(peer)
+        if (states[key]?.running == true) {
+            return
+        }
+        states[key] = (states[key] ?: State()).copy(running = true, done = 0, total = 0, current = "", mode = "push")
+        scope.launch {
+            lock.withLock { push(peer, albumId) }
+        }
+    }
+
+    /** Удаляет альбом пира на самом устройстве, если оно разрешило удаление. */
+    fun deleteRemoteAlbum(peer: ServerDiscovery.FoundPeer, albumId: Long) {
+        val key = stateKey(peer)
+        if (states[key]?.running == true) {
+            return
+        }
+        states[key] = (states[key] ?: State()).copy(running = true, done = 0, total = 0, current = "", mode = "delete")
+        scope.launch {
+            lock.withLock { deleteRemote(peer, albumId) }
+        }
+    }
+
+    private fun push(peer: ServerDiscovery.FoundPeer, albumId: Long) {
+        val tracks = App.db.localTracksByAlbum(albumId).filter { it.clipStart == null && File(it.path).isFile }
+        update(peer) { it.copy(running = tracks.isNotEmpty(), done = 0, total = tracks.size, downloaded = 0, errors = 0, lastError = null, mode = "push") }
+        val base = peer.url.trimEnd('/')
+        var sent = 0
+        var coverSent = false
+        for ((position, track) in tracks.withIndex()) {
+            update(peer) { it.copy(done = position, current = track.title) }
+            val artist = App.db.albumArtists(albumId).firstOrNull()?.second ?: track.artist
+            val directory = "${LocalDb.safe(artist)}/${LocalDb.safe(track.album.ifBlank { "Unknown Album" })}"
+            val file = File(track.path)
+            val url = "$base/api/peer/upload".toHttpUrl().newBuilder()
+                .addQueryParameter("filename", file.name)
+                .addQueryParameter("title", track.title)
+                .addQueryParameter("artist", track.artist)
+                .addQueryParameter("album", track.album)
+                .addQueryParameter("album_artist", artist)
+                .addQueryParameter("directory", directory)
+                .apply {
+                    track.year?.let { addQueryParameter("year", it.toString()) }
+                    track.trackNo?.let { addQueryParameter("track_no", it.toString()) }
+                    track.discNo?.let { addQueryParameter("disc_no", it.toString()) }
+                    addQueryParameter("duration", track.duration.toString())
+                }
+                .build()
+            try {
+                val request = okhttp3.Request.Builder()
+                    .url(url)
+                    .header(Pairing.AUTH_HEADER, Pairing.tokenFor(peer.id).orEmpty())
+                    .post(file.asRequestBodyCompat())
+                    .build()
+                uploadClient.newCall(request).execute().use { response ->
+                    check(response.isSuccessful) { "HTTP ${response.code}" }
+                }
+                sent++
+                val cover = track.coverPath?.let { File(it) }
+                if (!coverSent && cover != null && cover.isFile) {
+                    coverSent = true
+                    runCatching {
+                        val coverUrl = "$base/api/peer/upload-cover".toHttpUrl().newBuilder()
+                            .addQueryParameter("directory", directory)
+                            .addQueryParameter("filename", cover.name)
+                            .build()
+                        val coverRequest = okhttp3.Request.Builder()
+                            .url(coverUrl)
+                            .header(Pairing.AUTH_HEADER, Pairing.tokenFor(peer.id).orEmpty())
+                            .post(cover.asRequestBodyCompat())
+                            .build()
+                        uploadClient.newCall(coverRequest).execute().close()
+                    }
+                }
+            } catch (e: Exception) {
+                update(peer) { it.copy(errors = it.errors + 1, lastError = "${track.title}: ${e.message}") }
+            }
+            update(peer) { it.copy(downloaded = sent) }
+        }
+        update(peer) { it.copy(running = false, done = tracks.size, current = "", lastSync = System.currentTimeMillis()) }
+        scope.launch { PeerCatalog.refresh(force = true) }
+    }
+
+    private fun deleteRemote(peer: ServerDiscovery.FoundPeer, albumId: Long) {
+        val manifest = try {
+            PeerCatalog.fetchManifest(peer.url)
+        } catch (e: Exception) {
+            update(peer) { it.copy(running = false, lastError = e.message) }
+            return
+        }
+        val tracks = manifest.tracks.filter { it.album_id == albumId }
+        update(peer) { it.copy(running = tracks.isNotEmpty(), done = 0, total = tracks.size, downloaded = 0, errors = 0, lastError = null, mode = "delete") }
+        var deleted = 0
+        for ((position, track) in tracks.withIndex()) {
+            update(peer) { it.copy(done = position, current = track.title) }
+            try {
+                val request = okhttp3.Request.Builder()
+                    .url("${peer.url.trimEnd('/')}/api/sync/delete/track/${track.id}")
+                    .header(Pairing.AUTH_HEADER, Pairing.tokenFor(peer.id).orEmpty())
+                    .post(ByteArray(0).toRequestBody(null))
+                    .build()
+                uploadClient.newCall(request).execute().use { response ->
+                    check(response.isSuccessful || response.code == 404) { "HTTP ${response.code}" }
+                }
+                deleted++
+            } catch (e: Exception) {
+                update(peer) { it.copy(errors = it.errors + 1, lastError = "${track.title}: ${e.message}") }
+            }
+            update(peer) { it.copy(downloaded = deleted) }
+        }
+        update(peer) { it.copy(running = false, done = tracks.size, current = "", lastSync = System.currentTimeMillis()) }
+        scope.launch { PeerCatalog.refresh(force = true) }
+    }
+
+    private fun File.asRequestBodyCompat(): okhttp3.RequestBody = asRequestBody("application/octet-stream".toMediaType())
 }

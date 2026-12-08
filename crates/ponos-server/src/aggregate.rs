@@ -10,6 +10,7 @@ struct OriginInfo {
     peer_id: String,
     peer_name: String,
     url: String,
+    auth: String,
 }
 
 fn normalize_key(text: &str) -> String {
@@ -33,6 +34,7 @@ fn origin_json(origin: &OriginInfo) -> Value {
         "peer_id": origin.peer_id,
         "peer_name": origin.peer_name,
         "url": origin.url,
+        "auth": origin.auth,
     })
 }
 
@@ -69,6 +71,7 @@ fn peer_origin(peer: &Peer) -> OriginInfo {
         peer_id: peer.id.clone(),
         peer_name: peer.name.clone(),
         url: peer.base_url.clone(),
+        auth: peer.token(),
     }
 }
 
@@ -310,6 +313,7 @@ mod tests {
             track_count: 0,
             album_count: 0,
             last_error: None,
+            received: vec!["listen".into()],
         }
     }
 

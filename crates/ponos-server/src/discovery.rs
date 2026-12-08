@@ -6,7 +6,14 @@ pub const DISCOVERY_PORT: u16 = 8766;
 
 pub const MAGIC: &[u8] = b"PONOS-DISCOVER";
 
+static OWN_PORT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(8765);
+
+pub fn own_port() -> u16 {
+    OWN_PORT.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 pub fn spawn_responder(http_port: u16) {
+    OWN_PORT.store(http_port, std::sync::atomic::Ordering::SeqCst);
     let name = hostname::get().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let id = ponos_core::config::device_id();
     std::thread::Builder::new()

@@ -9,7 +9,7 @@ use super::home::HomePage;
 use super::widgets::{self, Button, CardOptions, GridOptions, IconState, TagKind, TrackColumns};
 use super::{Action, Collection, Route, Theme, View, menu};
 use crate::api::{
-    Album, AlbumDetails, Api, Artist, ArtistDetails, ArtistExternal, ArtistTop, Download, Edition, Fetch, MbStatus, PeerOrigin, ScanStatus, SourcesStatus, Track, YtmAlbum,
+    Album, AlbumDetails, Api, Artist, ArtistDetails, ArtistExternal, ArtistTop, Download, Edition, Fetch, MbStatus, PeerOrigin, PeersData, ScanStatus, SourcesStatus, Track, YtmAlbum,
     YtmAlbumCard, YtmArtist, YtmArtistCard, YtmSearch, encode, format_bytes, format_duration, format_long_duration, peer_album_tracks, remote_image,
 };
 use crate::config::DesktopConfig;
@@ -341,6 +341,7 @@ pub struct AlbumPage {
     confirm_delete: bool,
     data: Fetch<AlbumDetails>,
     artist: Option<Fetch<ArtistDetails>>,
+    peers: Option<Fetch<PeersData>>,
 }
 
 fn edition_label(edition: &Edition) -> String {
@@ -383,7 +384,7 @@ fn detail_cover(ui: &mut Ui, view: &mut View, url: Option<&str>, title: &str, ro
 impl AlbumPage {
     fn new(ctx: &egui::Context, api: &Api, id: i64) -> AlbumPage {
         let api = api.clone();
-        AlbumPage { id, confirm_delete: false, data: Fetch::spawn(ctx, move || api.get(&format!("/api/albums/{id}"))), artist: None }
+        AlbumPage { id, confirm_delete: false, data: Fetch::spawn(ctx, move || api.get(&format!("/api/albums/{id}"))), artist: None, peers: None }
     }
 
     fn show(&mut self, ui: &mut Ui, view: &mut View) {
@@ -474,10 +475,24 @@ impl AlbumPage {
                         if Button::new(Some("plus"), t("В очередь")).show(ui, view).clicked() {
                             view.actions.push(Action::Enqueue(details.tracks.clone()));
                         }
+                        if Button::new(Some("radio"), t("Отправить на устройство")).show(ui, view).clicked() {
+                            if self.peers.is_some() {
+                                self.peers = None;
+                            } else {
+                                let api = view.api.clone();
+                                self.peers = Some(Fetch::spawn(ui.ctx(), move || api.get("/api/peers")));
+                            }
+                        }
                         if !self.confirm_delete && Button::new(Some("trash"), t("Удалить")).show(ui, view).clicked() {
                             self.confirm_delete = true;
                         }
                     });
+                    if let Some(peers) = &self.peers {
+                        ui.add_space(14.0);
+                        if super::devices::push_targets(ui, view, peers.get().as_ref(), album.id) {
+                            self.peers = None;
+                        }
+                    }
                     if self.confirm_delete {
                         ui.add_space(14.0);
                         widgets::label(ui, t("Удалить альбом из библиотеки вместе с файлами на диске? Это нельзя отменить."), theme::mono(15.0, 500), DANGER);
@@ -521,13 +536,14 @@ pub struct PeerAlbumPage {
     pub album_id: i64,
     data: Fetch<serde_json::Value>,
     pulling: bool,
+    confirm_delete: bool,
 }
 
 impl PeerAlbumPage {
     fn new(ctx: &egui::Context, api: &Api, origin: &PeerOrigin, album_id: i64) -> PeerAlbumPage {
         let api = api.clone();
-        let url = origin.url.clone();
-        PeerAlbumPage { origin: origin.clone(), album_id, data: Fetch::spawn(ctx, move || api.get(&format!("{}/api/sync/manifest", url))), pulling: false }
+        let url = origin.link("/api/sync/manifest");
+        PeerAlbumPage { origin: origin.clone(), album_id, data: Fetch::spawn(ctx, move || api.get(&url)), pulling: false, confirm_delete: false }
     }
 
     fn show(&mut self, ui: &mut Ui, view: &mut View) {
@@ -602,7 +618,37 @@ impl PeerAlbumPage {
                                 }
                             });
                         }
+                        let can_delete = manifest
+                            .get("permissions")
+                            .and_then(|permissions| permissions.as_array())
+                            .is_some_and(|permissions| permissions.iter().any(|item| item.as_str() == Some("delete")));
+                        if can_delete && !self.confirm_delete && Button::new(Some("trash"), t("Удалить с устройства")).show(ui, view).clicked() {
+                            self.confirm_delete = true;
+                        }
                     });
+                    if self.confirm_delete {
+                        ui.add_space(14.0);
+                        widgets::label(ui, &tf("Удалить альбом с устройства {} вместе с файлами? Это нельзя отменить.", &[&self.origin.peer_name]), theme::mono(15.0, 500), DANGER);
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 10.0;
+                            if Button::new(Some("trash"), t("Да, удалить")).accent().show(ui, view).clicked() {
+                                self.confirm_delete = false;
+                                let api = view.api.clone();
+                                let path = format!("/api/peers/{}/delete?album_id={}", encode(&self.origin.peer_id), self.album_id);
+                                std::thread::spawn(move || {
+                                    if let Err(error) = api.post::<serde_json::Value>(&path, None) {
+                                        log::warn!("peer delete: {error:#}");
+                                    }
+                                });
+                                view.actions.push(Action::Toast(tf("Альбом удаляется с устройства {}", &[&self.origin.peer_name])));
+                                view.actions.push(Action::Open(Route::Peers));
+                            }
+                            if Button::new(None, t("Отмена")).show(ui, view).clicked() {
+                                self.confirm_delete = false;
+                            }
+                        });
+                    }
                 }
             });
         });

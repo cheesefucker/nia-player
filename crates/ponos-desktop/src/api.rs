@@ -14,6 +14,18 @@ pub struct PeerOrigin {
     pub peer_id: String,
     pub peer_name: String,
     pub url: String,
+    pub auth: String,
+}
+
+impl PeerOrigin {
+    pub fn link(&self, path: &str) -> String {
+        let base = format!("{}{path}", self.url.trim_end_matches('/'));
+        if self.auth.is_empty() {
+            return base;
+        }
+        let separator = if path.contains('?') { '&' } else { '?' };
+        format!("{base}{separator}pa={}", encode(&self.auth))
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -59,7 +71,7 @@ impl Track {
         }
         if self.has_cover != 0 {
             if let Some(origin) = &self.origin {
-                return Some(format!("{}/api/sync/album/{}/cover", origin.url, self.album_id));
+                return Some(origin.link(&format!("/api/sync/album/{}/cover", self.album_id)));
             }
             return cover_url(self.album_id, self.cover_v.as_deref());
         }
@@ -71,7 +83,7 @@ impl Track {
             return format!("/api/youtube/{video_id}/stream");
         }
         if let Some(origin) = &self.origin {
-            return format!("{}/api/sync/track/{}/file", origin.url, self.id);
+            return origin.link(&format!("/api/sync/track/{}/file", self.id));
         }
         format!("/api/tracks/{}/stream?quality={quality}", self.id)
     }
@@ -115,7 +127,7 @@ impl Album {
     pub fn cover(&self) -> Option<String> {
         if self.has_cover != 0 {
             if let Some(origin) = &self.origin {
-                return Some(format!("{}/api/sync/album/{}/cover", origin.url, self.id));
+                return Some(origin.link(&format!("/api/sync/album/{}/cover", self.id)));
             }
             return cover_url(self.id, self.cover_v.as_deref());
         }
@@ -177,6 +189,63 @@ pub struct PeerInfo {
     pub last_error: Option<String>,
     pub sync: bool,
     pub sync_state: PeerSyncState,
+    pub online: bool,
+    pub reachable: bool,
+    pub granted: Vec<String>,
+    pub received: Vec<String>,
+    pub paired_at: i64,
+}
+
+impl PeerInfo {
+    pub fn can(&self, permission: &str) -> bool {
+        self.received.iter().any(|item| item == permission)
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct NearbyDevice {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub pairable: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct PairingRequest {
+    pub request_id: String,
+    pub id: String,
+    pub name: String,
+    pub url: String,
+    pub code: String,
+    pub offered: Vec<String>,
+    pub expires_in: u64,
+    pub known: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct PendingPairings {
+    pub requests: Vec<PairingRequest>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct OutgoingPairing {
+    pub pairing_id: String,
+    pub id: String,
+    pub name: String,
+    pub url: String,
+    pub code: String,
+    pub state: String,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct OutgoingPairings {
+    pub pairings: Vec<OutgoingPairing>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -190,6 +259,7 @@ pub struct PeerSyncState {
     pub errors: u64,
     pub last_error: Option<String>,
     pub last_sync: u64,
+    pub mode: String,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -197,7 +267,10 @@ pub struct PeerSyncState {
 pub struct PeersData {
     pub own_id: String,
     pub own_name: String,
-    pub peers: Vec<PeerInfo>,
+    pub scanning: bool,
+    pub lan_open: bool,
+    pub devices: Vec<PeerInfo>,
+    pub nearby: Vec<NearbyDevice>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

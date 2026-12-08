@@ -188,6 +188,7 @@ data class SyncManifest(
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
     val peer_id: String? = null,
+    val permissions: List<String>? = null,
 )
 
 @Serializable

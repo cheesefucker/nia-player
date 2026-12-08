@@ -35,12 +35,15 @@ pub struct SyncState {
     pub errors: u64,
     pub last_error: Option<String>,
     pub last_sync: u64,
+    pub mode: String,
 }
 
 #[derive(Clone, PartialEq)]
 enum Job {
     Peer(String),
     Album(String, i64),
+    Push(String, i64),
+    Delete(String, i64),
 }
 
 struct Queue {
@@ -62,10 +65,52 @@ pub struct PullQuery {
     album_id: Option<i64>,
 }
 
+#[derive(Deserialize)]
+pub struct AlbumQuery {
+    album_id: i64,
+}
+
 pub fn routes() -> axum::Router {
     axum::Router::new()
         .route("/api/peers/{id}/sync", axum::routing::post(set_sync))
         .route("/api/peers/{id}/pull", axum::routing::post(pull))
+        .route("/api/peers/{id}/push", axum::routing::post(push))
+        .route("/api/peers/{id}/delete", axum::routing::post(delete_remote))
+}
+
+fn require(id: &str, permission: &str) -> Result<Peer, ApiError> {
+    let peer = peers::find(id).ok_or_else(|| ApiError::not_found("peer is offline"))?;
+    if !peer.can(permission) {
+        return Err(ApiError::new(403, format!("the device did not grant {permission}")));
+    }
+    Ok(peer)
+}
+
+async fn push(Path(id): Path<String>, Query(query): Query<AlbumQuery>) -> ApiResult {
+    json(move || {
+        require(&id, "upload")?;
+        enqueue(Job::Push(id.clone(), query.album_id));
+        Ok(json!({"queued": true}))
+    })
+    .await
+}
+
+async fn delete_remote(Path(id): Path<String>, Query(query): Query<AlbumQuery>) -> ApiResult {
+    json(move || {
+        require(&id, "delete")?;
+        enqueue(Job::Delete(id.clone(), query.album_id));
+        Ok(json!({"queued": true}))
+    })
+    .await
+}
+
+pub fn forget(peer_id: &str) {
+    let mut data = stored().lock();
+    data.peers.retain(|id| id != peer_id);
+    data.pulled.remove(peer_id);
+    save(&data);
+    drop(data);
+    states().lock().remove(peer_id);
 }
 
 async fn set_sync(Path(id): Path<String>, Query(query): Query<SyncQuery>) -> ApiResult {
@@ -81,9 +126,7 @@ async fn set_sync(Path(id): Path<String>, Query(query): Query<SyncQuery>) -> Api
 
 async fn pull(Path(id): Path<String>, Query(query): Query<PullQuery>) -> ApiResult {
     json(move || {
-        if peers::find(&id).is_none() {
-            return Err(ApiError::not_found("peer is offline"));
-        }
+        require(&id, "download")?;
         let job = match query.album_id {
             Some(album_id) => Job::Album(id.clone(), album_id),
             None => Job::Peer(id.clone()),
@@ -157,7 +200,7 @@ fn enqueue(job: Job) {
 
 pub fn schedule(online: &[Peer]) {
     for peer in online {
-        if is_enabled(&peer.id) && peer.manifest.is_some() && !state_of(&peer.id).running {
+        if is_enabled(&peer.id) && peer.can("download") && !state_of(&peer.id).running {
             enqueue(Job::Peer(peer.id.clone()));
         }
     }
@@ -175,15 +218,19 @@ fn worker() {
                 queue.signal.wait(&mut jobs);
             }
         };
-        let (peer_id, album) = match job {
-            Job::Peer(id) => (id, None),
-            Job::Album(id, album_id) => (id, Some(album_id)),
+        let peer_id = match &job {
+            Job::Peer(id) | Job::Album(id, _) | Job::Push(id, _) | Job::Delete(id, _) => id.clone(),
         };
         let Some(peer) = peers::find(&peer_id) else {
             log::info!("peer sync: {peer_id} is offline, skipped");
             continue;
         };
-        run(&peer, album);
+        match job {
+            Job::Peer(_) => run(&peer, None),
+            Job::Album(_, album_id) => run(&peer, Some(album_id)),
+            Job::Push(_, album_id) => push_album(&peer, album_id),
+            Job::Delete(_, album_id) => delete_album(&peer, album_id),
+        }
     }
 }
 
@@ -315,8 +362,8 @@ fn client() -> reqwest::blocking::Client {
         .unwrap_or_else(|_| reqwest::blocking::Client::new())
 }
 
-fn download(client: &reqwest::blocking::Client, url: &str, target: &FsPath) -> anyhow::Result<()> {
-    let mut response = client.get(url).send()?;
+fn download(client: &reqwest::blocking::Client, peer: &Peer, url: &str, target: &FsPath) -> anyhow::Result<()> {
+    let mut response = peers::authorized(client.get(url), &peer.id).send()?;
     if !response.status().is_success() {
         anyhow::bail!("HTTP {}", response.status());
     }
@@ -342,12 +389,12 @@ fn has_folder_cover(directory: &FsPath) -> bool {
     ["cover.jpg", "cover.jpeg", "cover.png", "cover.webp", "folder.jpg", "folder.png"].iter().any(|name| directory.join(name).exists())
 }
 
-fn fetch_cover(client: &reqwest::blocking::Client, base_url: &str, album_id: i64, directory: &FsPath) {
+fn fetch_cover(client: &reqwest::blocking::Client, peer: &Peer, album_id: i64, directory: &FsPath) {
     if has_folder_cover(directory) {
         return;
     }
-    let url = format!("{base_url}/api/sync/album/{album_id}/cover");
-    let bytes = match client.get(&url).send().and_then(reqwest::blocking::Response::error_for_status).and_then(|response| response.bytes()) {
+    let url = format!("{}/api/sync/album/{album_id}/cover", peer.base_url);
+    let bytes = match peers::authorized(client.get(&url), &peer.id).send().and_then(reqwest::blocking::Response::error_for_status).and_then(|response| response.bytes()) {
         Ok(bytes) => bytes,
         Err(error) => {
             log::debug!("peer sync: cover {url}: {error}");
@@ -384,7 +431,11 @@ fn rescan() {
 }
 
 fn run(peer: &Peer, album: Option<i64>) {
-    let manifest = match peers::fetch_manifest(&peer.base_url) {
+    if !peer.can("download") {
+        update_state(&peer.id, |state| state.last_error = Some("the device did not allow downloading".into()));
+        return;
+    }
+    let manifest = match peers::fetch_manifest(&peer.base_url, &peer.id) {
         Ok(manifest) => manifest,
         Err(error) => {
             update_state(&peer.id, |state| state.last_error = Some(error));
@@ -407,6 +458,7 @@ fn run(peer: &Peer, album: Option<i64>) {
         state.downloaded = 0;
         state.errors = 0;
         state.last_error = None;
+        state.mode = "pull".into();
     });
     if total == 0 {
         update_state(&peer.id, |state| state.last_sync = db::now() as u64);
@@ -426,15 +478,15 @@ fn run(peer: &Peer, album: Option<i64>) {
             continue;
         };
         let target = target_path(row);
-        let url = format!("{}/api/sync/track/{id}/file", peer.base_url);
-        match download(&client, &url, &target) {
+        let url = format!("{}/api/sync/track/{id}/file?download=1", peer.base_url);
+        match download(&client, peer, &url, &target) {
             Ok(()) => {
                 downloaded += 1;
                 remember(&peer.id, pulled_key(row));
                 let has_cover = row.get("has_cover").and_then(Value::as_i64) == Some(1);
                 if let (true, Some(directory), Some(album_id)) = (has_cover, target.parent(), row.get("album_id").and_then(Value::as_i64)) {
                     if covered.insert(directory.to_path_buf()) {
-                        fetch_cover(&client, &peer.base_url, album_id, directory);
+                        fetch_cover(&client, peer, album_id, directory);
                     }
                 }
             }
@@ -457,6 +509,170 @@ fn run(peer: &Peer, album: Option<i64>) {
     if downloaded > 0 {
         rescan();
     }
+}
+
+fn begin(peer: &Peer, mode: &str, total: u64) {
+    update_state(&peer.id, |state| {
+        state.running = total > 0;
+        state.done = 0;
+        state.total = total;
+        state.current.clear();
+        state.downloaded = 0;
+        state.errors = 0;
+        state.last_error = None;
+        state.mode = mode.into();
+    });
+}
+
+fn finish(peer: &Peer, total: u64) {
+    update_state(&peer.id, |state| {
+        state.running = false;
+        state.done = total;
+        state.current.clear();
+        state.last_sync = db::now() as u64;
+    });
+}
+
+fn fail(peer: &Peer, title: &str, error: String) {
+    log::warn!("peer sync: {title}: {error}");
+    update_state(&peer.id, |state| {
+        state.errors += 1;
+        state.last_error = Some(if title.is_empty() { error } else { format!("{title}: {error}") });
+    });
+}
+
+fn push_album(peer: &Peer, album_id: i64) {
+    let rows = match db::connect().map_err(ApiError::from).and_then(|conn| {
+        db::query(
+            &conn,
+            "SELECT t.id, t.title, t.artist, a.title AS album, a.artist_credit AS album_artist, a.year, t.track_no, t.disc_no, t.duration, t.format
+             FROM tracks t JOIN albums a ON a.id = t.album_id WHERE t.album_id = ? AND t.duplicate_of IS NULL ORDER BY t.disc_no, t.track_no",
+            [album_id],
+        )
+        .map_err(ApiError::from)
+    }) {
+        Ok(rows) => rows,
+        Err(error) => {
+            fail(peer, "", error.detail);
+            return;
+        }
+    };
+    let total = rows.len() as u64;
+    begin(peer, "push", total);
+    let client = peers::http_client(Duration::from_secs(30 * 60));
+    let mut sent = 0u64;
+    let mut cover_sent = false;
+    for (index, row) in rows.iter().enumerate() {
+        let title = text_of(row, "title");
+        update_state(&peer.id, |state| {
+            state.done = index as u64;
+            state.current = title.clone();
+        });
+        let Some(track_id) = row.get("id").and_then(Value::as_i64) else {
+            continue;
+        };
+        let source = match crate::stream::load_track(track_id).and_then(|track| {
+            if track.start.is_some() { crate::stream::segment_file(&track) } else { Ok(track.file.clone()) }
+        }) {
+            Ok(source) => source,
+            Err(error) => {
+                fail(peer, &title, error.detail);
+                continue;
+            }
+        };
+        let artist = {
+            let album_artist = text_of(row, "album_artist");
+            if album_artist.trim().is_empty() { text_of(row, "artist") } else { album_artist }
+        };
+        let directory = format!("{}/{}", safe_name(&artist), safe_name(&text_of(row, "album")));
+        let filename = source.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| format!("{}.flac", safe_name(&title)));
+        let mut query: Vec<(String, String)> = vec![
+            ("filename".into(), filename),
+            ("title".into(), title.clone()),
+            ("artist".into(), text_of(row, "artist")),
+            ("album".into(), text_of(row, "album")),
+            ("album_artist".into(), text_of(row, "album_artist")),
+            ("directory".into(), directory.clone()),
+        ];
+        for field in ["year", "track_no", "disc_no", "duration"] {
+            if let Some(number) = row.get(field).filter(|item| !item.is_null()) {
+                query.push((field.into(), number.to_string()));
+            }
+        }
+        let result = std::fs::File::open(&source).map_err(anyhow::Error::from).and_then(|file| {
+            let response = peers::authorized(client.post(format!("{}/api/peer/upload", peer.base_url)).query(&query).body(file), &peer.id).send()?;
+            if !response.status().is_success() {
+                anyhow::bail!("HTTP {}", response.status());
+            }
+            Ok(())
+        });
+        match result {
+            Ok(()) => {
+                sent += 1;
+                if !cover_sent {
+                    cover_sent = true;
+                    push_cover(&client, peer, album_id, &directory);
+                }
+            }
+            Err(error) => fail(peer, &title, format!("{error:#}")),
+        }
+        update_state(&peer.id, |state| state.downloaded = sent);
+    }
+    finish(peer, total);
+    peers::request_refresh();
+}
+
+fn push_cover(client: &reqwest::blocking::Client, peer: &Peer, album_id: i64, directory: &str) {
+    let Ok(bytes) = std::fs::read(covers::cover_path(album_id)) else {
+        return;
+    };
+    let filename = match covers::sniff_media_type(&bytes) {
+        "image/png" => "cover.png",
+        "image/webp" => "cover.webp",
+        _ => "cover.jpg",
+    };
+    let request = client.post(format!("{}/api/peer/upload-cover", peer.base_url)).query(&[("directory", directory), ("filename", filename)]).body(bytes);
+    if let Err(error) = peers::authorized(request, &peer.id).send() {
+        log::debug!("peer sync: cover upload: {error}");
+    }
+}
+
+fn delete_album(peer: &Peer, album_id: i64) {
+    let manifest = match peers::fetch_manifest(&peer.base_url, &peer.id) {
+        Ok(manifest) => manifest,
+        Err(error) => {
+            fail(peer, "", error);
+            return;
+        }
+    };
+    let rows: Vec<Map<String, Value>> = manifest
+        .get("tracks")
+        .and_then(Value::as_array)
+        .map(|tracks| tracks.iter().filter_map(|row| row.as_object().cloned()).filter(|row| row.get("album_id").and_then(Value::as_i64) == Some(album_id)).collect())
+        .unwrap_or_default();
+    let total = rows.len() as u64;
+    begin(peer, "delete", total);
+    let client = peers::http_client(Duration::from_secs(60));
+    let mut deleted = 0u64;
+    for (index, row) in rows.iter().enumerate() {
+        let title = text_of(row, "title");
+        update_state(&peer.id, |state| {
+            state.done = index as u64;
+            state.current = title.clone();
+        });
+        let Some(track_id) = row.get("id").and_then(Value::as_i64) else {
+            continue;
+        };
+        let request = client.post(format!("{}/api/sync/delete/track/{track_id}", peer.base_url));
+        match peers::authorized(request, &peer.id).send() {
+            Ok(response) if response.status().is_success() || response.status() == reqwest::StatusCode::NOT_FOUND => deleted += 1,
+            Ok(response) => fail(peer, &title, format!("HTTP {}", response.status())),
+            Err(error) => fail(peer, &title, error.to_string()),
+        }
+        update_state(&peer.id, |state| state.downloaded = deleted);
+    }
+    finish(peer, total);
+    peers::request_refresh();
 }
 
 #[cfg(test)]

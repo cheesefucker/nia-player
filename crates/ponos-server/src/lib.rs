@@ -4,6 +4,7 @@ mod downloads;
 mod error;
 mod files;
 mod library;
+mod pairing;
 mod peer_sync;
 mod peers;
 mod radio;
@@ -35,12 +36,11 @@ pub fn router() -> Router {
         .merge(downloads::routes())
         .merge(radio::routes())
         .merge(peers::routes())
-        .merge(peer_sync::routes());
+        .merge(peer_sync::routes())
+        .merge(pairing::routes());
     let settings = settings();
-    if settings.serve_frontend && settings.frontend_dir.exists() {
-        return api.fallback(spa);
-    }
-    api
+    let api = if settings.serve_frontend && settings.frontend_dir.exists() { api.fallback(spa) } else { api };
+    api.layer(axum::middleware::from_fn(pairing::guard))
 }
 
 async fn health() -> axum::Json<serde_json::Value> {
@@ -62,6 +62,6 @@ pub async fn serve(address: SocketAddr) -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(address).await?;
     peers::spawn_background();
     log::info!("ponos server listening on http://{address}");
-    axum::serve(listener, router()).await?;
+    axum::serve(listener, router().into_make_service_with_connect_info::<SocketAddr>()).await?;
     Ok(())
 }

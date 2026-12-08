@@ -115,7 +115,7 @@ async fn list_artists() -> ApiResult {
              GROUP BY ar.id ORDER BY ar.name COLLATE NOCASE",
             artist_cover()
         );
-        Ok(aggregate::artists(with_photos(db::query(&conn, &sql, [])?), peers::online_peers()))
+        Ok(aggregate::artists(with_photos(db::query(&conn, &sql, [])?), peers::listenable_peers()))
     })
     .await
 }
@@ -299,7 +299,7 @@ async fn list_albums(Query(query): Query<AlbumsQuery>) -> ApiResult {
         }
         let conn = db::connect()?;
         let sql = format!("SELECT {ALBUM_COLUMNS} FROM albums a WHERE a.is_primary = 1 ORDER BY {order} LIMIT ? OFFSET ?");
-        Ok(aggregate::albums(rows_value(db::query(&conn, &sql, [limit, query.offset.unwrap_or(0)])?), peers::online_peers()))
+        Ok(aggregate::albums(rows_value(db::query(&conn, &sql, [limit, query.offset.unwrap_or(0)])?), peers::listenable_peers()))
     })
     .await
 }
@@ -483,7 +483,7 @@ async fn search(Query(query): Query<SearchQuery>) -> ApiResult {
         }
         let local = search_library(&db::connect()?, &query.q, query.limit.unwrap_or(20).min(100))?;
         let words: Vec<String> = normalize(&[query.q.as_str()]).split_whitespace().map(str::to_string).collect();
-        Ok(aggregate::search(local, peers::online_peers(), &words))
+        Ok(aggregate::search(local, peers::listenable_peers(), &words))
     })
     .await
 }

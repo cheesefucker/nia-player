@@ -1,6 +1,8 @@
 package ru.ponos.music.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,6 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -19,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
+import ru.ponos.music.data.peers.Pairing
 import ru.ponos.music.data.peers.PeerCatalog
 import ru.ponos.music.data.peers.PeerSync
 import ru.ponos.music.ui.library.PonosButton
@@ -140,15 +144,35 @@ private fun PeerAlbumMeta(page: PeerAlbumPage) {
 }
 @Composable
 private fun PeerCopyAction(page: PeerAlbumPage) {
+    Pairing.revision.intValue
     val peer = PeerCatalog.peerByUrl(page.peerUrl) ?: return
+    val device = Pairing.device(peer.id)
     val busy = PeerSync.albumJobs[PeerSync.albumKey(page.peerUrl, page.albumId)] == true
     val state = PeerSync.states[peer.id.ifEmpty { peer.url }]
-    val label = when {
-        busy && state?.running == true -> trf("Скачиваю {} / {}", state.done, state.total)
-        busy -> tr("В очереди…")
-        else -> tr("Скачать на телефон")
-    }
-    PonosButton(label, "download", enabled = !busy) {
-        PeerSync.pullAlbum(peer, page.albumId)
+    var confirm by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (device?.receives("download") == true) {
+            val label = when {
+                busy && state?.running == true -> trf("Скачиваю {} / {}", state.done, state.total)
+                busy -> tr("В очереди…")
+                else -> tr("Скачать на телефон")
+            }
+            PonosButton(label, "download", enabled = !busy) {
+                PeerSync.pullAlbum(peer, page.albumId)
+            }
+        }
+        if (device?.receives("delete") == true) {
+            if (confirm) {
+                PonosButton(tr("Да, удалить"), "trash") {
+                    confirm = false
+                    PeerSync.deleteRemoteAlbum(peer, page.albumId)
+                    android.widget.Toast.makeText(context, trf("Альбом удаляется с устройства {}", peer.name), android.widget.Toast.LENGTH_SHORT).show()
+                    App.pop()
+                }
+            } else {
+                PonosButton(tr("Удалить с устройства"), "trash", enabled = state?.running != true) { confirm = true }
+            }
+        }
     }
 }

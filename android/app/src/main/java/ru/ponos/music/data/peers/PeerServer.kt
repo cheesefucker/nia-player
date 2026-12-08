@@ -4,10 +4,13 @@ import android.content.Context
 import ru.ponos.music.data.AppSettings
 import ru.ponos.music.data.db.LocalDb
 import ru.ponos.music.data.scan.LocalScanner
-import java.io.BufferedReader
+import ru.ponos.music.App
+import java.io.BufferedInputStream
 import java.io.File
 import java.io.OutputStream
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.URLDecoder
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.Executors
@@ -18,11 +21,9 @@ import org.json.JSONObject
 /**
  * Лёгкий HTTP-сервер для раздачи библиотеки другим пирам по локальной сети.
  *
- * Контракт совместим с десктоп-нодой (ponos-server/src/sync.rs):
- *   GET /api/health                  — {"status":"ok","music_dir":...}
- *   GET /api/sync/manifest           — JSON-манифест библиотеки
- *   GET /api/sync/track/{id}/file    — аудиофайл (поддержка Range)
- *   GET /api/sync/album/{id}/cover   — обложка альбома
+ * Контракт совместим с десктоп-нодой (ponos-server/src/sync.rs и pairing.rs): спаривание
+ * (/api/pair/...), манифест, файлы с Range, обложки, приём и удаление треков. Всё, кроме
+ * спаривания, доступно только спаренным устройствам и только в пределах выданных им прав.
  *
  * Работает на ServerSocket без внешних зависимостей.
  */
@@ -101,81 +102,293 @@ class PeerServer(private val context: Context) {
         }
     }
 
+    private class HttpRequest(
+        val method: String,
+        val path: String,
+        val query: Map<String, String>,
+        val headers: Map<String, String>,
+        val input: BufferedInputStream,
+        val remote: InetAddress,
+    ) {
+        val contentLength: Long get() = headers["content-length"]?.toLongOrNull() ?: 0L
+
+        fun readBody(limit: Long): ByteArray {
+            val length = contentLength
+            require(length in 0..limit) { "body too large" }
+            val body = ByteArray(length.toInt())
+            var offset = 0
+            while (offset < body.size) {
+                val read = input.read(body, offset, body.size - offset)
+                if (read <= 0) {
+                    break
+                }
+                offset += read
+            }
+            return body
+        }
+    }
+
+    private fun parseQuery(raw: String): Map<String, String> {
+        if (raw.isEmpty()) {
+            return emptyMap()
+        }
+        val result = HashMap<String, String>()
+        for (pair in raw.split('&')) {
+            val key = URLDecoder.decode(pair.substringBefore('='), "UTF-8")
+            val text = if (pair.contains('=')) URLDecoder.decode(pair.substringAfter('='), "UTF-8") else ""
+            result[key] = text
+        }
+        return result
+    }
+
     private fun handleClient(client: Socket) {
         try {
             client.use { sock ->
-                val input = BufferedReader(sock.inputStream.reader(Charsets.ISO_8859_1))
+                val input = BufferedInputStream(sock.inputStream, 65536)
                 val requestLine = readLine(input) ?: return
                 val parts = requestLine.split(" ")
                 if (parts.size < 2) {
                     return
                 }
-
-                val method = parts[0]
-                val rawPath = parts[1]
-                val path = rawPath.substringBefore("?")
-
-                var rangeHeader: String? = null
+                val headers = HashMap<String, String>()
                 while (true) {
                     val line = readLine(input) ?: break
                     if (line.isEmpty()) {
                         break
                     }
-                    if (line.lowercase().startsWith("range:")) {
-                        rangeHeader = line.substringAfter(":").trim()
+                    val colon = line.indexOf(':')
+                    if (colon > 0) {
+                        headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
                     }
                 }
-
-                if (method != "GET" && method != "HEAD") {
-                    sendSimple(sock.getOutputStream(), 405, "Method Not Allowed")
-                    return
-                }
-
-                when {
-                    path == "/api/health" -> handleHealth(sock)
-                    path == "/api/sync/manifest" -> handleManifest(sock)
-                    path.startsWith("/api/sync/track/") && path.endsWith("/file") -> {
-                        val id = path.removePrefix("/api/sync/track/").removeSuffix("/file").toLongOrNull()
-                        if (id != null) {
-                            handleTrackFile(sock, id, rangeHeader, method == "HEAD")
-                        } else {
-                            sendSimple(sock.getOutputStream(), 404, "Not Found")
-                        }
-                    }
-                    path.startsWith("/api/sync/album/") && path.endsWith("/cover") -> {
-                        val id = path.removePrefix("/api/sync/album/").removeSuffix("/cover").toLongOrNull()
-                        if (id != null) {
-                            handleAlbumCover(sock, id)
-                        } else {
-                            sendSimple(sock.getOutputStream(), 404, "Not Found")
-                        }
-                    }
-                    else -> sendSimple(sock.getOutputStream(), 404, "Not Found")
-                }
+                val request = HttpRequest(
+                    method = parts[0],
+                    path = parts[1].substringBefore("?"),
+                    query = parseQuery(parts[1].substringAfter("?", "")),
+                    headers = headers,
+                    input = input,
+                    remote = sock.inetAddress,
+                )
+                route(sock, request)
             }
         } catch (_: Exception) {
         }
     }
 
-    private fun readLine(reader: BufferedReader): String? {
-        val line = reader.readLine() ?: return null
-        return line.trimEnd('\r')
+    private fun requiredPermission(request: HttpRequest): String? {
+        val path = request.path
+        val get = request.method == "GET" || request.method == "HEAD"
+        val post = request.method == "POST"
+        return when {
+            get && path == "/api/sync/manifest" -> "listen"
+            get && path.startsWith("/api/sync/album/") && path.endsWith("/cover") -> "listen"
+            get && path.startsWith("/api/sync/track/") && path.endsWith("/file") -> if (request.query["download"] == "1") "download" else "listen"
+            post && path == "/api/pair/remove" -> ""
+            post && path.startsWith("/api/peer/upload") -> "upload"
+            post && path.startsWith("/api/sync/delete/track/") -> "delete"
+            else -> null
+        }
+    }
+
+    private fun route(sock: Socket, request: HttpRequest) {
+        val out = sock.getOutputStream()
+        val path = request.path
+        when {
+            path == "/api/health" -> return handleHealth(sock)
+            path == "/api/pair/info" && request.method == "GET" -> {
+                val body = JSONObject().put("id", AppSettings.deviceId).put("name", Pairing.ownName()).put("protocol", 1)
+                return sendJson(out, 200, body.toString())
+            }
+            path == "/api/pair/request" && request.method == "POST" -> {
+                val result = runCatching {
+                    val host = request.remote.hostAddress?.substringBefore('%').orEmpty()
+                    Pairing.handleRequest(JSONObject(String(request.readBody(64 * 1024), Charsets.UTF_8)), if (host.contains(':')) "[$host]" else host)
+                }
+                return result.fold(
+                    { sendJson(out, 200, it.toString()) },
+                    { sendJson(out, 400, JSONObject().put("detail", it.message ?: "bad request").toString()) },
+                )
+            }
+            path.startsWith("/api/pair/request/") && request.method == "GET" -> {
+                return sendJson(out, 200, Pairing.requestStatus(path.removePrefix("/api/pair/request/")).toString())
+            }
+        }
+        val local = request.remote.isLoopbackAddress
+        var caller: Pairing.Device? = null
+        if (!local) {
+            val token = request.headers[Pairing.AUTH_HEADER.lowercase()] ?: request.query["pa"]
+            val device = token?.let { Pairing.verify(it) }
+            if (device == null) {
+                return sendJson(out, 401, JSONObject().put("detail", "pairing required").toString())
+            }
+            val permission = requiredPermission(request)
+                ?: return sendJson(out, 403, JSONObject().put("detail", "not available to paired devices").toString())
+            if (permission.isNotEmpty() && !device.grants(permission)) {
+                return sendJson(out, 403, JSONObject().put("detail", "permission $permission is not granted").toString())
+            }
+            caller = device
+        }
+        when {
+            path == "/api/sync/manifest" -> sendJson(out, 200, buildManifest(caller))
+            path.startsWith("/api/sync/track/") && path.endsWith("/file") -> {
+                val id = path.removePrefix("/api/sync/track/").removeSuffix("/file").toLongOrNull()
+                if (id != null) {
+                    handleTrackFile(sock, id, request.headers["range"], request.method == "HEAD")
+                } else {
+                    sendSimple(out, 404, "Not Found")
+                }
+            }
+            path.startsWith("/api/sync/album/") && path.endsWith("/cover") -> {
+                val id = path.removePrefix("/api/sync/album/").removeSuffix("/cover").toLongOrNull()
+                if (id != null) {
+                    handleAlbumCover(sock, id)
+                } else {
+                    sendSimple(out, 404, "Not Found")
+                }
+            }
+            path == "/api/pair/remove" && request.method == "POST" -> {
+                caller?.let { Pairing.forget(it.id) }
+                PeerCatalog.dropPeer(caller?.id.orEmpty())
+                sendJson(out, 200, JSONObject().put("removed", true).toString())
+            }
+            path == "/api/peer/upload" && request.method == "POST" -> handleUpload(out, request)
+            path == "/api/peer/upload-cover" && request.method == "POST" -> handleUploadCover(out, request)
+            path.startsWith("/api/sync/delete/track/") && request.method == "POST" -> {
+                val id = path.removePrefix("/api/sync/delete/track/").toLongOrNull()
+                if (id == null || db.trackPath(id) == null) {
+                    sendJson(out, 404, JSONObject().put("detail", "track not found").toString())
+                } else {
+                    db.deleteTrack(id)
+                    db.rebuildLibrary()
+                    App.libraryTick.value++
+                    sendJson(out, 200, JSONObject().put("deleted", true).toString())
+                }
+            }
+            else -> sendSimple(out, 404, "Not Found")
+        }
+    }
+
+    private fun uploadFolder(directory: String, artist: String, album: String): File {
+        val root = File(context.filesDir, "library/peers")
+        val parts = directory.split('/', '\\').map { it.trim() }.filter { it.isNotEmpty() && it != "." && it != ".." }
+        val relative = if (parts.isNotEmpty()) parts.joinToString("/") { LocalDb.safe(it) } else "${LocalDb.safe(artist.ifBlank { "Unknown Artist" })}/${LocalDb.safe(album.ifBlank { "Unknown Album" })}"
+        return File(root, relative)
+    }
+
+    private fun handleUpload(out: OutputStream, request: HttpRequest) {
+        val query = request.query
+        val filename = File(query["filename"].orEmpty().ifBlank { "track.flac" }).name
+        val extension = filename.substringAfterLast('.', "").lowercase()
+        if (extension !in setOf("mp3", "flac", "ogg", "opus", "m4a", "aac", "wav", "wv", "ape", "aiff")) {
+            return sendJson(out, 400, JSONObject().put("detail", "unsupported format").toString())
+        }
+        val length = request.contentLength
+        if (length <= 0 || length > 1024L * 1024 * 1024) {
+            return sendJson(out, 400, JSONObject().put("detail", "invalid size").toString())
+        }
+        val folder = uploadFolder(query["directory"].orEmpty(), query["album_artist"].orEmpty().ifBlank { query["artist"].orEmpty() }, query["album"].orEmpty())
+        folder.mkdirs()
+        var target = File(folder, LocalDb.safe(filename.substringBeforeLast('.')).take(120) + ".$extension")
+        var counter = 2
+        while (target.exists()) {
+            target = File(folder, LocalDb.safe(filename.substringBeforeLast('.')).take(120) + " ($counter).$extension")
+            counter++
+        }
+        val partial = File(folder, target.name + ".part")
+        try {
+            partial.outputStream().use { output ->
+                val buffer = ByteArray(65536)
+                var remaining = length
+                while (remaining > 0) {
+                    val read = request.input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                    if (read <= 0) {
+                        break
+                    }
+                    output.write(buffer, 0, read)
+                    remaining -= read
+                }
+                check(remaining == 0L) { "upload interrupted" }
+            }
+            if (!partial.renameTo(target)) {
+                partial.copyTo(target, overwrite = true)
+                partial.delete()
+            }
+        } catch (e: Exception) {
+            partial.delete()
+            return sendJson(out, 400, JSONObject().put("detail", e.message ?: "upload failed").toString())
+        }
+        val id = db.addPeerTrack(
+            LocalDb.PeerTrackRecord(
+                title = query["title"].orEmpty().ifBlank { filename.substringBeforeLast('.') },
+                artist = query["artist"].orEmpty(),
+                album = query["album"].orEmpty(),
+                albumArtist = query["album_artist"]?.takeIf { it.isNotBlank() },
+                year = query["year"]?.toIntOrNull(),
+                trackNo = query["track_no"]?.toIntOrNull(),
+                discNo = query["disc_no"]?.toIntOrNull(),
+                duration = query["duration"]?.toDoubleOrNull() ?: 0.0,
+                format = extension,
+                bitrate = null,
+                sampleRate = null,
+                bitDepth = null,
+                path = target.absolutePath,
+                size = target.length(),
+            ),
+        )
+        db.rebuildLibrary()
+        PeerSync.changed.intValue++
+        App.libraryTick.value++
+        sendJson(out, 200, JSONObject().put("id", id).put("saved", true).toString())
+    }
+
+    private fun handleUploadCover(out: OutputStream, request: HttpRequest) {
+        val bytes = try {
+            request.readBody(24L * 1024 * 1024)
+        } catch (e: Exception) {
+            return sendJson(out, 400, JSONObject().put("detail", e.message ?: "invalid cover").toString())
+        }
+        if (bytes.isEmpty()) {
+            return sendJson(out, 400, JSONObject().put("detail", "invalid cover").toString())
+        }
+        val folder = uploadFolder(request.query["directory"].orEmpty(), "", "")
+        folder.mkdirs()
+        val extension = request.query["filename"].orEmpty().substringAfterLast('.', "jpg").lowercase().takeIf { it in setOf("jpg", "jpeg", "png", "webp") } ?: "jpg"
+        val cover = File(folder, "cover.$extension")
+        if (!cover.exists()) {
+            cover.writeBytes(bytes)
+            db.rebuildLibrary()
+            App.libraryTick.value++
+        }
+        sendJson(out, 200, JSONObject().put("saved", true).toString())
+    }
+
+    private fun readLine(input: BufferedInputStream): String? {
+        val bytes = java.io.ByteArrayOutputStream()
+        while (true) {
+            val next = input.read()
+            if (next < 0) {
+                return if (bytes.size() == 0) null else bytes.toString("ISO-8859-1")
+            }
+            if (next == '\n'.code) {
+                return bytes.toString("ISO-8859-1").trimEnd('\r')
+            }
+            if (bytes.size() > 16384) {
+                return null
+            }
+            bytes.write(next)
+        }
     }
 
     private fun handleHealth(sock: Socket) {
-        val musicDir = LocalScanner.defaultMusicDir.absolutePath
         val body = JSONObject().apply {
+            put("ok", true)
             put("status", "ok")
-            put("music_dir", musicDir)
+            put("pairing", 1)
         }.toString()
         sendJson(sock.getOutputStream(), 200, body)
     }
 
-    private fun handleManifest(sock: Socket) {
-        sendJson(sock.getOutputStream(), 200, buildManifest())
-    }
-
-    private fun buildManifest(): String {
+    private fun buildManifest(caller: Pairing.Device?): String {
         val musicDir = LocalScanner.defaultMusicDir.absolutePath
 
         val artistsArray = JSONArray()
@@ -287,6 +500,8 @@ class PeerServer(private val context: Context) {
         return JSONObject().apply {
             put("schema", 1)
             put("peer_id", AppSettings.deviceId)
+            put("name", Pairing.ownName())
+            put("permissions", JSONArray(caller?.granted ?: Pairing.PERMISSIONS))
             put("music_dir", musicDir)
             put("generated_at", System.currentTimeMillis() / 1000.0)
             put("stats", statsRow)
@@ -445,6 +660,9 @@ class PeerServer(private val context: Context) {
         return when (status) {
             200 -> "OK"
             206 -> "Partial Content"
+            400 -> "Bad Request"
+            401 -> "Unauthorized"
+            403 -> "Forbidden"
             404 -> "Not Found"
             405 -> "Method Not Allowed"
             410 -> "Gone"
