@@ -58,6 +58,7 @@ data class Track(
     val cue: Boolean? = null,
     val cue_start: Double? = null,
     val cue_end: Double? = null,
+    val clip: Boolean? = null,
     val rel_path: String? = null,
     val mtime: Double? = null,
     val size: Long? = null,

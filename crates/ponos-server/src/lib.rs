@@ -4,6 +4,7 @@ mod downloads;
 mod error;
 mod files;
 mod library;
+mod peer_sync;
 mod peers;
 mod radio;
 mod stream;
@@ -33,7 +34,8 @@ pub fn router() -> Router {
         .merge(sync::routes())
         .merge(downloads::routes())
         .merge(radio::routes())
-        .merge(peers::routes());
+        .merge(peers::routes())
+        .merge(peer_sync::routes());
     let settings = settings();
     if settings.serve_frontend && settings.frontend_dir.exists() {
         return api.fallback(spa);

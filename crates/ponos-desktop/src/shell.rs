@@ -156,10 +156,6 @@ pub fn start_backend(config: &DesktopConfig) -> Backend {
             return Backend { base: local, embedded: false, notice: Some(notice) };
         }
     };
-    if config.lan_access {
-        ponos_server::spawn_responder(config.port);
-        ponos_server::spawn_background();
-    }
     let data = config::data_dir();
     let _ = std::fs::create_dir_all(&data);
     let downloads = PathBuf::from(&config.downloads_dir);
@@ -184,6 +180,10 @@ pub fn start_backend(config: &DesktopConfig) -> Backend {
         ffmpeg: config::bundled("ffmpeg"),
         yt_dlp: config::bundled("yt-dlp"),
     });
+    if config.lan_access {
+        ponos_server::spawn_responder(config.port);
+        ponos_server::spawn_background();
+    }
     let slskd_port = config.slskd_port;
     let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Option<String>>();
     std::thread::Builder::new()

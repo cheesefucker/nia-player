@@ -509,6 +509,71 @@ class LocalDb(context: Context) :
         }
     }
 
+    class PeerTrackRecord(
+        val title: String,
+        val artist: String,
+        val album: String,
+        val albumArtist: String?,
+        val year: Int?,
+        val trackNo: Int?,
+        val discNo: Int?,
+        val duration: Double,
+        val format: String?,
+        val bitrate: Int?,
+        val sampleRate: Int?,
+        val bitDepth: Int?,
+        val path: String,
+        val size: Long,
+    )
+
+    /** Трек, скачанный с другого устройства сети: файл в каталоге приложения, ключ — путь. */
+    fun addPeerTrack(record: PeerTrackRecord): Long {
+        val values = ContentValues().apply {
+            put("title", record.title)
+            put("artist", record.artist)
+            put("album", record.album)
+            if (record.albumArtist != null) put("album_artist", record.albumArtist) else putNull("album_artist")
+            if (record.year != null) put("year", record.year) else putNull("year")
+            if (record.trackNo != null) put("track_no", record.trackNo) else putNull("track_no")
+            if (record.discNo != null) put("disc_no", record.discNo) else putNull("disc_no")
+            put("duration", record.duration)
+            put("format", record.format)
+            if (record.bitrate != null) put("bitrate", record.bitrate) else putNull("bitrate")
+            if (record.sampleRate != null) put("sample_rate", record.sampleRate) else putNull("sample_rate")
+            if (record.bitDepth != null) put("bit_depth", record.bitDepth) else putNull("bit_depth")
+            putNull("album_key")
+            putNull("album_id")
+            putNull("duplicate_of")
+            put("path", record.path)
+            put("album_dir", File(record.path).parent)
+            put("size", record.size)
+            put("mtime", File(record.path).lastModified())
+            put("added_at", System.currentTimeMillis())
+            putNull("cover_path")
+            put("is_local", 0)
+            putNull("remote_id")
+            put("pushed", 1)
+        }
+        val db = writableDatabase
+        val args = arrayOf(record.path)
+        if (db.update("tracks", values, "path = ?", args) == 0) {
+            return db.insert("tracks", null, values)
+        }
+        return db.rawQuery("SELECT id FROM tracks WHERE path = ?", args).use { if (it.moveToFirst()) it.getLong(0) else 0L }
+    }
+
+    /** Ключи (artist, album, title) → длительности всех треков на телефоне, для сравнения с каталогом пира. */
+    fun trackPresence(): Map<String, List<Double>> {
+        val index = HashMap<String, MutableList<Double>>()
+        rawQuery("SELECT artist, album, title, duration FROM tracks WHERE path IS NOT NULL").use { c ->
+            while (c.moveToNext()) {
+                val key = LibraryBuilder.normalize(c.getString(0) ?: "") + "|" + LibraryBuilder.normalize(c.getString(1) ?: "") + "|" + LibraryBuilder.normalize(c.getString(2) ?: "")
+                index.getOrPut(key) { ArrayList() }.add(c.getDouble(3))
+            }
+        }
+        return index
+    }
+
     fun deleteTrack(localTrackId: Long) {
         val db = writableDatabase
         val args = arrayOf(localTrackId.toString())

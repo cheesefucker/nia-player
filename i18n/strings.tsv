@@ -530,3 +530,20 @@ ponos установлен пакетом или собран из исходн�
 Устройства		Devices	Dispositivos	Түзмөктөр
 Других устройств в сети не найдено. Установите Ponos Music на другом устройстве в этой сети.		No other devices found on the network. Install Ponos Music on another device in this network.	No se encontraron otros dispositivos en la red. Instala Ponos Music en otro dispositivo de esta red.	Тармакта башка түзмөктөр табылган жок. Бул тармактагы башка түзмөккө Ponos Music орнотуңуз.
 В сети		Online	En línea	Онлайн
+Синхронизация скачивает на этот компьютер треки, которых здесь нет. Удалённые у себя треки повторно не скачиваются.		Sync downloads to this computer the tracks it doesn't have yet. Tracks you delete here are not downloaded again.	La sincronización descarga en este ordenador las canciones que aún no tiene. Las canciones que elimines aquí no se vuelven a descargar.	Шайкештирүү бул компьютерге азырынча жок тректерди жүктөйт. Бул жерден өчүрүлгөн тректер кайра жүктөлбөйт.
+Синхронизация: {} из {}		Syncing: {} of {}	Sincronizando: {} de {}	Шайкештирүү: {} / {}
+Синхронизировано		Synced	Sincronizado	Шайкештирилди
+Скачивается…		Downloading…	Descargando…	Жүктөлүүдө…
+Скачать на этот компьютер		Download to this computer	Descargar en este ordenador	Бул компьютерге жүктөө
+YouTube: {}		YouTube: {}	YouTube: {}	YouTube: {}
+Сервер, устройства, качество, внешний вид, Soulseek		Server, devices, quality, appearance, Soulseek	Servidor, dispositivos, calidad, apariencia, Soulseek	Сервер, түзмөктөр, сапат, көрүнүш, Soulseek
+С устройства «{}»		From “{}”	Desde «{}»	«{}» түзмөгүнөн
+Устройства в локальной сети, которые раздают свою библиотеку. Треки чужих альбомов играют прямо с них.		Devices on the local network that share their library. Their tracks play directly from them.	Dispositivos de la red local que comparten su biblioteca. Sus canciones se reproducen directamente desde ellos.	Жергиликтүү тармактагы китепканасын бөлүшкөн түзмөктөр. Алардын тректери түз ошолордон ойнотулат.
+Раздавать библиотеку этого телефона		Share this phone's library	Compartir la biblioteca de este teléfono	Бул телефондун китепканасын бөлүшүү
+Другие устройства в сети увидят альбомы телефона и будут играть их напрямую.		Other devices on the network will see the phone's albums and play them directly.	Otros dispositivos de la red verán los álbumes del teléfono y los reproducirán directamente.	Тармактагы башка түзмөктөр телефондун альбомдорун көрүп, түз ойното алышат.
+Найти устройства		Find devices	Buscar dispositivos	Түзмөктөрдү табуу
+Устройств не найдено. Проверь, что устройства в той же сети и раздают библиотеку: {}		No devices found. Make sure they are on the same network and share their library: {}	No se encontraron dispositivos. Comprueba que estén en la misma red y compartan su biblioteca: {}	Түзмөктөр табылган жок. Алар ошол эле тармакта экенин жана китепканасын бөлүшөрүн текшериңиз: {}
+Найдено устройство:		Device found:	Dispositivo encontrado:	Түзмөк табылды:
+Найдено устройств: {}		Devices found: {}	Dispositivos encontrados: {}	Табылган түзмөктөр: {}
+Синхронизация скачивает на телефон треки устройства, которых здесь нет. Удалённые на телефоне треки повторно не скачиваются.		Sync downloads to the phone the device's tracks it doesn't have yet. Tracks you delete on the phone are not downloaded again.	La sincronización descarga en el teléfono las canciones del dispositivo que aún no tiene. Las canciones que elimines en el teléfono no se vuelven a descargar.	Шайкештирүү телефонго азырынча жок тректерди жүктөйт. Телефондон өчүрүлгөн тректер кайра жүктөлбөйт.
+Без имени		Unnamed	Sin nombre	Аты жок

@@ -122,9 +122,9 @@ object ServerDiscovery {
                         continue
                     }
                     val url = "http://$host:$port"
-                    val key = if (id.isNotEmpty()) id else url
+                    val key = id.ifEmpty { url }
                     if (!found.containsKey(key)) {
-                        found[key] = FoundPeer(id, answer.optString("name", ""), url)
+                        found[key] = FoundPeer(key, answer.optString("name", ""), url)
                     }
                 }
             } finally {
@@ -135,39 +135,76 @@ object ServerDiscovery {
     }
 
     private var responderThread: Thread? = null
+    private var responderSocket: DatagramSocket? = null
+    private var multicastLock: android.net.wifi.WifiManager.MulticastLock? = null
+
+    /**
+     * Без MulticastLock многие телефоны отбрасывают входящие broadcast-пакеты Wi-Fi,
+     * и другие устройства не находят телефон.
+     */
+    fun acquireMulticast(context: android.content.Context) {
+        if (multicastLock?.isHeld == true) {
+            return
+        }
+        val wifi = context.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as? android.net.wifi.WifiManager ?: return
+        multicastLock = runCatching {
+            wifi.createMulticastLock("ponos-discovery").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }.onFailure { android.util.Log.w("ponos-discovery", "multicast lock failed: $it") }.getOrNull()
+    }
+
+    fun releaseMulticast() {
+        runCatching { multicastLock?.release() }
+        multicastLock = null
+    }
 
     /** Резпондер discovery: отвечает на MAGIC своим id, именем устройства и HTTP-портом. */
+    @Synchronized
     fun startResponder(httpPort: Int) {
         if (responderThread != null) {
             return
         }
+        val socket = runCatching {
+            DatagramSocket(null).apply {
+                reuseAddress = true
+                bind(java.net.InetSocketAddress(DISCOVERY_PORT))
+            }
+        }.onFailure { android.util.Log.w("ponos-discovery", "responder bind failed: $it") }.getOrNull() ?: return
+        responderSocket = socket
         val thread = Thread({
+            val name = Build.MODEL ?: "android"
+            val answer = JSONObject()
+                .put("id", AppSettings.deviceId)
+                .put("name", name)
+                .put("port", httpPort)
+                .toString()
+                .toByteArray()
+            val buffer = ByteArray(64)
             runCatching {
-                val socket = DatagramSocket(DISCOVERY_PORT)
-                val name = Build.MODEL ?: "android"
-                val answer = JSONObject()
-                    .put("id", AppSettings.deviceId)
-                    .put("name", name)
-                    .put("port", httpPort)
-                    .toString()
-                    .toByteArray()
-                val buffer = ByteArray(64)
-                while (!Thread.currentThread().isInterrupted) {
+                while (!socket.isClosed) {
                     val packet = DatagramPacket(buffer, buffer.size)
                     socket.receive(packet)
                     if (String(packet.data, 0, packet.length) == MAGIC) {
                         socket.send(DatagramPacket(answer, answer.size, packet.address, packet.port))
                     }
                 }
-            }.onFailure { android.util.Log.w("ponos-discovery", "responder failed: $it") }
+            }.onFailure {
+                if (!socket.isClosed) {
+                    android.util.Log.w("ponos-discovery", "responder failed: $it")
+                }
+            }
         }, "ponos-discovery")
         thread.isDaemon = true
         responderThread = thread
         thread.start()
     }
 
+    @Synchronized
     fun stopResponder() {
-        responderThread?.interrupt()
+        runCatching { responderSocket?.close() }
+        responderSocket = null
         responderThread = null
     }
 }

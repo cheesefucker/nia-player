@@ -126,7 +126,7 @@ class PeerServer(private val context: Context) {
                     }
                 }
 
-                if (method != "GET") {
+                if (method != "GET" && method != "HEAD") {
                     sendSimple(sock.getOutputStream(), 405, "Method Not Allowed")
                     return
                 }
@@ -137,7 +137,7 @@ class PeerServer(private val context: Context) {
                     path.startsWith("/api/sync/track/") && path.endsWith("/file") -> {
                         val id = path.removePrefix("/api/sync/track/").removeSuffix("/file").toLongOrNull()
                         if (id != null) {
-                            handleTrackFile(sock, id, rangeHeader)
+                            handleTrackFile(sock, id, rangeHeader, method == "HEAD")
                         } else {
                             sendSimple(sock.getOutputStream(), 404, "Not Found")
                         }
@@ -254,7 +254,8 @@ class PeerServer(private val context: Context) {
                         put("album_id", if (c.isNull(16)) JSONObject.NULL else c.getLong(16))
                         put("has_cover", if (c.getInt(17) == 1) 1 else 0)
                         put("cover_v", if (c.isNull(18)) JSONObject.NULL else c.getString(18))
-                        put("cue", !c.isNull(19))
+                        put("cue", false)
+                        put("clip", !c.isNull(19))
                         put("rel_path", relative ?: JSONObject.NULL)
                     }
                 )
@@ -295,7 +296,7 @@ class PeerServer(private val context: Context) {
         }.toString()
     }
 
-    private fun handleTrackFile(sock: Socket, trackId: Long, rangeHeader: String?) {
+    private fun handleTrackFile(sock: Socket, trackId: Long, rangeHeader: String?, headOnly: Boolean) {
         val path = db.rawQuery(
             "SELECT path FROM tracks WHERE id = ?", arrayOf(trackId.toString())
         ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
@@ -345,13 +346,17 @@ class PeerServer(private val context: Context) {
             val length = end - start + 1
             val out = sock.getOutputStream()
             writeHeaders(out, 206, length, contentType, "bytes $start-$end/$fileSize")
-            writeRange(out, file, start, length)
+            if (!headOnly) {
+                writeRange(out, file, start, length)
+            }
             return
         }
 
         val out = sock.getOutputStream()
         writeHeaders(out, 200, fileSize, contentType, null)
-        writeRange(out, file, 0, fileSize)
+        if (!headOnly) {
+            writeRange(out, file, 0, fileSize)
+        }
     }
 
     private fun handleAlbumCover(sock: Socket, albumId: Long) {
@@ -393,8 +398,8 @@ class PeerServer(private val context: Context) {
 
     private fun writeRange(out: OutputStream, file: File, start: Long, length: Long) {
         val buffer = ByteArray(65536)
-        file.inputStream().use { input ->
-            input.skip(start)
+        java.io.RandomAccessFile(file, "r").use { input ->
+            input.seek(start)
             var remaining = length
             while (remaining > 0) {
                 val chunk = minOf(buffer.size.toLong(), remaining).toInt()

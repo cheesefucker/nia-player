@@ -174,6 +174,21 @@ pub struct PeerInfo {
     pub track_count: i64,
     pub last_seen: i64,
     pub last_error: Option<String>,
+    pub sync: bool,
+    pub sync_state: PeerSyncState,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct PeerSyncState {
+    pub running: bool,
+    pub done: u64,
+    pub total: u64,
+    pub current: String,
+    pub downloaded: u64,
+    pub errors: u64,
+    pub last_error: Option<String>,
+    pub last_sync: u64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

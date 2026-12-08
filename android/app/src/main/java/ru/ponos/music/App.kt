@@ -239,12 +239,14 @@ object App {
             return
         }
         if (peerServer.start()) {
+            ServerDiscovery.acquireMulticast(context)
             ServerDiscovery.startResponder(peerServer.port)
         }
     }
 
     fun stopPeerSharing() {
         ServerDiscovery.stopResponder()
+        ServerDiscovery.releaseMulticast()
         peerServer.stop()
     }
 

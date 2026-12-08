@@ -515,13 +515,14 @@ pub struct PeerAlbumPage {
     pub origin: PeerOrigin,
     pub album_id: i64,
     data: Fetch<serde_json::Value>,
+    pulling: bool,
 }
 
 impl PeerAlbumPage {
     fn new(ctx: &egui::Context, api: &Api, origin: &PeerOrigin, album_id: i64) -> PeerAlbumPage {
         let api = api.clone();
         let url = origin.url.clone();
-        PeerAlbumPage { origin: origin.clone(), album_id, data: Fetch::spawn(ctx, move || api.get(&format!("{}/api/sync/manifest", url))) }
+        PeerAlbumPage { origin: origin.clone(), album_id, data: Fetch::spawn(ctx, move || api.get(&format!("{}/api/sync/manifest", url))), pulling: false }
     }
 
     fn show(&mut self, ui: &mut Ui, view: &mut View) {
@@ -585,6 +586,17 @@ impl PeerAlbumPage {
                         if Button::new(Some("plus"), t("В очередь")).show(ui, view).clicked() {
                             view.actions.push(Action::Enqueue(tracks.clone()));
                         }
+                        let label = if self.pulling { t("Скачивается…") } else { t("Скачать на этот компьютер") };
+                        if Button::new(Some("download"), label).show(ui, view).clicked() && !self.pulling {
+                            self.pulling = true;
+                            let api = view.api.clone();
+                            let path = format!("/api/peers/{}/pull?album_id={}", encode(&self.origin.peer_id), self.album_id);
+                            std::thread::spawn(move || {
+                                if let Err(error) = api.post::<serde_json::Value>(&path, None) {
+                                    log::warn!("peer pull: {error:#}");
+                                }
+                            });
+                        }
                     });
                 }
             });
@@ -597,12 +609,24 @@ impl PeerAlbumPage {
 pub struct PeersPage {
     data: Fetch<PeersData>,
     refreshing: bool,
+    polled: Instant,
 }
 
 impl PeersPage {
     fn new(ctx: &egui::Context, api: &Api) -> PeersPage {
         let api = api.clone();
-        PeersPage { data: Fetch::spawn(ctx, move || api.get("/api/peers")), refreshing: false }
+        PeersPage { data: Fetch::spawn(ctx, move || api.get("/api/peers")), refreshing: false, polled: Instant::now() }
+    }
+
+    fn reload(&mut self, ctx: &egui::Context, api: &Api, delay: Duration) {
+        self.polled = Instant::now();
+        let fetch = self.data.clone();
+        let api = api.clone();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(delay);
+            fetch.reload(&ctx, move || api.get("/api/peers"));
+        });
     }
 
     fn show(&mut self, ui: &mut Ui, view: &mut View) {
@@ -630,37 +654,62 @@ impl PeersPage {
         ui.add_space(14.0 + 8.0 - ui.spacing().item_spacing.y);
         if refresh_clicked {
             self.refreshing = true;
-            let fetch = self.data.clone();
+            let starter = api.clone();
             std::thread::spawn(move || {
-                let starter = api.clone();
                 let _: Result<serde_json::Value, anyhow::Error> = starter.post("/api/peers/refresh", None);
-                std::thread::sleep(Duration::from_secs(5));
-                fetch.reload(&ctx, move || api.get("/api/peers"));
             });
+            self.reload(&ctx, &api, Duration::from_secs(4));
         }
+        let syncing = data.peers.iter().any(|peer| peer.sync_state.running);
+        let interval = if syncing { Duration::from_secs(2) } else { Duration::from_secs(15) };
+        if !self.data.is_busy() && self.polled.elapsed() >= interval {
+            self.reload(&ctx, &api, Duration::ZERO);
+        }
+        ui.ctx().request_repaint_after(interval);
         if data.peers.is_empty() {
             widgets::muted(ui, view, t("Других устройств в сети не найдено. Установите Ponos Music на другом устройстве в этой сети."));
             return;
         }
+        widgets::muted(ui, view, t("Синхронизация скачивает на этот компьютер треки, которых здесь нет. Удалённые у себя треки повторно не скачиваются."));
+        ui.add_space(8.0);
+        let mut toggled: Option<(String, bool)> = None;
         for peer in &data.peers {
             let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 64.0), Sense::hover());
             ui.add_space(-ui.spacing().item_spacing.y);
             let center_y = rect.center().y;
-            let name = widgets::elided(ui, &peer.name, theme::mono(16.0, 700), view.palette.text, rect.width() * 0.55);
+            let name = widgets::elided(ui, &peer.name, theme::mono(16.0, 700), view.palette.text, rect.width() * 0.45);
             ui.painter().galley(pos2(rect.left() + 12.0, center_y - name.size().y / 2.0 - 10.0), name, view.palette.text);
-            let url = widgets::elided(ui, &peer.base_url, theme::mono(13.0, 400), view.palette.muted(), rect.width() * 0.55);
+            let url = widgets::elided(ui, &peer.base_url, theme::mono(13.0, 400), view.palette.muted(), rect.width() * 0.45);
             ui.painter().galley(pos2(rect.left() + 12.0, center_y - url.size().y / 2.0 + 10.0), url, view.palette.muted());
-            let right = rect.right() - 12.0;
+            let switch_rect = Rect::from_min_size(pos2(rect.right() - 12.0 - 46.0, center_y - 13.0), vec2(46.0, 26.0));
+            let mut enabled = peer.sync;
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(switch_rect).id_salt(("peer-sync", &peer.id)));
+            if widgets::switch(&mut child, view, &mut enabled).changed() {
+                toggled = Some((peer.id.clone(), enabled));
+            }
+            let right = switch_rect.left() - 18.0;
             let count = tn("{} треков", peer.track_count.max(0) as u64);
-            let count_width = widgets::elided(ui, &count, theme::mono(14.0, 500), view.palette.text, 220.0);
-            ui.painter().galley(pos2(right - count_width.size().x, center_y - count_width.size().y / 2.0), count_width, view.palette.text);
-            let note = match &peer.last_error {
-                Some(error) => tm(error),
-                None => t("В сети").to_string(),
+            let count_width = widgets::elided(ui, &count, theme::mono(14.0, 500), view.palette.text, 260.0);
+            ui.painter().galley(pos2(right - count_width.size().x, center_y - count_width.size().y / 2.0 - 8.0), count_width, view.palette.text);
+            let state = &peer.sync_state;
+            let (note, note_color) = if state.running {
+                (tf("Синхронизация: {} из {}", &[&state.done, &state.total]), view.palette.accent)
+            } else if let Some(error) = state.last_error.as_ref().or(peer.last_error.as_ref()) {
+                (tm(error), DANGER)
+            } else if peer.sync && state.last_sync > 0 {
+                (t("Синхронизировано").to_string(), view.palette.muted())
+            } else {
+                (t("В сети").to_string(), view.palette.muted())
             };
-            let note_color = if peer.last_error.is_some() { DANGER } else { view.palette.muted() };
-            let note_galley = widgets::elided(ui, &note, theme::mono(12.0, 400), note_color, 220.0);
-            ui.painter().galley(pos2(right - note_galley.size().x, center_y + 12.0), note_galley, note_color);
+            let note_galley = widgets::elided(ui, &note, theme::mono(12.0, 400), note_color, 260.0);
+            ui.painter().galley(pos2(right - note_galley.size().x, center_y + 6.0), note_galley, note_color);
+        }
+        if let Some((id, enabled)) = toggled {
+            let poster = api.clone();
+            std::thread::spawn(move || {
+                let _: Result<serde_json::Value, anyhow::Error> = poster.post(&format!("/api/peers/{}/sync?enabled={enabled}", encode(&id)), None);
+            });
+            self.reload(&ctx, &api, Duration::from_millis(400));
         }
     }
 }

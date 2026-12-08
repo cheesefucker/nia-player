@@ -298,6 +298,7 @@ mod tests {
             base_url: "http://10.0.0.2:8765".to_string(),
             last_seen: 0,
             manifest: Some(Arc::new(manifest)),
+            manifest_at: 0,
             track_count: 0,
             last_error: None,
         }

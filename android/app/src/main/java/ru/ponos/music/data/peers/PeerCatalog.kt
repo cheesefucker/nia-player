@@ -35,15 +35,15 @@ object PeerCatalog {
     val peers = mutableStateListOf<ServerDiscovery.FoundPeer>()
     val revision = mutableStateOf(0)
 
-    private val albumsByPeer = HashMap<String, List<PeerAlbum>>()
-    private val manifestsByPeer = HashMap<String, SyncManifest>()
-    private val loadedAtByPeer = HashMap<String, Long>()
+    private val albumsByPeer = java.util.concurrent.ConcurrentHashMap<String, List<PeerAlbum>>()
+    private val manifestsByPeer = java.util.concurrent.ConcurrentHashMap<String, SyncManifest>()
+    private val loadedAtByPeer = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val refreshing = HashSet<String>()
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(2, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .callTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(45, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
         .build()
 
@@ -104,8 +104,24 @@ object PeerCatalog {
         if (changed) {
             revision.value = revision.value + 1
         }
+        PeerSync.schedule(found)
         changed
     }
+
+    fun fetchManifest(peerUrl: String): SyncManifest {
+        val request = Request.Builder().url("${peerUrl.trimEnd('/')}/api/sync/manifest").get().build()
+        val text = client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IllegalStateException("HTTP ${response.code}")
+            }
+            response.body?.string().orEmpty()
+        }
+        val manifest = Api.json.decodeFromString<SyncManifest>(text)
+        manifestsByPeer[peerUrl] = manifest
+        return manifest
+    }
+
+    fun peerByUrl(peerUrl: String): ServerDiscovery.FoundPeer? = peers.toList().firstOrNull { it.url.trimEnd('/') == peerUrl.trimEnd('/') }
 
     private fun fetchAlbums(peer: ServerDiscovery.FoundPeer): List<PeerAlbum> {
         val request = Request.Builder().url("${peer.url.trimEnd('/')}/api/sync/manifest").get().build()
@@ -162,21 +178,13 @@ object PeerCatalog {
 
     /** Треки альбома с пира: свежий манифест пира, отфильтрованный по album_id. */
     suspend fun albumTracks(peerUrl: String, albumId: Long): List<Track> = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url("${peerUrl.trimEnd('/')}/api/sync/manifest").get().build()
-        val text = client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IllegalStateException("HTTP ${response.code}")
-            }
-            response.body?.string().orEmpty()
-        }
-        val manifest = Api.json.decodeFromString<SyncManifest>(text)
-        manifestsByPeer[peerUrl] = manifest
+        val manifest = fetchManifest(peerUrl)
         return@withContext manifest.tracks
             .filter { it.album_id == albumId && it.duplicate_of == null }
             .sortedWith(compareBy({ it.disc_no ?: 1 }, { it.track_no ?: Int.MAX_VALUE }, { it.title.lowercase() }))
     }
 
-    /** Треки всех пиров, подходящие под запрос; дедуп по альбому, приоритет — порядок пиров. */
+    /** Треки всех пиров, подходящие под запрос; дедуп по (альбом, название, длительность), приоритет — порядок пиров. */
     fun searchTracks(query: String, limit: Int = 50): List<PeerTrack> {
         val words = LibraryBuilder.normalize(query).split(' ').filter { it.isNotEmpty() }
         val result = ArrayList<PeerTrack>()
@@ -191,7 +199,8 @@ object PeerCatalog {
                 if (!words.all { normalized.contains(it) }) {
                     continue
                 }
-                if (!seen.add(LibraryBuilder.albumMergeKey(track.artist, track.album.orEmpty()))) {
+                val duration = Math.round(track.duration ?: 0.0) / 3
+                if (!seen.add(LibraryBuilder.albumMergeKey(track.artist, track.album.orEmpty()) + "|" + LibraryBuilder.normalize(track.title) + "|" + duration)) {
                     continue
                 }
                 result.add(PeerTrack(track, peer.url, peer.name))

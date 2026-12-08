@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.sp
 import ru.ponos.music.App
 import ru.ponos.music.NavTarget
 import ru.ponos.music.data.peers.PeerCatalog
+import ru.ponos.music.data.peers.PeerSync
+import ru.ponos.music.ui.library.PonosButton
 import ru.ponos.music.player.PlayItem
 import ru.ponos.music.ui.components.ErrorView
 import ru.ponos.music.ui.components.LoadingView
@@ -47,6 +49,8 @@ private class PeerAlbumPage(
     val items: List<PlayItem>,
     val duration: Double,
     val peerName: String,
+    val peerUrl: String,
+    val albumId: Long,
 )
 
 @Composable
@@ -66,6 +70,8 @@ fun PeerAlbumScreen(target: NavTarget.PeerAlbum) {
                 items = tracks.map { PlayItem.fromPeer(it, target.peerUrl, target.peerName, target.cover) },
                 duration = tracks.sumOf { it.duration ?: 0.0 },
                 peerName = target.peerName,
+                peerUrl = target.peerUrl,
+                albumId = target.id,
             )
         }
         if (loaded.isSuccess || result?.isSuccess != true) {
@@ -97,7 +103,10 @@ private fun PeerAlbumContent(page: PeerAlbumPage) {
                 title = page.title,
                 cover = page.cover,
                 meta = { PeerAlbumMeta(page) },
-                actions = { PlayActions(page.items) },
+                actions = {
+                    PlayActions(page.items)
+                    PeerCopyAction(page)
+                },
             )
         }
         trackItems(page.items, keyPrefix = "peeralbum")
@@ -128,4 +137,18 @@ private fun PeerAlbumMeta(page: PeerAlbumPage) {
         fontFamily = MonoFont,
         textAlign = TextAlign.Center,
     )
+}
+@Composable
+private fun PeerCopyAction(page: PeerAlbumPage) {
+    val peer = PeerCatalog.peerByUrl(page.peerUrl) ?: return
+    val busy = PeerSync.albumJobs[PeerSync.albumKey(page.peerUrl, page.albumId)] == true
+    val state = PeerSync.states[peer.id.ifEmpty { peer.url }]
+    val label = when {
+        busy && state?.running == true -> trf("Скачиваю {} / {}", state.done, state.total)
+        busy -> tr("В очереди…")
+        else -> tr("Скачать на телефон")
+    }
+    PonosButton(label, "download", enabled = !busy) {
+        PeerSync.pullAlbum(peer, page.albumId)
+    }
 }

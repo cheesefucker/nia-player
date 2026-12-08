@@ -20,6 +20,8 @@ object AppSettings {
     private const val KEY_DEVICE_ID = "ponos.deviceId"
     private const val KEY_SHARE_LIBRARY = "ponos.shareLibrary"
     private const val KEY_PEER_SERVER_PORT = "ponos.peerServerPort"
+    private const val KEY_SYNC_PEERS = "ponos.syncPeers"
+    private const val KEY_PEER_PULLED = "ponos.peerPulled."
 
     private const val KEY_SLSK_USER = "slsk_user"
     private const val KEY_SLSK_PASSWORD = "slsk_password"
@@ -84,6 +86,22 @@ object AppSettings {
     var peerServerPort: Int
         get() = prefs.getInt(KEY_PEER_SERVER_PORT, 8765)
         set(value) = prefs.edit().putInt(KEY_PEER_SERVER_PORT, value).apply()
+
+    /** Устройства, с которыми включена синхронизация библиотеки (id пиров). */
+    var syncPeers: Set<String>
+        get() = prefs.getStringSet(KEY_SYNC_PEERS, emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_SYNC_PEERS, HashSet(value)).apply()
+
+    /** Ключи треков, уже скачанных с пира: удалённое на телефоне повторно не скачивается. */
+    fun peerPulled(peerId: String): Set<String> =
+        prefs.getStringSet(KEY_PEER_PULLED + peerId, emptySet())?.toSet() ?: emptySet()
+
+    fun addPeerPulled(peerId: String, key: String) {
+        val keys = HashSet(peerPulled(peerId))
+        if (keys.add(key)) {
+            prefs.edit().putStringSet(KEY_PEER_PULLED + peerId, keys).apply()
+        }
+    }
 
     var streamQuality: String
         get() = prefs.getString(KEY_QUALITY, "original") ?: "original"
