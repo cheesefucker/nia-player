@@ -321,7 +321,6 @@ ponos music уже открыт как приложение.		ponos music is alr
 нет устройства вывода звука		no audio output device	no hay dispositivo de salida de audio	үн чыгаруучу түзмөк жок
 формат вывода {} не поддерживается		output format {} is not supported	el formato de salida {} no es compatible	{} чыгаруу форматы колдоого алынбайт
 не удалось запустить ffmpeg ({}): {}		couldn't start ffmpeg ({}): {}	no se pudo iniciar ffmpeg ({}): {}	ffmpeg иштетилген жок ({}): {}
-Порт {} уже занят другим сервером ponos — приложение подключено к нему.		Port {} is already used by another ponos server — the app is connected to it.	El puerto {} ya lo usa otro servidor ponos: la app está conectada a él.	{} порту башка ponos сервери тарабынан колдонулууда — колдонмо ага туташты.
 Не удалось запустить сервер на порту {}: {}. Смените порт в настройках.		Couldn't start the server on port {}: {}. Change the port in Settings.	No se pudo iniciar el servidor en el puerto {}: {}. Cambia el puerto en Ajustes.	Серверди {} портунда иштетүү мүмкүн болгон жок: {}. Жөндөөлөрдөн портту алмаштыр.
 Сервер не запустился: {}		The server didn't start: {}	El servidor no arrancó: {}	Сервер иштеген жок: {}
 Сервер запускается слишком долго		The server is taking too long to start	El servidor tarda demasiado en arrancar	Сервер өтө узак иштетилүүдө

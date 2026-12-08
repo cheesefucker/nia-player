@@ -146,8 +146,8 @@ pub fn start_backend(config: &DesktopConfig) -> Backend {
         Err(error) => {
             init_core(config);
             if Api::new(&local).health() {
-                let notice = crate::i18n::tf("Порт {} уже занят другим сервером ponos — приложение подключено к нему.", &[&config.port]);
-                return Backend { base: local, embedded: false, notice: Some(notice) };
+                log::info!("port {} is used by another ponos server, connecting to it", config.port);
+                return Backend { base: local, embedded: false, notice: None };
             }
             let notice = crate::i18n::tf("Не удалось запустить сервер на порту {}: {}. Смените порт в настройках.", &[&config.port, &error]);
             return Backend { base: local, embedded: false, notice: Some(notice) };
