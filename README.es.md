@@ -119,6 +119,15 @@ Para desinstalarlo: `./install.sh --uninstall`.
 - **YouTube no suena en Linux.** Actualiza `yt-dlp` y comprueba que `deno` o `node` están instalados.
 - **Otra cosa**: [abre un issue](https://github.com/cheesefucker/ponos-music/issues) y cuenta qué ha pasado.
 
+## Apoyar el proyecto
+
+Si te gusta ponos, puedes apoyar el desarrollo con cripto:
+
+| | |
+|---|---|
+| **BTC** | `bc1qaz03zypnf7c9m5at5muvatxg3mjdm0c5832edh` |
+| **ETH** | `0x175d110451a5cf436d24055fC933625fCf73D65E` |
+
 ---
 
 <sub>Para desarrolladores: la compilación y la arquitectura están descritas en <a href="docs/DEVELOPMENT.md">docs/DEVELOPMENT.md</a> (en ruso).</sub>

@@ -123,6 +123,15 @@ cd ponos-*-linux-x86_64
 - **На Linux не играет YouTube.** Обнови `yt-dlp` и проверь, что установлен `deno` или `node`.
 - **Что-то другое**: [создай issue](https://github.com/cheesefucker/ponos-music/issues) и опиши, что случилось.
 
+## Поддержать проект
+
+Если тебе нравится ponos, можно поддержать разработку криптой:
+
+| | |
+|---|---|
+| **BTC** | `bc1qaz03zypnf7c9m5at5muvatxg3mjdm0c5832edh` |
+| **ETH** | `0x175d110451a5cf436d24055fC933625fCf73D65E` |
+
 ---
 
 <sub>Для разработчиков: сборка и устройство проекта описаны в <a href="docs/DEVELOPMENT.md">docs/DEVELOPMENT.md</a>.</sub>

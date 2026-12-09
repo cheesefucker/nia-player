@@ -119,6 +119,15 @@ To remove it, run `./install.sh --uninstall`.
 - **YouTube doesn't play on Linux.** Update `yt-dlp` and make sure `deno` or `node` is installed.
 - **Something else** — [open an issue](https://github.com/cheesefucker/ponos-music/issues) and describe what happened.
 
+## Support the project
+
+If you like ponos, you can support development with crypto:
+
+| | |
+|---|---|
+| **BTC** | `bc1qaz03zypnf7c9m5at5muvatxg3mjdm0c5832edh` |
+| **ETH** | `0x175d110451a5cf436d24055fC933625fCf73D65E` |
+
 ---
 
 <sub>For developers: build instructions and architecture notes are in <a href="docs/DEVELOPMENT.md">docs/DEVELOPMENT.md</a> (in Russian).</sub>
