@@ -276,18 +276,13 @@ impl Vectors {
             .map(|(handle, size)| (handle, size / ppp))
     }
 
-    pub fn text_width(&self, text: &str, size: f32, spacing: f32) -> f32 {
-        self.text_metrics(text, size, spacing).width
-    }
-
     /// Width and the vertical extent of the glyph ink, measured from the top of the text canvas.
     pub fn text_metrics(&self, text: &str, size: f32, spacing: f32) -> TextMetrics {
         let key = (text.to_string(), size.to_bits(), spacing.to_bits());
         if let Some(metrics) = self.metrics.lock().get(&key) {
             return *metrics;
         }
-        let layout = layout_text(text, size, spacing, Vec2::splat(1.0));
-        let metrics = TextMetrics { width: layout.width, ink_top: layout.ink_top, ink_bottom: layout.ink_bottom };
+        let metrics = measure_text(text, size, spacing);
         self.metrics.lock().insert(key, metrics);
         metrics
     }
@@ -354,6 +349,8 @@ pub fn rasterize(svg: &str) -> Option<ColorImage> {
 #[derive(Clone, Copy)]
 pub struct TextMetrics {
     pub width: f32,
+    pub ink_left: f32,
+    pub ink_right: f32,
     pub ink_top: f32,
     pub ink_bottom: f32,
 }
@@ -362,6 +359,8 @@ struct TextLayout {
     path: String,
     width: f32,
     advance: f32,
+    ink_left: f32,
+    ink_right: f32,
     ink_top: f32,
     ink_bottom: f32,
 }
@@ -371,6 +370,8 @@ struct SvgPen {
     x: f32,
     baseline: f32,
     stretch: Vec2,
+    ink_left: f32,
+    ink_right: f32,
     ink_top: f32,
     ink_bottom: f32,
 }
@@ -380,7 +381,10 @@ impl SvgPen {
         let py = (self.baseline - y) * self.stretch.y;
         self.ink_top = self.ink_top.min(py);
         self.ink_bottom = self.ink_bottom.max(py);
-        ((self.x + x) * self.stretch.x, py)
+        let px = (self.x + x) * self.stretch.x;
+        self.ink_left = self.ink_left.min(px);
+        self.ink_right = self.ink_right.max(px);
+        (px, py)
     }
 }
 
@@ -415,7 +419,7 @@ impl OutlinePen for SvgPen {
 
 fn layout_text(text: &str, size: f32, spacing: f32, stretch: Vec2) -> TextLayout {
     let Ok(font) = FontRef::new(DISPLAY_FONT) else {
-        return TextLayout { path: String::new(), width: 0.0, advance: 0.0, ink_top: 0.0, ink_bottom: 0.0 };
+        return TextLayout { path: String::new(), width: 0.0, advance: 0.0, ink_left: 0.0, ink_right: 0.0, ink_top: 0.0, ink_bottom: 0.0 };
     };
     let location = font.axes().location([("wght", 900.0)]);
     let metrics = font.metrics(Size::new(size), &location);
@@ -423,7 +427,16 @@ fn layout_text(text: &str, size: f32, spacing: f32, stretch: Vec2) -> TextLayout
     let outlines = font.outline_glyphs();
     let charmap = font.charmap();
     let leading = (size - (metrics.ascent - metrics.descent)) / 2.0;
-    let mut pen = SvgPen { path: String::new(), x: 0.0, baseline: leading + metrics.ascent, stretch, ink_top: f32::INFINITY, ink_bottom: f32::NEG_INFINITY };
+    let mut pen = SvgPen {
+        path: String::new(),
+        x: 0.0,
+        baseline: leading + metrics.ascent,
+        stretch,
+        ink_left: f32::INFINITY,
+        ink_right: f32::NEG_INFINITY,
+        ink_top: f32::INFINITY,
+        ink_bottom: f32::NEG_INFINITY,
+    };
     let spacing = spacing * size;
     for character in text.to_uppercase().chars() {
         let glyph = charmap.map(character).unwrap_or_default();
@@ -437,8 +450,30 @@ fn layout_text(text: &str, size: f32, spacing: f32, stretch: Vec2) -> TextLayout
     if pen.ink_top > pen.ink_bottom {
         pen.ink_top = 0.0;
         pen.ink_bottom = 0.0;
+        pen.ink_left = 0.0;
+        pen.ink_right = 0.0;
     }
-    TextLayout { path: pen.path, width, advance, ink_top: pen.ink_top, ink_bottom: pen.ink_bottom }
+    TextLayout { path: pen.path, width, advance, ink_left: pen.ink_left, ink_right: pen.ink_right, ink_top: pen.ink_top, ink_bottom: pen.ink_bottom }
+}
+
+/// Width and the extent of the glyph ink, measured from the top left corner of the text canvas.
+pub fn measure_text(text: &str, size: f32, spacing: f32) -> TextMetrics {
+    let layout = layout_text(text, size, spacing, Vec2::splat(1.0));
+    TextMetrics { width: layout.width, ink_left: layout.ink_left, ink_right: layout.ink_right, ink_top: layout.ink_top, ink_bottom: layout.ink_bottom }
+}
+
+#[cfg(test)]
+pub fn outline_path(text: &str, size: f32, spacing: f32, stretch: Vec2) -> String {
+    layout_text(text, size, spacing, stretch).path
+}
+
+/// Outer outline of the glyphs: a doubled stroke masked by the glyph fill, so only its outer half stays
+/// and the lines where the font's contours overlap inside a letter disappear.
+pub fn outline_markup(path: &str, stroke: f32, color: &str, id: &str) -> String {
+    format!(
+        r##"<mask id="{id}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><rect x="-100000" y="-100000" width="200000" height="200000" fill="#fff"/><path d="{path}" fill="#000"/></mask><path d="{path}" fill="none" stroke="{color}" stroke-width="{}" stroke-linejoin="round" mask="url(#{id})"/>"##,
+        stroke * 2.0
+    )
 }
 
 fn render_text(text: &str, size: f32, stroke: f32, spacing: f32, stretch: Vec2) -> Option<(ColorImage, Vec2)> {
@@ -450,9 +485,10 @@ fn render_text(text: &str, size: f32, stroke: f32, spacing: f32, stretch: Vec2) 
     let pad = stroke.ceil() + 2.0;
     let canvas = vec2(layout.width + pad * 2.0, size * stretch.y + pad * 2.0);
     let svg = format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{}"><path transform="translate({pad} {pad})" d="{path}" fill="none" stroke="#fff" stroke-width="{stroke}" stroke-linejoin="round"/></svg>"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{}"><g transform="translate({pad} {pad})">{}</g></svg>"##,
         canvas.x.ceil(),
-        canvas.y.ceil()
+        canvas.y.ceil(),
+        outline_markup(&path, stroke, "#fff", "glyphs")
     );
     rasterize(&svg).map(|image| (image, vec2(canvas.x.ceil(), canvas.y.ceil())))
 }
