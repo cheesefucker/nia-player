@@ -14,14 +14,20 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-demo-1.gif" width="32%" alt="ponos on a computer">
-  <img src="docs/screenshots/desktop-demo-2.gif" width="32%" alt="ponos on a computer">
-  <img src="docs/screenshots/desktop-demo-3.gif" width="32%" alt="ponos on a computer">
+  <img src="docs/screenshots/desktop-demo-1.gif" width="65%" alt="ponos on a computer">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/phone-demo-1.gif" width="20%" alt="ponos on a phone">
-  <img src="docs/screenshots/phone-demo-2.gif" width="20%" alt="ponos on a phone">
+  <img src="docs/screenshots/desktop-demo-2.gif" width="65%" alt="ponos on a computer">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/desktop-demo-3.gif" width="65%" alt="ponos on a computer">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/phone-demo-1.gif" width="34%" alt="ponos on a phone">
+  <img src="docs/screenshots/phone-demo-2.gif" width="34%" alt="ponos on a phone">
 </p>
 
 > The app speaks English, Russian, Spanish and Kyrgyz. It follows your system language; you can change it in **Settings → Appearance → Language**.

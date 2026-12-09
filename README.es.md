@@ -14,14 +14,20 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-demo-1.gif" width="32%" alt="ponos en el ordenador">
-  <img src="docs/screenshots/desktop-demo-2.gif" width="32%" alt="ponos en el ordenador">
-  <img src="docs/screenshots/desktop-demo-3.gif" width="32%" alt="ponos en el ordenador">
+  <img src="docs/screenshots/desktop-demo-1.gif" width="65%" alt="ponos en el ordenador">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/phone-demo-1.gif" width="20%" alt="ponos en el teléfono">
-  <img src="docs/screenshots/phone-demo-2.gif" width="20%" alt="ponos en el teléfono">
+  <img src="docs/screenshots/desktop-demo-2.gif" width="65%" alt="ponos en el ordenador">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/desktop-demo-3.gif" width="65%" alt="ponos en el ordenador">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/phone-demo-1.gif" width="34%" alt="ponos en el teléfono">
+  <img src="docs/screenshots/phone-demo-2.gif" width="34%" alt="ponos en el teléfono">
 </p>
 
 > La aplicación está en español, inglés, ruso y kirguís. Usa el idioma del sistema; puedes cambiarlo en **Ajustes → Apariencia → Idioma**.
