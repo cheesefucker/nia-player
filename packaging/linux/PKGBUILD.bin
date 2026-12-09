@@ -1,0 +1,19 @@
+pkgname=nia-bin
+pkgver=0.4.0
+pkgrel=1
+pkgdesc="nia — личная музыкальная библиотека: сервер и десктоп-плеер"
+arch=('x86_64')
+url="https://github.com/cheesefucker/nia-player"
+license=('GPL-3.0-only')
+install=nia-server.install
+depends=('alsa-lib' 'ffmpeg' 'yt-dlp' 'gcc-libs' 'glibc')
+optdepends=('deno: JavaScript runtime for yt-dlp YouTube extraction'
+            'xdg-desktop-portal: file and folder pickers'
+            'libayatana-appindicator: tray on some desktops')
+source=("nia-$pkgver.pkg.tar.zst::https://github.com/cheesefucker/nia-player/releases/download/v$pkgver/nia-$pkgver-1-x86_64.pkg.tar.zst")
+noextract=("nia-$pkgver.pkg.tar.zst")
+sha256sums=('SKIP')
+
+package() {
+    bsdtar -xf "$srcdir/nia-$pkgver.pkg.tar.zst" -C "$pkgdir"
+}
