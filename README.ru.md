@@ -132,6 +132,12 @@ cd ponos-*-linux-x86_64
 | **BTC** | `bc1qaz03zypnf7c9m5at5muvatxg3mjdm0c5832edh` |
 | **ETH** | `0x175d110451a5cf436d24055fC933625fCf73D65E` |
 
+## Лицензия
+
+ponos — свободное ПО: вы можете распространять и/или изменять его на условиях GNU General Public License, опубликованной Фондом свободного ПО, версии 3.
+
+Полный текст — в файле [LICENSE](LICENSE).
+
 ---
 
 <sub>Для разработчиков: сборка и устройство проекта описаны в <a href="docs/DEVELOPMENT.md">docs/DEVELOPMENT.md</a>.</sub>

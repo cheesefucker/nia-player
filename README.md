@@ -128,6 +128,12 @@ If you like ponos, you can support development with crypto:
 | **BTC** | `bc1qaz03zypnf7c9m5at5muvatxg3mjdm0c5832edh` |
 | **ETH** | `0x175d110451a5cf436d24055fC933625fCf73D65E` |
 
+## License
+
+ponos is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3 of the License.
+
+See the [LICENSE](LICENSE) file for the full text.
+
 ---
 
 <sub>For developers: build instructions and architecture notes are in <a href="docs/DEVELOPMENT.md">docs/DEVELOPMENT.md</a> (in Russian).</sub>
