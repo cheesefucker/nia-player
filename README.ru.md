@@ -19,6 +19,11 @@
   <img src="docs/screenshots/desktop-demo-3.gif" width="32%" alt="ponos на компьютере">
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/phone-demo-1.gif" width="20%" alt="ponos на телефоне">
+  <img src="docs/screenshots/phone-demo-2.gif" width="20%" alt="ponos на телефоне">
+</p>
+
 > Интерфейс есть на русском, английском, испанском и кыргызском. Язык берётся из системы, сменить его можно в **Настройки → Внешний вид → Язык**.
 
 ## Что умеет
