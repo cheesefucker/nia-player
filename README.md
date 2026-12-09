@@ -14,9 +14,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop.jpg" width="56%" alt="ponos on a computer">
-  <img src="docs/screenshots/phone-now-playing.jpg" width="20%" alt="Now playing on a phone">
-  <img src="docs/screenshots/phone-album.jpg" width="20%" alt="Album page on a phone">
+  <img src="docs/screenshots/desktop-demo-1.gif" width="32%" alt="ponos on a computer">
+  <img src="docs/screenshots/desktop-demo-2.gif" width="32%" alt="ponos on a computer">
+  <img src="docs/screenshots/desktop-demo-3.gif" width="32%" alt="ponos on a computer">
 </p>
 
 > The app speaks English, Russian, Spanish and Kyrgyz. It follows your system language; you can change it in **Settings → Appearance → Language**.

@@ -14,9 +14,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop.jpg" width="56%" alt="ponos en el ordenador">
-  <img src="docs/screenshots/phone-now-playing.jpg" width="20%" alt="Reproduciendo en el teléfono">
-  <img src="docs/screenshots/phone-album.jpg" width="20%" alt="Página de un álbum en el teléfono">
+  <img src="docs/screenshots/desktop-demo-1.gif" width="32%" alt="ponos en el ordenador">
+  <img src="docs/screenshots/desktop-demo-2.gif" width="32%" alt="ponos en el ordenador">
+  <img src="docs/screenshots/desktop-demo-3.gif" width="32%" alt="ponos en el ordenador">
 </p>
 
 > La aplicación está en español, inglés, ruso y kirguís. Usa el idioma del sistema; puedes cambiarlo en **Ajustes → Apariencia → Idioma**.
