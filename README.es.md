@@ -123,16 +123,10 @@ Para desinstalarlo: `./install.sh --uninstall`.
 
 ponos es gratis y seguirá siéndolo. Si te gusta, apoya el desarrollo con cripto:
 
-<p align="center">
-  <img src="docs/donate/btc.png" width="150" alt="Código QR de la dirección Bitcoin">
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="docs/donate/eth.png" width="150" alt="Código QR de la dirección Ethereum">
-</p>
-
 | | |
 |---|---|
-| **₿ BTC** | `bc1qaz03zypnf7c9m5at5muvatxg3mjdm0c5832edh` |
-| **Ξ ETH** | `0x175d110451a5cf436d24055fC933625fCf73D65E` |
+| <img src="docs/donate/btc.png" width="90" alt="Código QR de la dirección Bitcoin"> | **₿ Bitcoin**<br>[`bc1qaz03zypnf7c9m5at5muvatxg3mjdm0c5832edh`](https://blockstream.info/address/bc1qaz03zypnf7c9m5at5muvatxg3mjdm0c5832edh) |
+| <img src="docs/donate/eth.png" width="90" alt="Código QR de la dirección Ethereum"> | **Ξ Ethereum**<br>[`0x175d110451a5cf436d24055fC933625fCf73D65E`](https://etherscan.io/address/0x175d110451a5cf436d24055fC933625fCf73D65E) |
 
 ## Licencia
 
