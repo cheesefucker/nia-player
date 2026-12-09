@@ -3,7 +3,7 @@ import { useInstall } from '../install'
 import { Icon } from './Icon'
 import { t, tf } from '../i18n'
 
-const DISMISS_KEY = 'ponos.install-dismissed'
+const DISMISS_KEY = 'nia.install-dismissed'
 
 export function InstallBanner() {
   const { canInstall, standalone, install } = useInstall()
@@ -22,7 +22,7 @@ export function InstallBanner() {
     <div className="install-banner">
       <img src="/icon-192.png" alt="" className="install-banner__icon" />
       <div className="install-banner__text">
-        <strong>{t('ponos music как приложение')}</strong>
+        <strong>{t('nia как приложение')}</strong>
         <span>{t('Иконка на рабочем столе, без адресной строки')}</span>
       </div>
       <button className="button button--accent" onClick={install}>
@@ -41,13 +41,13 @@ export function InstallSection() {
 
   const run = async () => {
     const accepted = await install()
-    setResult(accepted ? t('Установлено — ищи иконку ponos music на рабочем столе') : t('Установка отменена'))
+    setResult(accepted ? t('Установлено — ищи иконку nia на рабочем столе') : t('Установка отменена'))
   }
 
   return (
     <section className="card">
       <h2>{t('Приложение')}</h2>
-      {standalone && <p className="muted">{t('ponos music уже открыт как приложение.')}</p>}
+      {standalone && <p className="muted">{t('nia уже открыт как приложение.')}</p>}
       {!standalone && canInstall && (
         <button className="button button--accent" onClick={run}>
           <Icon name="download" /> {t('Установить приложение')}
@@ -55,7 +55,7 @@ export function InstallSection() {
       )}
       {!standalone && !canInstall && (
         <div className="muted small">
-          <p>{tf('Кнопка установки появляется, когда ponos music открыт в Chrome по адресу {}.', 'https://bayraktar.tail784dec.ts.net:8444')}</p>
+          <p>{tf('Кнопка установки появляется, когда nia открыт в Chrome по адресу {}.', 'https://bayraktar.tail784dec.ts.net:8444')}</p>
           <p>
             {t('Если её нет: меню Chrome «⋮» → «Установить приложение». На Xiaomi/Poco, если иконка не появилась: Настройки → Приложения → Chrome → Другие разрешения → «Ярлыки на рабочем столе» → Разрешить.')}
           </p>

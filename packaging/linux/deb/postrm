@@ -9,11 +9,11 @@ if [ "$1" = "remove" ]; then
     if [ -n "$user" ] && [ "$user" != root ]; then
         home="$(getent passwd "$user" | cut -d: -f6)"
         if [ -n "$home" ] && [ -d "$home" ]; then
-            rm -f "$home/.config/systemd/user/default.target.wants/ponos-server.service"
+            rm -f "$home/.config/systemd/user/default.target.wants/nia-server.service"
             uid="$(id -u "$user" 2>/dev/null || true)"
             if [ -n "$uid" ] && [ -d "/run/user/$uid" ]; then
                 runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
-                    systemctl --user stop ponos-server.service >/dev/null 2>&1 || true
+                    systemctl --user stop nia-server.service >/dev/null 2>&1 || true
             fi
         fi
     fi

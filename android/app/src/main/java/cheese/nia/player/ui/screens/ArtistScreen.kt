@@ -1,0 +1,450 @@
+package cheese.nia.player.ui.screens
+
+import androidx.compose.runtime.saveable.rememberSaveable
+import cheese.nia.player.ui.library.screenPadding
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import cheese.nia.player.App
+import cheese.nia.player.NavTarget
+import cheese.nia.player.data.api.Api
+import cheese.nia.player.data.api.ArtistExternal
+import cheese.nia.player.data.api.ExternalRelease
+import cheese.nia.player.player.PlayItem
+import cheese.nia.player.player.PlayerController
+import cheese.nia.player.ui.components.CoverImage
+import cheese.nia.player.ui.components.ErrorView
+import cheese.nia.player.ui.components.LoadingView
+import cheese.nia.player.ui.components.PIcon
+import cheese.nia.player.ui.library.AlbumEntry
+import cheese.nia.player.ui.library.ArtistMosaic
+import cheese.nia.player.ui.library.BackBar
+import cheese.nia.player.ui.library.BackFrame
+import cheese.nia.player.ui.library.Chip
+import cheese.nia.player.ui.library.DisplayTitle
+import cheese.nia.player.ui.library.Eyebrow
+import cheese.nia.player.ui.library.NiaButton
+import cheese.nia.player.ui.library.SectionTitle
+import cheese.nia.player.ui.library.trackItems
+import cheese.nia.player.ui.player.CoverTheme
+import cheese.nia.player.ui.theme.Accent
+import cheese.nia.player.ui.theme.DisplayFont
+import cheese.nia.player.ui.theme.Elevated
+import cheese.nia.player.ui.theme.MonoFont
+import cheese.nia.player.ui.theme.TextFaint
+import cheese.nia.player.ui.theme.TextPrimary
+import cheese.nia.player.i18n.tr
+import cheese.nia.player.i18n.trf
+import cheese.nia.player.i18n.trm
+import cheese.nia.player.i18n.trn
+
+private const val POPULAR_COLLAPSED = 5
+private const val ALBUMS_COLLAPSED = 4
+private const val BIO_COLLAPSED = 420
+
+private class ArtistPage(
+    val name: String,
+    val albums: List<AlbumEntry>,
+    val appearsOn: List<AlbumEntry>,
+    val tracks: List<PlayItem>,
+    val external: ArtistExternal?,
+)
+
+@Composable
+fun ArtistScreen(target: NavTarget.Artist) {
+    var generation by remember { mutableIntStateOf(0) }
+    var refresh by remember { mutableStateOf(false) }
+    val result by produceState<Result<ArtistPage>?>(null, target, generation) {
+        value = runCatching { withContext(Dispatchers.IO) { loadArtist(target, refresh) } }
+    }
+    CoverTheme(App.NEUTRAL_THEME, App.THEME_PRIORITY_PAGE)
+    val loaded = result?.getOrNull()
+    val external by produceState<ArtistExternal?>(null, loaded, generation) {
+        val base = loaded ?: return@produceState
+        value = withContext(Dispatchers.IO) { loadExternal(base, refresh) }
+    }
+    val page = loaded?.let { base -> if (external != null) base.withExternal(external) else base }
+    val covers = remember(loaded) {
+        val own = page?.albums?.mapNotNull { it.cover } ?: emptyList()
+        own.ifEmpty { page?.appearsOn?.mapNotNull { it.cover } ?: emptyList() }
+    }
+    Box(Modifier.fillMaxSize()) {
+        ArtistMosaic(covers)
+        val error = result?.exceptionOrNull()
+        when {
+            page != null -> ArtistContent(page) {
+                refresh = true
+                generation += 1
+            }
+            error != null -> BackFrame {
+                ErrorView(error.message ?: tr("Артист не найден")) { generation += 1 }
+            }
+            else -> BackFrame { LoadingView() }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ArtistContent(page: ArtistPage, onRefresh: () -> Unit) {
+    val all = page.albums + page.appearsOn
+    val years = all.mapNotNull { it.year }.filter { it > 0 }
+    val duration = page.tracks.sumOf { it.duration ?: 0.0 }
+    val top by produceState(emptyList<String>(), page.name) {
+        value = cheese.nia.player.data.local.ArtistTop.titles(page.name)
+    }
+    val popular = remember(page.tracks, top) { cheese.nia.player.data.local.ArtistTop.byPopularity(page.tracks, top).map { it.copy(discNo = null) } }
+    var popularExpanded by rememberSaveable(page.name) { mutableStateOf(false) }
+    var albumsExpanded by rememberSaveable(page.name) { mutableStateOf(false) }
+    var appearsExpanded by rememberSaveable(page.name) { mutableStateOf(false) }
+    var missingExpanded by rememberSaveable(page.name) { mutableStateOf(false) }
+    val popularShown = if (popularExpanded) popular else popular.take(POPULAR_COLLAPSED)
+    val info = page.external?.takeIf { it.available }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
+        item(key = "bar") { BackBar() }
+        item(key = "hero") {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Eyebrow(tr("Артист"))
+                Spacer(Modifier.height(6.dp))
+                DisplayTitle(page.name, size = 40, textAlign = androidx.compose.ui.text.style.TextAlign.Start)
+                if (info != null) {
+                    Facts(info)
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                    Stat(page.albums.size.toString(), trn("альбомов", page.albums.size))
+                    Stat(page.tracks.size.toString(), trn("треков", page.tracks.size))
+                    Stat(longDuration(duration), tr("музыки"))
+                    if (years.isNotEmpty()) {
+                        val first = years.min()
+                        val last = years.max()
+                        Stat(if (first == last) "$first" else "$first–$last", tr("годы"))
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NiaButton(tr("Играть всё"), "play", accent = true, enabled = page.tracks.isNotEmpty()) {
+                        PlayerController.playQueue(page.tracks, 0)
+                    }
+                    NiaButton(tr("Вперемешку"), "shuffle", enabled = page.tracks.isNotEmpty()) {
+                        PlayerController.playQueue(page.tracks.shuffled(), 0)
+                    }
+                }
+            }
+        }
+        if (info != null && (info.bio != null || info.links.isNotEmpty())) {
+            item(key = "about") { About(info, onRefresh) }
+        }
+        if (popular.isNotEmpty()) {
+            item(key = "popular-title") {
+                SectionTitle(tr("Популярные треки")) {
+                    Text(popular.size.toString(), color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
+                }
+            }
+            trackItems(popularShown, showCover = true, showAlbum = true, numbers = false, keyPrefix = "popular") { index ->
+                PlayerController.playQueue(popular, index)
+            }
+            if (popular.size > POPULAR_COLLAPSED) {
+                item(key = "popular-toggle") {
+                    ExpandToggle(popularExpanded, popular.size) { popularExpanded = !popularExpanded }
+                }
+            }
+        }
+        if (page.albums.isNotEmpty()) {
+            discography(tr("Альбомы"), page.albums, showArtist = false, expanded = albumsExpanded) { albumsExpanded = !albumsExpanded }
+        }
+        if (page.appearsOn.isNotEmpty()) {
+            discography(tr("Участвует в"), page.appearsOn, showArtist = true, expanded = appearsExpanded) { appearsExpanded = !appearsExpanded }
+        }
+        if (info != null) {
+            missing(page.name, info.releases, missingExpanded) { missingExpanded = !missingExpanded }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Facts(info: ArtistExternal) {
+    val facts = ArrayList<String>()
+    val country = info.country
+    if (country != null) {
+        facts.add(country)
+    }
+    val begin = info.begin
+    if (begin != null) {
+        facts.add(if (info.type == "Person") trf(tr("род. {}"), begin) else info.end?.let { trf(tr("с {} по {}"), begin, it) } ?: trf(tr("с {}"), begin))
+    }
+    if (facts.isEmpty() && info.genres.isEmpty()) {
+        return
+    }
+    FlowRow(
+        Modifier.padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (facts.isNotEmpty()) {
+            Text(facts.joinToString(" · "), color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont, modifier = Modifier.padding(end = 6.dp, top = 6.dp))
+        }
+        for (genre in info.genres) {
+            Chip(genre, false) { }
+        }
+    }
+}
+
+@Composable
+fun Stat(value: String, label: String) {
+    Column {
+        Text(value, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = DisplayFont)
+        Text(label.uppercase(), color = TextFaint, fontSize = 11.sp, fontFamily = MonoFont, letterSpacing = 1.2.sp)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun About(info: ArtistExternal, onRefresh: () -> Unit) {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    val bio = info.bio
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Elevated)
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Об артисте"), color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = DisplayFont, modifier = Modifier.weight(1f))
+            Text(tr("Обновить"), color = Accent, fontSize = 13.sp, fontFamily = MonoFont, modifier = Modifier.clickable(onClick = onRefresh))
+        }
+        if (bio != null) {
+            val long = bio.text.length > BIO_COLLAPSED
+            Text(
+                text = if (long && !expanded) bio.text.take(BIO_COLLAPSED).trimEnd() + "…" else bio.text,
+                color = TextFaint,
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
+                fontFamily = MonoFont,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            if (long) {
+                Text(
+                    text = if (expanded) tr("Свернуть") else tr("Читать дальше"),
+                    color = Accent,
+                    fontSize = 13.sp,
+                    fontFamily = MonoFont,
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .clickable { expanded = !expanded },
+                )
+            }
+        }
+        val links = info.links + listOfNotNull(bio?.url?.let { cheese.nia.player.data.api.ExternalLink(tr("Википедия"), it) })
+        if (links.isNotEmpty()) {
+            FlowRow(
+                Modifier.padding(top = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (link in links.distinctBy { it.url }) {
+                    Chip(trm(link.label), false) {
+                        try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
+                        } catch (e: Exception) {
+                            android.util.Log.w("Artist", "cannot open link", e)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.discography(title: String, albums: List<AlbumEntry>, showArtist: Boolean, expanded: Boolean, onToggle: () -> Unit) {
+    item(key = "disc-$title") {
+        SectionTitle(title) {
+            Text(albums.size.toString(), color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
+        }
+    }
+    val sorted = albums.sortedWith(compareByDescending<AlbumEntry> { it.year ?: 0 }.thenByDescending { it.addedAt })
+    val shown = if (expanded) sorted else sorted.take(ALBUMS_COLLAPSED)
+    for (album in shown) {
+        item(key = "disc-$title-${album.key}") {
+            AlbumLine(album, showArtist)
+        }
+    }
+    if (sorted.size > ALBUMS_COLLAPSED) {
+        item(key = "disc-$title-toggle") {
+            ExpandToggle(expanded, sorted.size, onToggle)
+        }
+    }
+}
+
+@Composable
+private fun AlbumLine(album: AlbumEntry, showArtist: Boolean) {
+    var menu by remember { mutableStateOf(false) }
+    if (menu) {
+        cheese.nia.player.ui.library.AlbumMenu(album, onDismiss = { menu = false })
+    }
+    DiscLine(
+        cover = album.cover,
+        title = album.title,
+        subtitle = listOfNotNull(
+            if (showArtist) album.artist.ifBlank { null } else null,
+            album.year?.takeIf { it > 0 }?.toString(),
+            if (album.trackCount > 0) trn("{} треков", album.trackCount) else null,
+            if (album.duration > 0) longDuration(album.duration) else null,
+        ).joinToString(" · "),
+        onClick = { App.navigate(album.nav()) },
+        onLongClick = { menu = true },
+    )
+}
+
+@Composable
+fun DiscLine(cover: String?, title: String, subtitle: String, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverImage(uri = cover, modifier = Modifier.size(56.dp), radius = 8)
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(start = 14.dp),
+        ) {
+            Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = subtitle,
+                color = TextFaint,
+                fontSize = 13.sp,
+                fontFamily = MonoFont,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 3.dp),
+            )
+        }
+        if (trailing != null) {
+            trailing()
+        }
+    }
+}
+
+@Composable
+fun ExpandToggle(expanded: Boolean, total: Int, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onToggle)
+            .padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(if (expanded) tr("Свернуть") else trf("Показать все {}", total), color = TextFaint, fontSize = 14.sp, fontFamily = MonoFont)
+        Spacer(Modifier.width(6.dp))
+        PIcon(if (expanded) "up" else "down", 16.dp, TextFaint)
+    }
+}
+
+private fun LazyListScope.missing(artist: String, releases: List<ExternalRelease>, expanded: Boolean, onToggle: () -> Unit) {
+    val missing = releases.filter { !it.owned }.sortedByDescending { it.year ?: 0 }
+    if (missing.isEmpty()) {
+        return
+    }
+    item(key = "missing-title") {
+        SectionTitle(tr("Нет в библиотеке")) {
+            Text("MusicBrainz · ${missing.size}", color = TextFaint, fontSize = 13.sp, fontFamily = MonoFont)
+        }
+    }
+    val shown = if (expanded) missing else missing.take(ALBUMS_COLLAPSED)
+    for (release in shown) {
+        item(key = "missing-${release.id}") {
+            MissingLine(artist, release)
+        }
+    }
+    if (missing.size > ALBUMS_COLLAPSED) {
+        item(key = "missing-toggle") {
+            ExpandToggle(expanded, missing.size, onToggle)
+        }
+    }
+}
+
+private val typeLabels get() = mapOf("Album" to tr("Альбом"), "EP" to "EP", "Single" to tr("Сингл"), "Broadcast" to tr("Эфир"), "Other" to tr("Другое"))
+private val secondaryLabels get() = mapOf("Live" to tr("лайв"), "Remix" to tr("ремиксы"), "Compilation" to tr("сборник"), "Mixtape/Street" to tr("микстейп"), "Soundtrack" to tr("саундтрек"), "Demo" to tr("демо"))
+
+@Composable
+private fun MissingLine(artist: String, release: ExternalRelease) {
+    val kind = (listOfNotNull(release.type?.let { typeLabels[it] ?: it }) + release.secondary.map { secondaryLabels[it] ?: it.lowercase() }).joinToString(", ")
+    DiscLine(
+        cover = Api.mbCoverUrl(release.id),
+        title = release.title,
+        subtitle = listOfNotNull(release.year?.toString(), kind.ifBlank { null }).joinToString(" · "),
+        onClick = { App.openSearch("$artist ${release.title}", cheese.nia.player.SearchSource.YOUTUBE) },
+    ) {
+        PIcon("search", 18.dp, TextFaint)
+    }
+}
+
+private fun ArtistPage.withExternal(info: ArtistExternal?): ArtistPage {
+    return ArtistPage(name, albums, appearsOn, tracks, info)
+}
+
+private fun loadExternal(page: ArtistPage, refresh: Boolean): ArtistExternal? {
+    val owned = (page.albums + page.appearsOn).map { it.title }
+    return cheese.nia.player.data.local.LocalArtistInfo.get(page.name, owned, refresh)
+}
+
+private fun loadArtist(target: NavTarget.Artist, refresh: Boolean): ArtistPage {
+    val own = App.db.localAlbumsByArtist(target.id, false)
+    val ownIds = own.map { it.id }.toSet()
+    val features = App.db.localAlbumsByArtist(target.id, true).filter { it.id !in ownIds }
+    val tracks = App.db.localTracksByArtist(target.id, true).map { PlayItem.fromLocal(it) }
+    val name = App.db.artistName(target.id) ?: target.name
+    return ArtistPage(
+        name = name,
+        albums = own.map { AlbumEntry.fromLocal(it) },
+        appearsOn = features.map { AlbumEntry.fromLocal(it) },
+        tracks = tracks,
+        external = null,
+    )
+}

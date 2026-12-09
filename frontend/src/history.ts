@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'ponos.history'
+const STORAGE_KEY = 'nia.history'
 const LIMIT = 100
 
 export function readHistory(): number[] {

@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'ponos-shell-v5'
-const COVER_CACHE = 'ponos-covers-v2'
+const SHELL_CACHE = 'nia-shell-v5'
+const COVER_CACHE = 'nia-covers-v2'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(['/', '/manifest.webmanifest', '/icon-192.png'])))

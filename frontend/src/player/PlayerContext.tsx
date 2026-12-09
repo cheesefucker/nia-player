@@ -41,8 +41,8 @@ interface PlayerTime {
   duration: number
 }
 
-const STORAGE_KEY = 'ponos.player.v2'
-const RESUME_KEY = 'ponos.player.resume'
+const STORAGE_KEY = 'nia.player.v2'
+const RESUME_KEY = 'nia.player.resume'
 const RESUME_SAVE_INTERVAL = 2000
 
 const PlayerContext = createContext<PlayerState | null>(null)

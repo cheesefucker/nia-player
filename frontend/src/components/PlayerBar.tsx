@@ -12,7 +12,7 @@ import { QueuePanel } from './QueuePanel'
 import { t, tf, tm } from '../i18n'
 
 const NOW_PLAYING_PARAM = 'np'
-const QUEUE_KEY = 'ponos.queueOpen'
+const QUEUE_KEY = 'nia.queueOpen'
 
 export function PlayerBar() {
   const { current, playing, toggle, next, quality, setQuality, radioLoading, radioError } = usePlayer()

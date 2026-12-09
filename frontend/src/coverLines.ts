@@ -4,7 +4,7 @@ import type { CoverLines } from './coverVector'
 export type { CoverLines, Rgb } from './coverVector'
 export { cluster, displayColor, distance, nearest } from './coverVector'
 
-const DB_NAME = 'ponos-cover-lines'
+const DB_NAME = 'nia-cover-lines'
 const STORE = 'lines'
 const VERSION = 1
 const WORKERS = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1))

@@ -135,7 +135,7 @@ export function DownloadsPage() {
       <section className="card add-card">
         <h2>{t('Добавить с RuTracker')}</h2>
         <p className="muted">
-          {t('Найди раздачу в браузере и вставь magnet-ссылку, перетащи сюда .torrent или на телефоне нажми «Поделиться» → ponos music.')}
+          {t('Найди раздачу в браузере и вставь magnet-ссылку, перетащи сюда .torrent или на телефоне нажми «Поделиться» → nia.')}
         </p>
         <form className="add-form" onSubmit={submitMagnet}>
           <input

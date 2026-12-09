@@ -9,7 +9,7 @@ export const LANGUAGES: { code: Lang; name: string }[] = [
   { code: 'ky', name: 'Кыргызча' },
 ]
 
-const STORAGE_KEY = 'ponos.language'
+const STORAGE_KEY = 'nia.language'
 const COLUMNS: Lang[] = ['ru', 'en', 'es', 'ky']
 
 function parseLang(code: string | null | undefined): Lang | null {

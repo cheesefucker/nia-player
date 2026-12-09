@@ -1,0 +1,12 @@
+[Unit]
+Description=nia server
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/nia-server
+Environment=NIA_SERVE_FRONTEND=1
+EnvironmentFile=-%h/.config/nia/server.env
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

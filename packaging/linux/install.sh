@@ -15,33 +15,33 @@ for argument in "$@"; do
 done
 
 bin="$prefix/bin"
-library="$prefix/lib/ponos"
+library="$prefix/lib/nia"
 applications="$prefix/share/applications"
 icons="$prefix/share/icons/hicolor"
-autostart_file="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/ponos.desktop"
-unit_file="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/ponos-server.service"
+autostart_file="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/nia.desktop"
+unit_file="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/nia-server.service"
 
 if [ "$uninstall" = 1 ]; then
-    "$bin/ponos" --quit 2>/dev/null || true
-    "$bin/ponos" --autostart off >/dev/null 2>&1 || true
-    systemctl --user disable --now ponos-server.service >/dev/null 2>&1 || true
-    rm -f "$bin/ponos" "$bin/ponos-server" "$applications/ponos.desktop" "$autostart_file" "$unit_file"
+    "$bin/nia" --quit 2>/dev/null || true
+    "$bin/nia" --autostart off >/dev/null 2>&1 || true
+    systemctl --user disable --now nia-server.service >/dev/null 2>&1 || true
+    rm -f "$bin/nia" "$bin/nia-server" "$applications/nia.desktop" "$autostart_file" "$unit_file"
     rm -rf "$library"
     for size in 64 128 256 512; do
-        rm -f "$icons/${size}x${size}/apps/ponos.png"
+        rm -f "$icons/${size}x${size}/apps/nia.png"
     done
-    echo "ponos удалён (настройки и база остались в ~/.config/ponos и ~/.local/share/ponos)"
+    echo "nia удалён (настройки и база остались в ~/.config/nia и ~/.local/share/nia)"
     exit 0
 fi
 
-if [ -x "$here/ponos" ]; then
+if [ -x "$here/nia" ]; then
     source_dir="$here"
     binaries="$here"
     assets="$here"
     bundle="$here"
 else
     source_dir="$(cd "$here/../.." && pwd)"
-    (cd "$source_dir" && cargo build --release --locked -p ponos-desktop -p ponos-server)
+    (cd "$source_dir" && cargo build --release --locked -p nia-desktop -p nia-server)
     "$source_dir/packaging/bundle.sh" linux
     binaries="$source_dir/target/release"
     assets="$source_dir/packaging/linux"
@@ -50,13 +50,13 @@ else
 fi
 slskd_source="${bundle_slskd:-$bundle/slskd}"
 
-icon="$assets/ponos.png"
-[ -f "$icon" ] || icon="$source_dir/crates/ponos-desktop/assets/icon-512.png"
+icon="$assets/nia.png"
+[ -f "$icon" ] || icon="$source_dir/crates/nia-desktop/assets/icon-512.png"
 
 mkdir -p "$bin" "$applications"
-"$bin/ponos" --quit 2>/dev/null && sleep 3 || true
-install -m 755 "$binaries/ponos" "$bin/ponos"
-install -m 755 "$binaries/ponos-server" "$bin/ponos-server"
+"$bin/nia" --quit 2>/dev/null && sleep 3 || true
+install -m 755 "$binaries/nia" "$bin/nia"
+install -m 755 "$binaries/nia-server" "$bin/nia-server"
 rm -rf "$library/slskd" "$library/web"
 mkdir -p "$library"
 if [ -d "$slskd_source" ]; then
@@ -68,32 +68,32 @@ fi
 if [ -d "$bundle/web" ]; then
     cp -r "$bundle/web" "$library/web"
 fi
-sed "s|^Exec=ponos|Exec=$bin/ponos|" "$assets/ponos.desktop" > "$applications/ponos.desktop"
+sed "s|^Exec=nia|Exec=$bin/nia|" "$assets/nia.desktop" > "$applications/nia.desktop"
 mkdir -p "$(dirname "$unit_file")"
-sed "s|%h/.local/bin|$bin|; s|%h/.local/lib/ponos|$library|g" "$assets/ponos-server.service" > "$unit_file"
+sed "s|%h/.local/bin|$bin|; s|%h/.local/lib/nia|$library|g" "$assets/nia-server.service" > "$unit_file"
 systemctl --user daemon-reload >/dev/null 2>&1 || true
-if systemctl --user enable ponos-server.service >/dev/null 2>&1; then
+if systemctl --user enable nia-server.service >/dev/null 2>&1; then
     echo "сервер включён: запускается при загрузке (без входа в систему: sudo loginctl enable-linger $USER)"
 else
-    echo "включение сервера не удалось: systemctl --user enable --now ponos-server.service"
+    echo "включение сервера не удалось: systemctl --user enable --now nia-server.service"
 fi
 for size in 64 128 256 512; do
     mkdir -p "$icons/${size}x${size}/apps"
     if command -v magick >/dev/null 2>&1; then
-        magick "$icon" -resize "${size}x${size}" "$icons/${size}x${size}/apps/ponos.png"
+        magick "$icon" -resize "${size}x${size}" "$icons/${size}x${size}/apps/nia.png"
     else
-        install -m 644 "$icon" "$icons/${size}x${size}/apps/ponos.png"
+        install -m 644 "$icon" "$icons/${size}x${size}/apps/nia.png"
     fi
 done
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$applications" >/dev/null 2>&1 || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q "$icons" >/dev/null 2>&1 || true
 
 if [ "$autostart" = 1 ]; then
-    "$bin/ponos" --autostart on
+    "$bin/nia" --autostart on
 fi
 
 for tool in ffmpeg yt-dlp; do
     command -v "$tool" >/dev/null 2>&1 || echo "внимание: не найден $tool — установите его пакетным менеджером"
 done
 command -v deno >/dev/null 2>&1 || echo "совет: установите deno — yt-dlp использует его для YouTube"
-echo "ponos установлен в $bin"
+echo "nia установлен в $bin"

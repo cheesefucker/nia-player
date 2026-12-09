@@ -208,7 +208,7 @@ YouTube Music ничего не предложил		YouTube Music suggested noth
 Торрент		Torrent	Torrent	Торрент
 Торренты		Torrents	Torrents	Торренттер
 Добавить с RuTracker		Add from RuTracker	Añadir desde RuTracker	RuTracker'ден кошуу
-Найди раздачу в браузере и вставь magnet-ссылку, перетащи сюда .torrent или на телефоне нажми «Поделиться» → ponos music.		Find a release in your browser and paste its magnet link, drop a .torrent file here, or on the phone tap Share → ponos music.	Busca la publicación en el navegador y pega el enlace magnet, arrastra aquí un .torrent o, en el teléfono, pulsa Compartir → ponos music.	Браузерден тараткычты таап, magnet-шилтемесин кой, .torrent файлын бул жерге сүйрө же телефондо «Бөлүшүү» → ponos music бас.
+Найди раздачу в браузере и вставь magnet-ссылку, перетащи сюда .torrent или на телефоне нажми «Поделиться» → nia.		Find a release in your browser and paste its magnet link, drop a .torrent file here, or on the phone tap Share → nia.	Busca la publicación en el navegador y pega el enlace magnet, arrastra aquí un .torrent o, en el teléfono, pulsa Compartir → nia.	Браузерден тараткычты таап, magnet-шилтемесин кой, .torrent файлын бул жерге сүйрө же телефондо «Бөлүшүү» → nia бас.
 Торрент добавлен		Torrent added	Torrent añadido	Торрент кошулду
 Пока ничего не качали.		Nothing downloaded yet.	Todavía no has descargado nada.	Азырынча эч нерсе жүктөлгөн жок.
 ещё {}		{} left	quedan {}	дагы {}
@@ -307,16 +307,16 @@ Soulseek отключён		Soulseek disconnected	Soulseek desconectado	Soulseek 
 Музыкальных файлов не найдено		No music files found	No se encontraron archivos de música	Музыкалык файлдар табылган жок
 Сканирую Music…		Scanning Music…	Escaneando Music…	Music'ти сканерлеп жатам…
 Папок: {}, треков прочитано: {}, удалено: {}		Folders: {}, tracks read: {}, removed: {}	Carpetas: {}, canciones leídas: {}, eliminadas: {}	Папкалар: {}, окулган тректер: {}, өчүрүлдү: {}
-ponos music как приложение		ponos music as an app	ponos music como aplicación	ponos music колдонмо катары
+nia как приложение		nia as an app	nia como aplicación	nia колдонмо катары
 Иконка на рабочем столе, без адресной строки		An icon on the home screen, no address bar	Un icono en la pantalla de inicio, sin barra de direcciones	Иш столунда сөлөкөт, дарек сабы жок
 Установить		Install	Instalar	Орнотуу
 Установить приложение		Install app	Instalar aplicación	Колдонмону орнотуу
-Установлено — ищи иконку ponos music на рабочем столе		Installed — look for the ponos music icon on your home screen	Instalada: busca el icono de ponos music en la pantalla de inicio	Орнотулду — иш столунан ponos music сөлөкөтүн изде
+Установлено — ищи иконку nia на рабочем столе		Installed — look for the nia icon on your home screen	Instalada: busca el icono de nia en la pantalla de inicio	Орнотулду — иш столунан nia сөлөкөтүн изде
 Установка отменена		Installation cancelled	Instalación cancelada	Орнотуу жокко чыгарылды
-ponos music уже открыт как приложение.		ponos music is already open as an app.	ponos music ya está abierto como aplicación.	ponos music колдонмо катары ачык турат.
-Кнопка установки появляется, когда ponos music открыт в Chrome по адресу {}.		The install button appears when ponos music is open in Chrome at {}.	El botón de instalación aparece cuando ponos music está abierto en Chrome en {}.	Орнотуу баскычы ponos music Chrome'до {} дарегинде ачык турганда пайда болот.
+nia уже открыт как приложение.		nia is already open as an app.	nia ya está abierto como aplicación.	nia колдонмо катары ачык турат.
+Кнопка установки появляется, когда nia открыт в Chrome по адресу {}.		The install button appears when nia is open in Chrome at {}.	El botón de instalación aparece cuando nia está abierto en Chrome en {}.	Орнотуу баскычы nia Chrome'до {} дарегинде ачык турганда пайда болот.
 Если её нет: меню Chrome «⋮» → «Установить приложение». На Xiaomi/Poco, если иконка не появилась: Настройки → Приложения → Chrome → Другие разрешения → «Ярлыки на рабочем столе» → Разрешить.		If it isn't there: Chrome menu ⋮ → Install app. On Xiaomi/Poco, if the icon doesn't appear: Settings → Apps → Chrome → Other permissions → Home screen shortcuts → Allow.	Si no aparece: menú de Chrome ⋮ → Instalar aplicación. En Xiaomi/Poco, si el icono no aparece: Ajustes → Aplicaciones → Chrome → Otros permisos → Accesos directos en la pantalla de inicio → Permitir.	Эгер жок болсо: Chrome менюсу «⋮» → «Колдонмону орнотуу». Xiaomi/Poco'до сөлөкөт пайда болбосо: Жөндөөлөр → Колдонмолор → Chrome → Башка уруксаттар → «Иш столундагы энбелгилер» → Уруксат берүү.
-Открыть ponos		Open ponos	Abrir ponos	ponos'ту ачуу
+Открыть nia		Open nia	Abrir nia	nia'ту ачуу
 Выход		Quit	Salir	Чыгуу
 нет устройства вывода звука		no audio output device	no hay dispositivo de salida de audio	үн чыгаруучу түзмөк жок
 формат вывода {} не поддерживается		output format {} is not supported	el formato de salida {} no es compatible	{} чыгаруу форматы колдоого алынбайт
@@ -416,15 +416,15 @@ yt-dlp не создал файл		yt-dlp didn't create a file	yt-dlp no creó n
 Доступна версия {}		Version {} is available	Versión {} disponible	{} версиясы жеткиликтүү
 Установлена последняя версия · проверено {}		You have the latest version · checked {}	Tienes la última versión · comprobado {}	Акыркы версия орнотулган · текшерилди {}
 Проверить обновления		Check for updates	Buscar actualizaciones	Жаңыртууларды текшерүү
-Доступна новая версия ponos {}		A new version of ponos is available: {}	Hay una nueva versión de ponos: {}	ponos'тун жаңы версиясы чыкты: {}
+Доступна новая версия nia {}		A new version of nia is available: {}	Hay una nueva versión de nia: {}	nia'тун жаңы версиясы чыкты: {}
  · сейчас {}		 · installed {}	 · instalada {}	 · азыр {}
 Скачиваю обновление… {}%		Downloading the update… {}%	Descargando la actualización… {}%	Жаңыртуу жүктөлүүдө… {}%
-Устанавливаю… ponos перезапустится сам.		Installing… ponos will restart by itself.	Instalando… ponos se reiniciará solo.	Орнотулууда… ponos өзү кайра ачылат.
+Устанавливаю… nia перезапустится сам.		Installing… nia will restart by itself.	Instalando… nia se reiniciará solo.	Орнотулууда… nia өзү кайра ачылат.
 {} МБ		{} MB	{} MB	{} МБ
 Обновить до {}		Update to {}	Actualizar a {}	{} версиясына жаңыртуу
 Что нового		What's new	Novedades	Эмне жаңы
 Позже		Later	Más tarde	Кийин
-ponos установлен пакетом или собран из исходников — обновите его тем же способом.		ponos was installed from a package or built from source — update it the same way.	ponos se instaló desde un paquete o se compiló desde el código: actualízalo de la misma forma.	ponos пакет аркылуу орнотулган же булак коддон курулган — аны ошол эле жол менен жаңыртыңыз.
+nia установлен пакетом или собран из исходников — обновите его тем же способом.		nia was installed from a package or built from source — update it the same way.	nia se instaló desde un paquete o se compiló desde el código: actualízalo de la misma forma.	nia пакет аркылуу орнотулган же булак коддон курулган — аны ошол эле жол менен жаңыртыңыз.
 Не удалось проверить обновления: {}		Could not check for updates: {}	No se pudieron buscar actualizaciones: {}	Жаңыртууларды текшерүү мүмкүн болгон жок: {}
 Не удалось установить обновление: {}		Could not install the update: {}	No se pudo instalar la actualización: {}	Жаңыртууну орнотуу мүмкүн болгон жок: {}
 загрузка прервалась		the download was interrupted	la descarga se interrumpió	жүктөө үзүлүп калды
@@ -432,7 +432,7 @@ ponos установлен пакетом или собран из исходн�
 Не удалось скачать обновление: {}		Could not download the update: {}	No se pudo descargar la actualización: {}	Жаңыртууну жүктөө мүмкүн болгон жок: {}
 Сейчас установлена {}		Installed: {}	Instalada: {}	Азыр орнотулган: {}
 Страница релиза		Release page	Página de la versión	Релиз барагы
-Разрешите ponos устанавливать приложения и вернитесь — установка продолжится.		Allow ponos to install apps and come back — the install will continue.	Permite que ponos instale aplicaciones y vuelve: la instalación continuará.	ponos'ко колдонмолорду орнотууга уруксат берип, кайра келиңиз — орнотуу улантылат.
+Разрешите nia устанавливать приложения и вернитесь — установка продолжится.		Allow nia to install apps and come back — the install will continue.	Permite que nia instale aplicaciones y vuelve: la instalación continuará.	nia'ко колдонмолорду орнотууга уруксат берип, кайра келиңиз — орнотуу улантылат.
 Версия приложения: {}		App version: {}	Versión de la app: {}	Колдонмонун версиясы: {}
 Проверять автоматически		Check automatically	Comprobar automáticamente	Автоматтык түрдө текшерүү
 В очереди…		Queued…	En cola…	Кезекте…
@@ -507,9 +507,9 @@ YouTube: {}		YouTube: {}	YouTube: {}	YouTube: {}
 Дополнительно		Advanced	Avanzado	Кошумча
 Открытый доступ		Open access	Acceso abierto	Ачык кирүү
 Пускать всех в сети без спаривания. Только для своей сети.		Let anyone on the network in without pairing. Only for your own network.	Dejar entrar a cualquiera de la red sin emparejar. Solo para tu propia red.	Тармактагы бардыгын жупташтырбай киргизүү. Өз тармагың үчүн гана.
-Никого не видно. На другом устройстве должен быть открыт ponos.		Nobody around. ponos must be open on the other device.	No se ve a nadie. ponos debe estar abierto en el otro dispositivo.	Эч ким көрүнбөйт. Башка түзмөктө ponos ачык болушу керек.
+Никого не видно. На другом устройстве должен быть открыт nia.		Nobody around. nia must be open on the other device.	No se ve a nadie. nia debe estar abierto en el otro dispositivo.	Эч ким көрүнбөйт. Башка түзмөктө nia ачык болушу керек.
 готово к подключению		ready to connect	listo para conectar	туташууга даяр
-старая версия — обновите ponos		old version — update ponos	versión antigua: actualiza ponos	эски версия — ponosту жаңырт
+старая версия — обновите nia		old version — update nia	versión antigua: actualiza nia	эски версия — niaту жаңырт
 Подключение		Connecting	Conexión	Туташуу
 Общий доступ		Shared access	Acceso compartido	Жалпы кирүү
 Одинаков для обоих устройств		Same for both devices	Igual para ambos dispositivos	Эки түзмөк үчүн бирдей

@@ -1,0 +1,7 @@
+post_install() {
+    /usr/lib/nia/nia-server-enable.sh || true
+}
+
+post_upgrade() {
+    /usr/lib/nia/nia-server-enable.sh || true
+}

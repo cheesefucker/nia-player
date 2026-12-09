@@ -17,5 +17,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ponos-music"
+rootProject.name = "nia-player"
 include(":app")

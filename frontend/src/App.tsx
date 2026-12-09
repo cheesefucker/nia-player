@@ -31,7 +31,7 @@ export default function App() {
         <div className="logo">
           <img className="logo__dot" src="/logo.svg" alt="" />
           <span>
-            ponos <span className="logo__sub">music</span>
+            nia
           </span>
         </div>
         {NAV.map((item) => (

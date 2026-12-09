@@ -16,12 +16,12 @@ CATALOG = ROOT / 'i18n' / 'strings.tsv'
 CYRILLIC = re.compile(r'[А-Яа-яЁё]')
 
 SOURCES = [
-    (ROOT / 'crates' / 'ponos-desktop' / 'src', '*.rs', re.compile(r'(?<![\w.])(?:t|tf|tn)\("((?:[^"\\]|\\.)*)"')),
+    (ROOT / 'crates' / 'nia-desktop' / 'src', '*.rs', re.compile(r'(?<![\w.])(?:t|tf|tn)\("((?:[^"\\]|\\.)*)"')),
     (ROOT / 'frontend' / 'src', '*.ts*', re.compile(r"(?<![\w.])(?:t|tf|tn)\('((?:[^'\\]|\\.)*)'")),
     (ROOT / 'android' / 'app' / 'src' / 'main' / 'java', '*.kt', re.compile(r'(?<![\w.])tr[fn]?\("((?:[^"\\]|\\.)*)"')),
 ]
 
-SERVER_DIRS = [ROOT / 'crates' / 'ponos-server' / 'src', ROOT / 'crates' / 'ponos-core' / 'src']
+SERVER_DIRS = [ROOT / 'crates' / 'nia-server' / 'src', ROOT / 'crates' / 'nia-core' / 'src']
 SERVER_SKIP = re.compile(r'Regex::new|LazyLock|const |assert|encode\(|replace\(|FEAT_WORDS|#\[test\]')
 RUST_LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
 FORMAT_SLOT = re.compile(r'\{[^{}]*\}')

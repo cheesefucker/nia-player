@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-const STORAGE_KEY = 'ponos.stylizedCovers'
+const STORAGE_KEY = 'nia.stylizedCovers'
 const listeners = new Set<() => void>()
 
 function read(): boolean {

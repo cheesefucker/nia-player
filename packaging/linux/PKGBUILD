@@ -1,50 +1,50 @@
-pkgname=ponos-git
+pkgname=nia-git
 pkgver=0.1.0
 pkgrel=1
-pkgdesc="ponos — личная музыкальная библиотека: сервер и десктоп-плеер"
+pkgdesc="nia — личная музыкальная библиотека: сервер и десктоп-плеер"
 arch=('x86_64')
-url="https://github.com/cheesefucker/ponos-music"
+url="https://github.com/cheesefucker/nia-player"
 license=('custom')
-install=ponos-server.install
+install=nia-server.install
 depends=('alsa-lib' 'ffmpeg' 'yt-dlp' 'gcc-libs' 'glibc')
 optdepends=('deno: JavaScript runtime for yt-dlp YouTube extraction'
             'xdg-desktop-portal: file and folder pickers'
             'libayatana-appindicator: tray on some desktops')
 makedepends=('cargo' 'git' 'npm' 'unzip')
-provides=('ponos')
-conflicts=('ponos')
+provides=('nia')
+conflicts=('nia')
 _slskd=0.26.2
-source=("ponos::git+$url.git"
+source=("nia::git+$url.git"
         "https://github.com/slskd/slskd/releases/download/$_slskd/slskd-$_slskd-linux-x64.zip")
 noextract=("slskd-$_slskd-linux-x64.zip")
 sha256sums=('SKIP' 'SKIP')
 
 pkgver() {
-    cd ponos
+    cd nia
     printf "0.1.0.r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
 prepare() {
-    cd ponos
+    cd nia
     cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
 }
 
 build() {
-    cd ponos
-    cargo build --frozen --release -p ponos-desktop -p ponos-server
+    cd nia
+    cargo build --frozen --release -p nia-desktop -p nia-server
     cd frontend && npm ci && npm run build
 }
 
 package() {
-    cd ponos
-    install -Dm755 target/release/ponos "$pkgdir/usr/bin/ponos"
-    install -Dm755 target/release/ponos-server "$pkgdir/usr/bin/ponos-server"
-    mkdir -p "$pkgdir/usr/lib/ponos/slskd"
-    unzip -q "$srcdir/slskd-$_slskd-linux-x64.zip" -d "$pkgdir/usr/lib/ponos/slskd"
-    chmod 755 "$pkgdir/usr/lib/ponos/slskd/slskd"
-    cp -r frontend/dist "$pkgdir/usr/lib/ponos/web"
-    install -Dm644 packaging/linux/ponos.desktop "$pkgdir/usr/share/applications/ponos.desktop"
-    install -Dm644 crates/ponos-desktop/assets/icon-512.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/ponos.png"
-    install -Dm755 packaging/linux/ponos-server-enable.sh "$pkgdir/usr/lib/ponos/ponos-server-enable.sh"
-    sed 's|%h/.local/bin/ponos-server|/usr/bin/ponos-server|;' packaging/linux/ponos-server.service | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/ponos-server.service"
+    cd nia
+    install -Dm755 target/release/nia "$pkgdir/usr/bin/nia"
+    install -Dm755 target/release/nia-server "$pkgdir/usr/bin/nia-server"
+    mkdir -p "$pkgdir/usr/lib/nia/slskd"
+    unzip -q "$srcdir/slskd-$_slskd-linux-x64.zip" -d "$pkgdir/usr/lib/nia/slskd"
+    chmod 755 "$pkgdir/usr/lib/nia/slskd/slskd"
+    cp -r frontend/dist "$pkgdir/usr/lib/nia/web"
+    install -Dm644 packaging/linux/nia.desktop "$pkgdir/usr/share/applications/nia.desktop"
+    install -Dm644 crates/nia-desktop/assets/icon-512.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/nia.png"
+    install -Dm755 packaging/linux/nia-server-enable.sh "$pkgdir/usr/lib/nia/nia-server-enable.sh"
+    sed 's|%h/.local/bin/nia-server|/usr/bin/nia-server|;' packaging/linux/nia-server.service | install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/nia-server.service"
 }

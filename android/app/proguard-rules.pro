@@ -1,10 +1,10 @@
 -keepattributes *Annotation*, InnerClasses, Signature
 -dontnote kotlinx.serialization.**
--keep,includedescriptorclasses class ru.ponos.music.**$$serializer { *; }
--keepclassmembers class ru.ponos.music.** {
+-keep,includedescriptorclasses class cheese.nia.player.**$$serializer { *; }
+-keepclassmembers class cheese.nia.player.** {
     *** Companion;
 }
--keepclasseswithmembers class ru.ponos.music.** {
+-keepclasseswithmembers class cheese.nia.player.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep class org.schabi.newpipe.extractor.** { *; }

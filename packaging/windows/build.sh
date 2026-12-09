@@ -2,23 +2,23 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-version="$(grep -m1 '^version' "$root/crates/ponos-desktop/Cargo.toml" | cut -d'"' -f2)"
+version="$(grep -m1 '^version' "$root/crates/nia-desktop/Cargo.toml" | cut -d'"' -f2)"
 stage="$root/target/windows-stage"
 dist="$root/dist"
 tools="$root/target/windows-tools"
 
-if [ "${PONOS_IN_CONTAINER:-0}" != "1" ]; then
+if [ "${NIA_IN_CONTAINER:-0}" != "1" ]; then
     "$root/packaging/bundle.sh" windows
-    docker build -t ponos-windows-build "$root/packaging/windows"
+    docker build -t nia-windows-build "$root/packaging/windows"
     exec docker run --rm \
         --user "$(id -u):$(id -g)" \
-        -e PONOS_IN_CONTAINER=1 \
+        -e NIA_IN_CONTAINER=1 \
         -e CARGO_HOME=/src/target/windows-cargo \
         -v "$root:/src" \
-        ponos-windows-build /src/packaging/windows/build.sh
+        nia-windows-build /src/packaging/windows/build.sh
 fi
 
-cargo build --release --locked --target x86_64-pc-windows-gnu -p ponos-desktop -p ponos-server
+cargo build --release --locked --target x86_64-pc-windows-gnu -p nia-desktop -p nia-server
 
 mkdir -p "$tools" "$stage" "$dist"
 if [ ! -f "$tools/ffmpeg.exe" ]; then
@@ -36,10 +36,10 @@ if [ ! -f "$tools/deno.exe" ]; then
 fi
 
 rm -rf "$stage" && mkdir -p "$stage"
-cp "$root/target/x86_64-pc-windows-gnu/release/ponos.exe" "$stage/"
-cp "$root/target/x86_64-pc-windows-gnu/release/ponos-server.exe" "$stage/"
+cp "$root/target/x86_64-pc-windows-gnu/release/nia.exe" "$stage/"
+cp "$root/target/x86_64-pc-windows-gnu/release/nia-server.exe" "$stage/"
 cp "$tools/ffmpeg.exe" "$tools/yt-dlp.exe" "$tools/deno.exe" "$stage/"
-cp "$root/crates/ponos-desktop/assets/ponos.ico" "$stage/"
+cp "$root/crates/nia-desktop/assets/nia.ico" "$stage/"
 mkdir -p "$stage/slskd"
 cp -r "$root/target/bundle/windows/slskd/." "$stage/slskd/"
 rm -f "$stage/slskd/.version"
@@ -49,5 +49,5 @@ else
     mkdir -p "$stage/web"
 fi
 
-makensis -V2 -DVERSION="$version" -DSTAGE="$stage" -DOUTPUT="$dist/ponos-setup-$version.exe" "$root/packaging/windows/ponos.nsi"
-echo "installer: $dist/ponos-setup-$version.exe"
+makensis -V2 -DVERSION="$version" -DSTAGE="$stage" -DOUTPUT="$dist/nia-setup-$version.exe" "$root/packaging/windows/nia.nsi"
+echo "installer: $dist/nia-setup-$version.exe"

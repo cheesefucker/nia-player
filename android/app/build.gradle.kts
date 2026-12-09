@@ -5,8 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val ponosVersion: String = (findProperty("ponosVersion") as String?)
-    ?: rootProject.file("../crates/ponos-desktop/Cargo.toml").readLines()
+val niaVersion: String = (findProperty("niaVersion") as String?)
+    ?: rootProject.file("../crates/nia-desktop/Cargo.toml").readLines()
         .first { it.startsWith("version") }
         .substringAfter('"').substringBefore('"')
 
@@ -16,26 +16,26 @@ fun versionCodeOf(version: String): Int {
 }
 
 android {
-    namespace = "ru.ponos.music"
+    namespace = "cheese.nia.player"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "ru.ponos.music"
+        applicationId = "cheese.nia.player"
         minSdk = 26
         targetSdk = 35
-        versionName = ponosVersion
-        versionCode = (findProperty("ponosVersionCode") as String?)?.toInt() ?: versionCodeOf(ponosVersion)
+        versionName = niaVersion
+        versionCode = (findProperty("niaVersionCode") as String?)?.toInt() ?: versionCodeOf(niaVersion)
         vectorDrawables { useSupportLibrary = true }
     }
 
     signingConfigs {
-        val keystore = System.getenv("PONOS_KEYSTORE")
+        val keystore = System.getenv("NIA_KEYSTORE")
         if (keystore != null) {
             create("release") {
                 storeFile = file(keystore)
-                storePassword = System.getenv("PONOS_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("PONOS_KEY_ALIAS")
-                keyPassword = System.getenv("PONOS_KEY_PASSWORD")
+                storePassword = System.getenv("NIA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("NIA_KEY_ALIAS")
+                keyPassword = System.getenv("NIA_KEY_PASSWORD")
             }
         }
     }

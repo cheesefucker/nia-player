@@ -3537,6 +3537,104 @@ dependencies = [
 ]
 
 [[package]]
+name = "nia-core"
+version = "0.3.9"
+dependencies = [
+ "anyhow",
+ "base64",
+ "caseless",
+ "crc32fast",
+ "dirs",
+ "dotenvy",
+ "encoding_rs",
+ "hex",
+ "indexmap 2.14.2",
+ "librqbit",
+ "lofty",
+ "log",
+ "parking_lot 0.13.0",
+ "regex",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha1",
+ "thiserror 2.0.21",
+ "tokio",
+ "unicode-normalization",
+ "urlencoding",
+ "uuid",
+ "walkdir",
+]
+
+[[package]]
+name = "nia-desktop"
+version = "0.3.9"
+dependencies = [
+ "anyhow",
+ "axum",
+ "chrono",
+ "cpal",
+ "dirs",
+ "eframe",
+ "egui",
+ "env_logger",
+ "hostname",
+ "image",
+ "ksni",
+ "log",
+ "nia-core",
+ "nia-server",
+ "parking_lot 0.13.0",
+ "rand 0.10.4",
+ "reqwest",
+ "resvg",
+ "rfd",
+ "rustfft",
+ "serde",
+ "serde_json",
+ "skrifa",
+ "sys-locale",
+ "tokio",
+ "tray-icon",
+ "urlencoding",
+ "windows-sys 0.61.2",
+ "winresource",
+ "zbus",
+]
+
+[[package]]
+name = "nia-server"
+version = "0.3.9"
+dependencies = [
+ "anyhow",
+ "axum",
+ "bytes",
+ "env_logger",
+ "futures-util",
+ "hex",
+ "hostname",
+ "httpdate",
+ "log",
+ "mime_guess",
+ "nia-core",
+ "parking_lot 0.13.0",
+ "regex",
+ "reqwest",
+ "ring",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha1",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "tower-http 0.7.1",
+ "urlencoding",
+]
+
+[[package]]
 name = "nix"
 version = "0.30.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4291,104 +4389,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "50596ddc09eb5ad5f75cacd40209568e66df71baf86e1499a0e99c4cff12a5a6"
 dependencies = [
  "arrayvec",
-]
-
-[[package]]
-name = "ponos-core"
-version = "0.3.9"
-dependencies = [
- "anyhow",
- "base64",
- "caseless",
- "crc32fast",
- "dirs",
- "dotenvy",
- "encoding_rs",
- "hex",
- "indexmap 2.14.2",
- "librqbit",
- "lofty",
- "log",
- "parking_lot 0.13.0",
- "regex",
- "reqwest",
- "rusqlite",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "sha1",
- "thiserror 2.0.21",
- "tokio",
- "unicode-normalization",
- "urlencoding",
- "uuid",
- "walkdir",
-]
-
-[[package]]
-name = "ponos-desktop"
-version = "0.3.9"
-dependencies = [
- "anyhow",
- "axum",
- "chrono",
- "cpal",
- "dirs",
- "eframe",
- "egui",
- "env_logger",
- "hostname",
- "image",
- "ksni",
- "log",
- "parking_lot 0.13.0",
- "ponos-core",
- "ponos-server",
- "rand 0.10.4",
- "reqwest",
- "resvg",
- "rfd",
- "rustfft",
- "serde",
- "serde_json",
- "skrifa",
- "sys-locale",
- "tokio",
- "tray-icon",
- "urlencoding",
- "windows-sys 0.61.2",
- "winresource",
- "zbus",
-]
-
-[[package]]
-name = "ponos-server"
-version = "0.3.9"
-dependencies = [
- "anyhow",
- "axum",
- "bytes",
- "env_logger",
- "futures-util",
- "hex",
- "hostname",
- "httpdate",
- "log",
- "mime_guess",
- "parking_lot 0.13.0",
- "ponos-core",
- "regex",
- "reqwest",
- "ring",
- "rusqlite",
- "serde",
- "serde_json",
- "sha1",
- "tokio",
- "tokio-util",
- "tower",
- "tower-http 0.7.1",
- "urlencoding",
 ]
 
 [[package]]

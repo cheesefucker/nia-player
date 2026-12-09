@@ -21,7 +21,7 @@ if [ ! -f "$slskd_dir/.version" ] || [ "$(cat "$slskd_dir/.version")" != "$slskd
     echo "$slskd_version" > "$slskd_dir/.version"
 fi
 
-if [ "${PONOS_SKIP_WEB:-0}" != "1" ] && command -v npm >/dev/null 2>&1; then
+if [ "${NIA_SKIP_WEB:-0}" != "1" ] && command -v npm >/dev/null 2>&1; then
     (cd "$root/frontend" && { [ -d node_modules ] || npm ci --silent; } && npm run build --silent)
     rm -rf "$bundle/web" && cp -r "$root/frontend/dist" "$bundle/web"
 fi

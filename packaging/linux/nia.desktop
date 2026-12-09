@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=nia
+GenericName=Music Player
+Comment=Личная музыкальная библиотека
+Exec=nia
+Icon=nia
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;player;library;
+StartupWMClass=nia
+Actions=PlayPause;Next;Previous;
+
+[Desktop Action PlayPause]
+Name=Играть / пауза
+Exec=nia --toggle
+
+[Desktop Action Next]
+Name=Следующий трек
+Exec=nia --next
+
+[Desktop Action Previous]
+Name=Предыдущий трек
+Exec=nia --previous

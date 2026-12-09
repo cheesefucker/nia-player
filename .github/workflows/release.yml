@@ -19,9 +19,9 @@ jobs:
       - name: Check version matches tag
         if: ${{ startsWith(github.ref, 'refs/tags/v') }}
         run: |
-          version="$(grep -m1 '^version' crates/ponos-desktop/Cargo.toml | cut -d'"' -f2)"
+          version="$(grep -m1 '^version' crates/nia-desktop/Cargo.toml | cut -d'"' -f2)"
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::crates/ponos-desktop/Cargo.toml has version $version, tag is $GITHUB_REF_NAME"
+            echo "::error::crates/nia-desktop/Cargo.toml has version $version, tag is $GITHUB_REF_NAME"
             exit 1
           fi
       - name: Install build dependencies
@@ -33,7 +33,7 @@ jobs:
       - name: Build deb
         run: |
           cargo install cargo-deb --locked
-          cargo deb -p ponos-desktop --no-build --output dist/
+          cargo deb -p nia-desktop --no-build --output dist/
       - uses: actions/upload-artifact@v4
         with:
           name: linux
@@ -85,20 +85,20 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "PONOS_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "NIA_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           fi
       - name: Build APK
         working-directory: android
         env:
-          PONOS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          PONOS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          PONOS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          NIA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          NIA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          NIA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           version="${GITHUB_REF_NAME#android-}"
           version="${version#v}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) version="0.0.0-dev" ;; esac
           set +e
-          ./gradlew --no-daemon assembleRelease -PponosVersion="$version" 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          ./gradlew --no-daemon assembleRelease -PniaVersion="$version" 2>&1 | tee "$RUNNER_TEMP/gradle.log"
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -ne 0 ]; then
@@ -107,7 +107,7 @@ jobs:
             exit "$status"
           fi
           mkdir -p ../dist
-          cp app/build/outputs/apk/release/app-release.apk "../dist/ponos-$version-android.apk"
+          cp app/build/outputs/apk/release/app-release.apk "../dist/nia-$version-android.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -151,7 +151,7 @@ jobs:
             echo "## Download"
             echo
             section "🪟 Windows" "*.exe" "installer for Windows 10 / 11, no administrator rights needed"
-            section "🐧 Linux" "*.deb" 'Ubuntu, Debian, Linux Mint: `sudo apt install ./ponos_*_amd64.deb`' "*.pkg.tar.zst" 'Arch Linux: `sudo pacman -U ./ponos-…-x86_64.pkg.tar.zst`' "*.tar.gz" 'any other distribution: unpack and run `./install.sh`'
+            section "🐧 Linux" "*.deb" 'Ubuntu, Debian, Linux Mint: `sudo apt install ./nia_*_amd64.deb`' "*.pkg.tar.zst" 'Arch Linux: `sudo pacman -U ./nia-…-x86_64.pkg.tar.zst`' "*.tar.gz" 'any other distribution: unpack and run `./install.sh`'
             section "🤖 Android" "*.apk" "Android 8 or newer: open the file on the phone and allow the install"
             echo "Step-by-step install guide: [English](https://github.com/${GITHUB_REPOSITORY}#install) · [Русский](https://github.com/${GITHUB_REPOSITORY}/blob/main/README.ru.md#установка) · [Español](https://github.com/${GITHUB_REPOSITORY}/blob/main/README.es.md#instalación)"
             echo
@@ -164,12 +164,12 @@ jobs:
           flags=""
           case "$GITHUB_REF_NAME" in
             android-*)
-              title="ponos Android ${GITHUB_REF_NAME#android-}"
+              title="nia Android ${GITHUB_REF_NAME#android-}"
               flags="--latest=false"
               case "${GITHUB_REF_NAME#android-}" in *-*) flags="$flags --prerelease" ;; esac
               ;;
             *)
-              title="ponos ${GITHUB_REF_NAME}"
+              title="nia ${GITHUB_REF_NAME}"
               case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
               ;;
           esac
