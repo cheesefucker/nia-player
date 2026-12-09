@@ -229,8 +229,8 @@ struct PlacedLine {
     stretch: Vec2,
 }
 
-/// Areas of the screen: the cover in the middle and two bands of the same height for the artist above it
-/// and for the title below it.
+/// Areas of the screen: the cover in the middle and two bands of the same size: the artist above it,
+/// from the left edge to the center, and the title below it, from the center to the right edge.
 struct NowLayout {
     cover: Rect,
     artist: Rect,
@@ -244,11 +244,12 @@ fn now_layout(rect: Rect) -> NowLayout {
     let band = ((bottom - top - side) / 2.0 - BAND_GAP).max(0.0);
     let left = rect.left() + BAND_SIDE;
     let right = rect.right() - BAND_SIDE;
-    let cover = Rect::from_min_size(pos2(rect.center().x - side / 2.0, top + band + BAND_GAP), Vec2::splat(side));
+    let center = rect.center().x;
+    let cover = Rect::from_min_size(pos2(center - side / 2.0, top + band + BAND_GAP), Vec2::splat(side));
     NowLayout {
         cover,
-        artist: Rect::from_min_max(pos2(left, top), pos2(right, top + band)),
-        title: Rect::from_min_max(pos2(left, cover.bottom() + BAND_GAP), pos2(right, cover.bottom() + BAND_GAP + band)),
+        artist: Rect::from_min_max(pos2(left, top), pos2(center, top + band)),
+        title: Rect::from_min_max(pos2(center, cover.bottom() + BAND_GAP), pos2(right, cover.bottom() + BAND_GAP + band)),
     }
 }
 
