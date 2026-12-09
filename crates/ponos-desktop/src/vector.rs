@@ -67,7 +67,7 @@ const FILLED: [&str; 4] = ["play", "pause", "next", "prev"];
 enum Job {
     Lines(String),
     Raster { key: String, svg: String },
-    Text { key: String, text: String, size: f32, stroke: f32, spacing: f32 },
+    Text { key: String, text: String, size: f32, stroke: f32, spacing: f32, stretch: Vec2 },
 }
 
 enum Done {
@@ -97,7 +97,7 @@ pub struct Vectors {
     shared: Arc<(Mutex<Queue>, Condvar)>,
     lines: HashMap<String, Slot<Arc<CoverLines>>>,
     textures: HashMap<String, Texture>,
-    widths: Mutex<HashMap<(String, u32, u32), f32>>,
+    metrics: Mutex<HashMap<(String, u32, u32), TextMetrics>>,
     frame: u64,
 }
 
@@ -112,7 +112,7 @@ impl Vectors {
             let cache = cache.clone();
             std::thread::spawn(move || worker(shared, api, ctx, cache));
         }
-        Vectors { ctx: ctx.clone(), shared, lines: HashMap::new(), textures: HashMap::new(), widths: Mutex::new(HashMap::new()), frame: 0 }
+        Vectors { ctx: ctx.clone(), shared, lines: HashMap::new(), textures: HashMap::new(), metrics: Mutex::new(HashMap::new()), frame: 0 }
     }
 
     pub fn begin_frame(&mut self) {
@@ -265,27 +265,35 @@ impl Vectors {
         ready.then_some(result)
     }
 
-    pub fn outline_text(&mut self, text: &str, size: f32, stroke: f32, spacing: f32) -> Option<(TextureHandle, Vec2)> {
+    /// Outline texture of `text`; `stretch` scales the glyph geometry itself, so the stroke keeps its width.
+    pub fn outline_text(&mut self, text: &str, size: f32, stroke: f32, spacing: f32, stretch: Vec2) -> Option<(TextureHandle, Vec2)> {
         let ppp = self.ctx.pixels_per_point();
         let size = (size * ppp).round() / ppp;
-        let key = format!("text|{text}|{size}|{stroke}|{spacing}|{ppp}");
+        let stretch = vec2((stretch.x * 100.0).round() / 100.0, (stretch.y * 100.0).round() / 100.0);
+        let key = format!("text|{text}|{size}|{stroke}|{spacing}|{}|{}|{ppp}", stretch.x, stretch.y);
         let text = text.to_string();
-        self.texture(&key, || Some(Job::Text { key: key.clone(), text, size: size * ppp, stroke: stroke * ppp, spacing }))
+        self.texture(&key, || Some(Job::Text { key: key.clone(), text, size: size * ppp, stroke: stroke * ppp, spacing, stretch }))
             .map(|(handle, size)| (handle, size / ppp))
     }
 
     pub fn text_width(&self, text: &str, size: f32, spacing: f32) -> f32 {
+        self.text_metrics(text, size, spacing).width
+    }
+
+    /// Width and the vertical extent of the glyph ink, measured from the top of the text canvas.
+    pub fn text_metrics(&self, text: &str, size: f32, spacing: f32) -> TextMetrics {
         let key = (text.to_string(), size.to_bits(), spacing.to_bits());
-        if let Some(width) = self.widths.lock().get(&key) {
-            return *width;
+        if let Some(metrics) = self.metrics.lock().get(&key) {
+            return *metrics;
         }
-        let width = layout_text(text, size, spacing).1;
-        self.widths.lock().insert(key, width);
-        width
+        let layout = layout_text(text, size, spacing, Vec2::splat(1.0));
+        let metrics = TextMetrics { width: layout.width, ink_top: layout.ink_top, ink_bottom: layout.ink_bottom };
+        self.metrics.lock().insert(key, metrics);
+        metrics
     }
 
     pub fn text_advance(&self, text: &str, size: f32, spacing: f32) -> f32 {
-        layout_text(text, size, spacing).2
+        layout_text(text, size, spacing, Vec2::splat(1.0)).advance
     }
 }
 
@@ -305,7 +313,7 @@ fn worker(shared: Arc<(Mutex<Queue>, Condvar)>, api: Api, ctx: egui::Context, ca
         let done = match job {
             Job::Lines(url) => Done::Lines(url.clone(), load_lines(&api, &cache, &url).map(Arc::new)),
             Job::Raster { key, svg } => Done::Image(key, rasterize(&svg).map(|image| (image, Vec2::ZERO))),
-            Job::Text { key, text, size, stroke, spacing } => Done::Image(key, render_text(&text, size, stroke, spacing)),
+            Job::Text { key, text, size, stroke, spacing, stretch } => Done::Image(key, render_text(&text, size, stroke, spacing, stretch)),
         };
         shared.0.lock().done.push(done);
         ctx.request_repaint();
@@ -343,36 +351,61 @@ pub fn rasterize(svg: &str) -> Option<ColorImage> {
     Some(ColorImage::from_rgba_premultiplied([size.width() as usize, size.height() as usize], pixmap.data()))
 }
 
+#[derive(Clone, Copy)]
+pub struct TextMetrics {
+    pub width: f32,
+    pub ink_top: f32,
+    pub ink_bottom: f32,
+}
+
+struct TextLayout {
+    path: String,
+    width: f32,
+    advance: f32,
+    ink_top: f32,
+    ink_bottom: f32,
+}
+
 struct SvgPen {
     path: String,
     x: f32,
     baseline: f32,
+    stretch: Vec2,
+    ink_top: f32,
+    ink_bottom: f32,
+}
+
+impl SvgPen {
+    fn point(&mut self, x: f32, y: f32) -> (f32, f32) {
+        let py = (self.baseline - y) * self.stretch.y;
+        self.ink_top = self.ink_top.min(py);
+        self.ink_bottom = self.ink_bottom.max(py);
+        ((self.x + x) * self.stretch.x, py)
+    }
 }
 
 impl OutlinePen for SvgPen {
     fn move_to(&mut self, x: f32, y: f32) {
-        let _ = write!(self.path, "M{:.2} {:.2}", self.x + x, self.baseline - y);
+        let (px, py) = self.point(x, y);
+        let _ = write!(self.path, "M{px:.2} {py:.2}");
     }
 
     fn line_to(&mut self, x: f32, y: f32) {
-        let _ = write!(self.path, "L{:.2} {:.2}", self.x + x, self.baseline - y);
+        let (px, py) = self.point(x, y);
+        let _ = write!(self.path, "L{px:.2} {py:.2}");
     }
 
     fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
-        let _ = write!(self.path, "Q{:.2} {:.2} {:.2} {:.2}", self.x + cx0, self.baseline - cy0, self.x + x, self.baseline - y);
+        let (cx, cy) = self.point(cx0, cy0);
+        let (px, py) = self.point(x, y);
+        let _ = write!(self.path, "Q{cx:.2} {cy:.2} {px:.2} {py:.2}");
     }
 
     fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-        let _ = write!(
-            self.path,
-            "C{:.2} {:.2} {:.2} {:.2} {:.2} {:.2}",
-            self.x + cx0,
-            self.baseline - cy0,
-            self.x + cx1,
-            self.baseline - cy1,
-            self.x + x,
-            self.baseline - y
-        );
+        let (ax, ay) = self.point(cx0, cy0);
+        let (bx, by) = self.point(cx1, cy1);
+        let (px, py) = self.point(x, y);
+        let _ = write!(self.path, "C{ax:.2} {ay:.2} {bx:.2} {by:.2} {px:.2} {py:.2}");
     }
 
     fn close(&mut self) {
@@ -380,9 +413,9 @@ impl OutlinePen for SvgPen {
     }
 }
 
-fn layout_text(text: &str, size: f32, spacing: f32) -> (String, f32, f32) {
+fn layout_text(text: &str, size: f32, spacing: f32, stretch: Vec2) -> TextLayout {
     let Ok(font) = FontRef::new(DISPLAY_FONT) else {
-        return (String::new(), 0.0, 0.0);
+        return TextLayout { path: String::new(), width: 0.0, advance: 0.0, ink_top: 0.0, ink_bottom: 0.0 };
     };
     let location = font.axes().location([("wght", 900.0)]);
     let metrics = font.metrics(Size::new(size), &location);
@@ -390,7 +423,7 @@ fn layout_text(text: &str, size: f32, spacing: f32) -> (String, f32, f32) {
     let outlines = font.outline_glyphs();
     let charmap = font.charmap();
     let leading = (size - (metrics.ascent - metrics.descent)) / 2.0;
-    let mut pen = SvgPen { path: String::new(), x: 0.0, baseline: leading + metrics.ascent };
+    let mut pen = SvgPen { path: String::new(), x: 0.0, baseline: leading + metrics.ascent, stretch, ink_top: f32::INFINITY, ink_bottom: f32::NEG_INFINITY };
     let spacing = spacing * size;
     for character in text.to_uppercase().chars() {
         let glyph = charmap.map(character).unwrap_or_default();
@@ -399,18 +432,23 @@ fn layout_text(text: &str, size: f32, spacing: f32) -> (String, f32, f32) {
         }
         pen.x += glyphs.advance_width(glyph).unwrap_or(0.0) + spacing;
     }
-    let width = (pen.x - spacing).max(0.0);
-    let advance = pen.x;
-    (pen.path, width, advance)
+    let width = (pen.x - spacing).max(0.0) * stretch.x;
+    let advance = pen.x * stretch.x;
+    if pen.ink_top > pen.ink_bottom {
+        pen.ink_top = 0.0;
+        pen.ink_bottom = 0.0;
+    }
+    TextLayout { path: pen.path, width, advance, ink_top: pen.ink_top, ink_bottom: pen.ink_bottom }
 }
 
-fn render_text(text: &str, size: f32, stroke: f32, spacing: f32) -> Option<(ColorImage, Vec2)> {
-    let (path, width, _) = layout_text(text, size, spacing);
-    if path.is_empty() {
+fn render_text(text: &str, size: f32, stroke: f32, spacing: f32, stretch: Vec2) -> Option<(ColorImage, Vec2)> {
+    let layout = layout_text(text, size, spacing, stretch);
+    if layout.path.is_empty() {
         return None;
     }
+    let path = layout.path;
     let pad = stroke.ceil() + 2.0;
-    let canvas = vec2(width + pad * 2.0, size + pad * 2.0);
+    let canvas = vec2(layout.width + pad * 2.0, size * stretch.y + pad * 2.0);
     let svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{}"><path transform="translate({pad} {pad})" d="{path}" fill="none" stroke="#fff" stroke-width="{stroke}" stroke-linejoin="round"/></svg>"##,
         canvas.x.ceil(),

@@ -15,7 +15,15 @@ const WALL_REPETITIONS: usize = 6;
 const WALL_GAP: f32 = 0.95;
 const BAND_BASE: f32 = 100.0;
 const BAND_SIDE: f32 = 32.0;
-const DOCK_BASE: f32 = 560.0;
+const BAND_GAP: f32 = 32.0;
+const BAND_TOP: f32 = 64.0;
+const BAND_BOTTOM: f32 = 28.0;
+const BAND_MIDDLE: f32 = 12.0;
+const BAND_SPACING: f32 = -0.03;
+const BAND_MAX_LINES: usize = 3;
+const BAND_LINE_SPACING: f32 = 0.92;
+const BAND_LINE_FILL: f32 = 0.84;
+const BAND_STRETCH_LIMIT: f32 = 1.6;
 const LAYER_SCALE: f32 = 0.035;
 const DOCK_EDGE: f32 = 90.0;
 const WAVE_TOP_ALPHA: f32 = 0.2;
@@ -51,11 +59,12 @@ fn rgb(color: [u8; 3]) -> Color32 {
     Color32::from_rgb(color[0], color[1], color[2])
 }
 
-fn paint_outline(ui: &Ui, view: &mut View, text: &str, top_left: Pos2, size: f32, stroke: f32, spacing: f32, color: Color32) {
+#[allow(clippy::too_many_arguments)]
+fn paint_outline(ui: &Ui, view: &mut View, text: &str, top_left: Pos2, size: f32, stroke: f32, spacing: f32, stretch: Vec2, color: Color32) {
     if text.trim().is_empty() || size < 2.0 {
         return;
     }
-    let Some((texture, canvas)) = view.vectors.outline_text(text, size, stroke, spacing) else {
+    let Some((texture, canvas)) = view.vectors.outline_text(text, size, stroke, spacing, stretch) else {
         return;
     };
     let ppp = ui.ctx().pixels_per_point();
@@ -88,7 +97,7 @@ fn wall(ui: &Ui, view: &mut View, rect: Rect, text: &str) {
             if x + advance < rect.left() {
                 continue;
             }
-            paint_outline(ui, view, &segment, pos2(x, y), size, 1.0, -0.02, color);
+            paint_outline(ui, view, &segment, pos2(x, y), size, 1.0, -0.02, Vec2::splat(1.0), color);
         }
     }
 }
@@ -213,39 +222,197 @@ fn band_tint(colors: &[[u8; 3]], band: usize) -> Option<Color32> {
     Some(rgb(colors[index]))
 }
 
-fn title_band(ui: &Ui, view: &mut View, state: &mut NowState, rect: Rect, track: &Track, colors: &[[u8; 3]]) {
-    let available = rect.width() - BAND_SIDE * 2.0;
-    let dock_reserve = DOCK_BASE.min(available * 0.4);
-    let limit = (2.6 * BAND_BASE).min(0.16 * available).min(0.13 * rect.height()).max(2.0);
+struct BandToken {
+    text: String,
+    spaced: bool,
+}
+
+struct PlacedLine {
+    text: String,
+    at: Pos2,
+    size: f32,
+    stretch: Vec2,
+}
+
+fn band_tokens(text: &str) -> Vec<BandToken> {
+    let mut tokens = Vec::new();
+    for word in text.split_whitespace() {
+        let mut part = String::new();
+        let mut first = true;
+        for character in word.chars() {
+            part.push(character);
+            if matches!(character, '-' | '/' | ',' | '&') {
+                tokens.push(BandToken { text: std::mem::take(&mut part), spaced: first && !tokens.is_empty() });
+                first = false;
+            }
+        }
+        if !part.is_empty() {
+            tokens.push(BandToken { text: part, spaced: first && !tokens.is_empty() });
+        }
+    }
+    tokens
+}
+
+fn join_tokens(tokens: &[BandToken]) -> String {
+    let mut joined = String::new();
+    for (index, token) in tokens.iter().enumerate() {
+        if index > 0 && token.spaced {
+            joined.push(' ');
+        }
+        joined.push_str(&token.text);
+    }
+    joined
+}
+
+/// Splits the tokens into `count` lines so that the longest line is as short as possible.
+fn split_tokens(tokens: &[BandToken], count: usize) -> Option<Vec<String>> {
+    if tokens.len() < count {
+        return None;
+    }
+    let mut best: Option<Vec<String>> = None;
+    let mut best_width = usize::MAX;
+    let mut consider = |bounds: &[usize]| {
+        let lines: Vec<String> = bounds.windows(2).map(|pair| join_tokens(&tokens[pair[0]..pair[1]])).collect();
+        let widest = lines.iter().map(|line| line.chars().count()).max().unwrap_or(0);
+        if widest < best_width {
+            best_width = widest;
+            best = Some(lines);
+        }
+    };
+    match count {
+        1 => consider(&[0, tokens.len()]),
+        2 => {
+            for cut in 1..tokens.len() {
+                consider(&[0, cut, tokens.len()]);
+            }
+        }
+        _ => {
+            for first in 1..tokens.len() {
+                for second in first + 1..tokens.len() {
+                    consider(&[0, first, second, tokens.len()]);
+                }
+            }
+        }
+    }
+    best
+}
+
+fn chunk_text(text: &str, count: usize) -> Vec<String> {
+    let compact: Vec<char> = text.chars().filter(|character| !character.is_whitespace()).collect();
+    let size = compact.len().div_ceil(count).max(1);
+    compact.chunks(size).map(|chunk| chunk.iter().collect()).collect()
+}
+
+/// Picks the line break and the font size at which `text` fills `area` the most.
+fn band_layout(view: &View, text: &str, area: Vec2) -> (Vec<String>, f32) {
+    let tokens = band_tokens(text);
+    let mut options: Vec<Vec<String>> = (1..=BAND_MAX_LINES).filter_map(|count| split_tokens(&tokens, count)).collect();
+    if tokens.len() < 2 {
+        options.extend((2..=BAND_MAX_LINES).map(|count| chunk_text(text, count)));
+    }
+    let mut best = (vec![text.to_string()], 0.0f32);
+    for option in options {
+        let widest = option.iter().map(|line| view.vectors.text_width(line, BAND_BASE, BAND_SPACING)).fold(1.0f32, f32::max);
+        let block = BAND_BASE * (1.0 + BAND_LINE_SPACING * (option.len() as f32 - 1.0));
+        let fitted = BAND_BASE * (area.x / widest).min(area.y / block);
+        if fitted > best.1 {
+            best = (option, fitted);
+        }
+    }
+    best
+}
+
+/// Splits a glitch frame into lines of the same lengths as the target lines.
+fn split_like(frame: &str, lines: &[String]) -> Vec<String> {
+    let characters: Vec<char> = frame.chars().collect();
+    let total: usize = lines.iter().map(|line| line.chars().count()).sum::<usize>().max(1);
+    let mut result = Vec::with_capacity(lines.len());
+    let mut start = 0;
+    let mut counted = 0;
+    for (index, line) in lines.iter().enumerate() {
+        counted += line.chars().count();
+        let end = if index + 1 == lines.len() { characters.len() } else { (characters.len() * counted / total).min(characters.len()) };
+        result.push(characters[start..end.max(start)].iter().collect::<String>().trim().to_string());
+        start = end.max(start);
+    }
+    result
+}
+
+/// Places the lines in `area`: every line is stretched to the area's width and to its share of the height,
+/// with the aspect change limited so the letters keep their shape; the block sticks to the top or the bottom.
+fn place_band(view: &View, lines: &[String], size: f32, area: Rect, align_end: bool) -> Vec<PlacedLine> {
+    let count = lines.len().max(1) as f32;
+    let slice = area.height() / count;
+    let fill = slice * BAND_LINE_FILL;
+    let gap = slice - fill;
+    let mut placed = Vec::new();
+    let mut heights = Vec::new();
+    for line in lines {
+        let metrics = view.vectors.text_metrics(line, size, BAND_SPACING);
+        let ink = (metrics.ink_bottom - metrics.ink_top).max(1.0);
+        if metrics.width <= 0.0 {
+            heights.push(0.0);
+            placed.push(None);
+        } else {
+            let mut stretch_x = area.width() / metrics.width;
+            let mut stretch_y = fill / ink;
+            stretch_y = stretch_y.min(stretch_x * BAND_STRETCH_LIMIT);
+            stretch_x = stretch_x.min(stretch_y * BAND_STRETCH_LIMIT);
+            heights.push(ink * stretch_y);
+            placed.push(Some((line.clone(), metrics, vec2(stretch_x, stretch_y))));
+        }
+    }
+    let total = heights.iter().sum::<f32>() + gap * (count - 1.0);
+    let mut y = if align_end { area.bottom() - total } else { area.top() };
+    let mut result = Vec::new();
+    for (entry, height) in placed.into_iter().zip(heights) {
+        if let Some((text, metrics, stretch)) = entry {
+            let width = metrics.width * stretch.x;
+            let x = if align_end { area.right() - width } else { area.left() };
+            result.push(PlacedLine { text, at: pos2(x, y - metrics.ink_top * stretch.y), size, stretch });
+        }
+        y += height + gap;
+    }
+    result
+}
+
+fn band_lines(view: &View, glitch: &mut GlitchText, target: &str, area: Rect, align_end: bool, now: f64) -> Vec<PlacedLine> {
+    if area.width() < 40.0 || area.height() < 40.0 || target.trim().is_empty() {
+        return Vec::new();
+    }
+    let (lines, size) = band_layout(view, target, area.size());
+    let frame = glitch.frame(target, now);
+    let shown = if frame == target { lines } else { split_like(&frame, &lines) };
+    place_band(view, &shown, size, area, align_end)
+}
+
+fn title_band(ui: &Ui, view: &mut View, state: &mut NowState, rect: Rect, side: f32, track: &Track, colors: &[[u8; 3]]) {
+    let column = (rect.width() - side) / 2.0 - BAND_SIDE - BAND_GAP;
+    let artist_area = Rect::from_min_max(pos2(rect.left() + BAND_SIDE, rect.top() + BAND_TOP), pos2(rect.left() + BAND_SIDE + column, rect.center().y - BAND_MIDDLE));
+    let title_area = Rect::from_min_max(pos2(rect.right() - BAND_SIDE - column, rect.center().y + BAND_MIDDLE), pos2(rect.right() - BAND_SIDE, rect.bottom() - BAND_BOTTOM));
     let now = ui.input(|input| input.time);
-    let artist_target = track.artist.to_uppercase();
-    let title_target = track.title.to_uppercase();
-    let artist = state.artist.frame(&artist_target, now);
-    let title = state.title.frame(&title_target, now);
+    let artist = band_lines(view, &mut state.artist, &track.artist.to_uppercase(), artist_area, false, now);
+    let title = band_lines(view, &mut state.title, &track.title.to_uppercase(), title_area, true, now);
     if state.artist.running(now) || state.title.running(now) {
         ui.ctx().request_repaint();
     }
-    let artist_width = view.vectors.text_width(&artist_target, BAND_BASE, -0.03);
-    let title_width = view.vectors.text_width(&title_target, BAND_BASE, -0.03);
-    let artist_size = limit.min(BAND_BASE * (available - dock_reserve / 2.0) / artist_width.max(1.0)).round().max(2.0);
-    let title_size = limit.min(BAND_BASE * (available - dock_reserve) / title_width.max(1.0)).round().max(2.0);
-    let artist_shown = view.vectors.text_width(&artist, artist_size, -0.03);
-    let title_shown = view.vectors.text_width(&title, title_size, -0.03);
-    let artist_at = pos2(rect.left() + BAND_SIDE, rect.top() + 14.0);
-    let title_at = pos2(rect.right() - BAND_SIDE - title_shown, rect.bottom() - 28.0 - title_size);
-    let _ = artist_shown;
     for band in 0..BANDS {
         let Some(tint) = band_tint(colors, band) else {
             break;
         };
         let offset = view.spectrum.levels[band] * (6.0 + band as f32 * 4.0);
         let color = alpha(tint, 0.4);
-        paint_outline(ui, view, &artist, artist_at - Vec2::splat(offset), artist_size, 1.0, -0.03, color);
-        paint_outline(ui, view, &title, title_at + Vec2::splat(offset), title_size, 1.0, -0.03, color);
+        for line in &artist {
+            paint_outline(ui, view, &line.text, line.at - Vec2::splat(offset), line.size, 1.0, BAND_SPACING, line.stretch, color);
+        }
+        for line in &title {
+            paint_outline(ui, view, &line.text, line.at + Vec2::splat(offset), line.size, 1.0, BAND_SPACING, line.stretch, color);
+        }
     }
     let color = alpha(view.palette.accent, 0.35);
-    paint_outline(ui, view, &artist, artist_at, artist_size, 1.5, -0.03, color);
-    paint_outline(ui, view, &title, title_at, title_size, 1.5, -0.03, color);
+    for line in artist.iter().chain(title.iter()) {
+        paint_outline(ui, view, &line.text, line.at, line.size, 1.5, BAND_SPACING, line.stretch, color);
+    }
 }
 
 /// Экран «Сейчас играет». `progress` — положение анимации открытия (0…1): фон проявляется и
@@ -263,6 +430,7 @@ pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &
     let opened = *state.opened.get_or_insert(view.time);
     egui::Area::new(egui::Id::unique("now-playing")).order(egui::Order::Middle).fixed_pos(screen.min).interactable(open).show(ctx, |ui| {
         let rect = screen;
+        let side = (rect.height() * 0.68).min(rect.width() * 0.44).min(760.0);
         let (_, _) = ui.allocate_exact_size(screen.size(), Sense::click());
         ui.set_clip_rect(screen);
         let cover_url = track.cover();
@@ -278,10 +446,9 @@ pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &
                 paint_layers(ui, view, url, layer, true, view.config.art_opacity.clamp(0.0, 1.0));
             }
         });
-        let side = (rect.height() * 0.68).min(rect.width() * 0.44).min(760.0);
         ui.scope(|ui| {
             ui.set_opacity(chrome);
-            title_band(ui, view, state, rect.translate(vec2(0.0, 24.0 * (1.0 - chrome))), track, &colors);
+            title_band(ui, view, state, rect.translate(vec2(0.0, 24.0 * (1.0 - chrome))), side, track, &colors);
         });
         ui.set_opacity(chrome);
 
@@ -474,4 +641,32 @@ pub fn track_meta(ui: &mut Ui, view: &mut View, state: &mut MetaState) {
         }
     }
     ui.allocate_exact_size(vec2(width, (y - top.y).max(44.0)), Sense::hover());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_into_balanced_lines() {
+        let tokens = band_tokens("THE QUICK BROWN FOX");
+        assert_eq!(split_tokens(&tokens, 2).unwrap(), vec!["THE QUICK", "BROWN FOX"]);
+        assert_eq!(split_tokens(&tokens, 1).unwrap(), vec!["THE QUICK BROWN FOX"]);
+        assert!(split_tokens(&band_tokens("ONE"), 2).is_none());
+    }
+
+    #[test]
+    fn breaks_after_hyphen_without_space() {
+        let tokens = band_tokens("JAY-Z");
+        assert_eq!(split_tokens(&tokens, 2).unwrap(), vec!["JAY-", "Z"]);
+        assert_eq!(split_tokens(&tokens, 1).unwrap(), vec!["JAY-Z"]);
+    }
+
+    #[test]
+    fn glitch_frame_follows_line_lengths() {
+        let lines = vec!["ABCD".to_string(), "EF".to_string()];
+        assert_eq!(split_like("WXYZ#$", &lines), vec!["WXYZ", "#$"]);
+        assert_eq!(split_like("123", &lines), vec!["12", "3"]);
+        assert_eq!(chunk_text("ABBA", 2), vec!["AB", "BA"]);
+    }
 }
