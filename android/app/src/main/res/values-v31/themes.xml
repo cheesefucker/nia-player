@@ -4,7 +4,7 @@
         <item name="android:windowBackground">#1E1E2E</item>
         <item name="android:statusBarColor">#0F1015</item>
         <item name="android:windowSplashScreenBackground">#1E1E2E</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_screen</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
         <item name="android:windowSplashScreenIconBackgroundColor">#1E1E2E</item>
     </style>
 </resources>

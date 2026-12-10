@@ -104,6 +104,7 @@ object App {
         searchOpen.value = true
     }
     val libraryTick = mutableStateOf(0)
+    val splashVisible = mutableStateOf(true)
     val scanState = mutableStateOf<ScanState?>(null)
     val scanAlbums = mutableStateOf<List<ScannedAlbum>>(emptyList())
     private val ioScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
