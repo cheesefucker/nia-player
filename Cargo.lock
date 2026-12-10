@@ -3538,7 +3538,7 @@ dependencies = [
 
 [[package]]
 name = "nia-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "base64",
@@ -3570,7 +3570,7 @@ dependencies = [
 
 [[package]]
 name = "nia-desktop"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -3606,7 +3606,7 @@ dependencies = [
 
 [[package]]
 name = "nia-server"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "axum",
