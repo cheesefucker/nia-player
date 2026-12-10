@@ -125,10 +125,7 @@ class MainActivity : ComponentActivity() {
         handleDebugIntent(intent)
         setContent {
             NiaTheme {
-                Box(Modifier.fillMaxSize()) {
-                    RootContent()
-                    cheese.nia.player.ui.components.SplashOverlay()
-                }
+                RootContent()
             }
         }
     }
@@ -646,7 +643,7 @@ private fun RootContent() {
         cheese.nia.player.ui.screens.PairingRequestDialog()
 
         val activity = context as? MainActivity
-        if (activity != null && activity.manageAllFilesPrompt && !App.splashVisible.value) {
+        if (activity != null && activity.manageAllFilesPrompt) {
             AllFilesAccessDialog(
                 onOpenSettings = {
                     activity.manageAllFilesPrompt = false
@@ -659,7 +656,7 @@ private fun RootContent() {
         cheese.nia.player.ui.screens.ZipImportDialog()
 
         val scanState = App.scanState.value
-        if (scanState != null && !App.splashVisible.value) {
+        if (scanState != null) {
             ScanProgressDialog(scanState)
         }
 
