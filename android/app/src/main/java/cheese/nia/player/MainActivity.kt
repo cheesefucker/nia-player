@@ -43,7 +43,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -59,6 +62,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -96,16 +100,19 @@ class MainActivity : ComponentActivity() {
 
     private val storagePermissionLauncher: ActivityResultLauncher<Array<String>> =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-            if (ContextCompat.checkSelfPermission(this, storagePermission()) == PackageManager.PERMISSION_GRANTED) {
-                if (localScanDone && result.values.any { it }) {
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        App.db.rebuildLibrary()
-                        App.libraryTick.value++
-                    }
-                }
+            if (result.values.any { it }) {
                 doLocalScan()
             }
         }
+
+    private val manageAllFilesLauncher: ActivityResultLauncher<Intent> =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (android.os.Environment.isExternalStorageManager()) {
+                doLocalScan()
+            }
+        }
+
+    internal var manageAllFilesPrompt by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -129,6 +136,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         cheese.nia.player.data.Updates.resume()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && android.os.Environment.isExternalStorageManager()) {
+            doLocalScan()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -354,30 +364,35 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    private fun storagePermission(): String =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            android.Manifest.permission.READ_MEDIA_AUDIO
-        } else {
-            android.Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-
     private fun launchLocalScan() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && android.os.Environment.isExternalStorageManager()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (android.os.Environment.isExternalStorageManager()) {
+                doLocalScan()
+                return
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val mediaGranted = ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED
+                if (mediaGranted) {
+                    openManageAllFiles()
+                } else {
+                    manageAllFilesPrompt = true
+                }
+                return
+            }
+        }
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
             doLocalScan()
             return
         }
-        val wanted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            arrayOf(android.Manifest.permission.READ_MEDIA_AUDIO, android.Manifest.permission.READ_MEDIA_IMAGES)
-        } else {
-            arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
-        }
-        val missing = wanted.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
-        if (ContextCompat.checkSelfPermission(this, storagePermission()) == PackageManager.PERMISSION_GRANTED) {
-            doLocalScan()
-        }
-        if (missing.isNotEmpty()) {
-            storagePermissionLauncher.launch(missing.toTypedArray())
-        }
+        storagePermissionLauncher.launch(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE))
+    }
+
+    internal fun openManageAllFiles() {
+        val intent = Intent(
+            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            android.net.Uri.parse("package:$packageName"),
+        )
+        runCatching { manageAllFilesLauncher.launch(intent) }
     }
 
     private fun doLocalScan() {
@@ -630,7 +645,23 @@ private fun RootContent() {
 
         cheese.nia.player.ui.screens.PairingRequestDialog()
 
+        val activity = context as? MainActivity
+        if (activity != null && activity.manageAllFilesPrompt && !App.splashVisible.value) {
+            AllFilesAccessDialog(
+                onOpenSettings = {
+                    activity.manageAllFilesPrompt = false
+                    activity.openManageAllFiles()
+                },
+                onCancel = { activity.manageAllFilesPrompt = false },
+            )
+        }
+
         cheese.nia.player.ui.screens.ZipImportDialog()
+
+        val scanState = App.scanState.value
+        if (scanState != null && !App.splashVisible.value) {
+            ScanProgressDialog(scanState)
+        }
 
         RadioToast(
             Modifier
@@ -670,6 +701,71 @@ private fun ScreenFor(target: NavTarget) {
         is NavTarget.Artist -> ArtistScreen(target)
         is NavTarget.YtmAlbum -> cheese.nia.player.ui.screens.YtmAlbumScreen(target)
         is NavTarget.YtmArtist -> cheese.nia.player.ui.screens.YtmArtistScreen(target)
+    }
+}
+
+@Composable
+private fun AllFilesAccessDialog(onOpenSettings: () -> Unit, onCancel: () -> Unit) {
+    cheese.nia.player.ui.screens.NiaDialog(onDismiss = onCancel) {
+        Text(
+            tr("Для чтения папки Music нужен доступ ко всем файлам"),
+            color = TextPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = MonoFont,
+        )
+        Text(
+            tr("Разрешения на медиа не дают прямого доступа к файлам на Android 13+. Откройте настройки и выберите «Все файлы»."),
+            color = TextFaint,
+            fontSize = 13.sp,
+            fontFamily = MonoFont,
+        )
+        cheese.nia.player.ui.screens.DialogButtons(tr("Открыть настройки"), "check", tr("Отмена"), onOpenSettings, onCancel)
+    }
+}
+
+@Composable
+private fun ScanProgressDialog(state: ScanState) {
+    cheese.nia.player.ui.screens.NiaDialog(onDismiss = {}) {
+        Text(
+            tr("Сканирование музыки"),
+            color = TextPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = MonoFont,
+        )
+        val fraction = if (state.total > 0) state.done.toFloat() / state.total else 0f
+        val animatedFraction by animateFloatAsState(fraction, tween(250), label = "scan-progress")
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Glass),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(animatedFraction)
+                    .background(Accent),
+            )
+        }
+        Text(
+            "${state.done} / ${state.total}",
+            color = TextFaint,
+            fontSize = 13.sp,
+            fontFamily = MonoFont,
+        )
+        if (state.fileName.isNotEmpty()) {
+            Text(
+                state.fileName,
+                color = TextFaint,
+                fontSize = 13.sp,
+                fontFamily = MonoFont,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

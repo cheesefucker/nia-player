@@ -17,11 +17,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.random.Random
+import cheese.nia.player.App
 import cheese.nia.player.R
 import cheese.nia.player.ui.theme.DisplayFont
 
@@ -98,9 +96,8 @@ private fun SplashPattern(modifier: Modifier = Modifier) {
 
 @Composable
 fun SplashOverlay() {
-    var visible by rememberSaveable { mutableStateOf(true) }
     val window = (LocalContext.current as? Activity)?.window
-    if (!visible) {
+    if (!App.splashVisible.value) {
         LaunchedEffect(window) {
             window?.setBackgroundDrawable(ColorDrawable(WINDOW_BACKGROUND))
         }
@@ -110,7 +107,7 @@ fun SplashOverlay() {
     LaunchedEffect(Unit) {
         delay(SPLASH_HOLD_MS)
         progress.animateTo(1f, tween(SPLASH_FADE_MS))
-        visible = false
+        App.splashVisible.value = false
     }
     Box(
         Modifier
