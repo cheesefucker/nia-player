@@ -52,6 +52,8 @@ data class Track(
     val source: String? = null,
     val video_id: String? = null,
     val thumbnail: String? = null,
+    val ytm_album_id: String? = null,
+    val ytm_artist_id: String? = null,
     val available: Boolean = true,
     val start: Double? = null,
     val end: Double? = null,

@@ -480,6 +480,10 @@ fun albumNav(item: PlayItem): NavTarget? {
     if (local != null) {
         return NavTarget.Album(id = local, title = item.album.orEmpty(), artist = item.artist, cover = item.cover)
     }
+    val ytmAlbum = item.ytmAlbumId
+    if (item.isYoutube && ytmAlbum != null) {
+        return NavTarget.YtmAlbum(browseId = ytmAlbum, title = item.album.orEmpty(), thumbnail = item.cover)
+    }
     val peerUrl = item.peerUrl
     if (item.isPeer && peerUrl != null) {
         val remote = item.albumId
@@ -506,6 +510,10 @@ fun artistNav(item: PlayItem): NavTarget? {
     val local = item.localArtistId
     if (local != null) {
         return NavTarget.Artist(id = local, name = item.artist)
+    }
+    val ytmArtist = item.ytmArtistId
+    if (item.isYoutube && ytmArtist != null) {
+        return NavTarget.YtmArtist(browseId = ytmArtist, name = item.artist)
     }
     if (item.isPeer) {
         return null

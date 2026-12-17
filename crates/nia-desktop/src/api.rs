@@ -35,6 +35,8 @@ pub struct Track {
     pub source: Option<String>,
     pub video_id: Option<String>,
     pub thumbnail: Option<String>,
+    pub ytm_album_id: Option<String>,
+    pub ytm_artist_id: Option<String>,
     pub bit_depth: Option<i64>,
     pub title: String,
     pub artist: String,

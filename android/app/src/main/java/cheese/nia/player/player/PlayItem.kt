@@ -40,6 +40,8 @@ data class PlayItem(
     val clipEnd: Double? = null,
     val peerUrl: String? = null,
     val peerName: String? = null,
+    val ytmAlbumId: String? = null,
+    val ytmArtistId: String? = null,
 ) {
     val isYoutube: Boolean
         get() = source == Source.YOUTUBE
@@ -133,6 +135,8 @@ data class PlayItem(
                 source = Source.YOUTUBE,
                 videoId = track.video_id,
                 thumbnail = track.thumbnail,
+                ytmAlbumId = track.ytm_album_id,
+                ytmArtistId = track.ytm_artist_id,
             )
         }
 

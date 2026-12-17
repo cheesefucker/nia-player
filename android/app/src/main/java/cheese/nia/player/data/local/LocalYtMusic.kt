@@ -157,6 +157,7 @@ object LocalYtMusic {
             ?: titleRuns.firstNotNullOfOrNull { run -> obj(obj(run, "navigationEndpoint"), "watchEndpoint")?.get("videoId")?.let { str(it) } }
             ?: return null
         val artists = ArrayList<String>()
+        var artistId: String? = null
         var album: String? = null
         for (column in columns.drop(1)) {
             for (run in runs(column)) {
@@ -164,6 +165,9 @@ object LocalYtMusic {
                 val id = browseEndpoint(obj(run, "navigationEndpoint"))?.get("browseId")?.let { str(it) }.orEmpty()
                 if (id.startsWith("UC")) {
                     artists.add(text)
+                    if (artistId == null) {
+                        artistId = id
+                    }
                 } else if (id.startsWith("MPRE")) {
                     album = text
                 }
@@ -181,6 +185,7 @@ object LocalYtMusic {
             source = "youtube",
             video_id = videoId,
             thumbnail = lastThumbnail(item["thumbnail"])?.let { upscale(it) } ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+            ytm_artist_id = artistId?.let { LocalYoutube.PREFIX + "https://www.youtube.com/channel/$it" },
         )
     }
 

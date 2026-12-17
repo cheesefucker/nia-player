@@ -85,6 +85,8 @@ pub fn youtube_track(item: &Value) -> Value {
         Value::String(name) => name.clone(),
         _ => String::new(),
     };
+    let album_id = item["album"]["id"].as_str().filter(|id| !id.is_empty());
+    let artist_id = item["artists"].as_array().into_iter().flatten().find_map(|artist| artist["id"].as_str().filter(|id| !id.is_empty()));
     let thumbs = if item["thumbnail"].is_array() { &item["thumbnail"] } else { &item["thumbnails"] };
     let duration = item["duration_seconds"]
         .as_i64()
@@ -102,6 +104,8 @@ pub fn youtube_track(item: &Value) -> Value {
         "album_id": 0,
         "album_artist_id": 0,
         "album_artist": artists,
+        "ytm_album_id": album_id,
+        "ytm_artist_id": artist_id,
         "has_cover": 0,
         "thumbnail": thumbnail_url(thumbs),
         "duration": duration,
@@ -167,6 +171,16 @@ pub fn radio(video_id: &str, local_query: LocalQuery) -> anyhow::Result<Vec<Valu
         items.push(localize(&conn, youtube_track(entry), local_query));
     }
     Ok(items)
+}
+
+pub fn track_links(video_id: &str) -> anyhow::Result<(Option<String>, Option<String>)> {
+    let playlist = ytmusic::watch_playlist(video_id, 1)?;
+    let entry = playlist["tracks"].as_array().and_then(|tracks| tracks.iter().find(|entry| entry["videoId"].as_str() == Some(video_id)));
+    let Some(entry) = entry else {
+        return Ok((None, None));
+    };
+    let track = youtube_track(entry);
+    Ok((track["ytm_album_id"].as_str().map(str::to_string), track["ytm_artist_id"].as_str().map(str::to_string)))
 }
 
 fn yt_dlp() -> Command {
@@ -436,6 +450,10 @@ pub fn album_page(browse_id: &str, local_query: LocalQuery) -> anyhow::Result<Va
         let mut track = youtube_track(item);
         let number = item["trackNumber"].as_i64().unwrap_or(index as i64 + 1);
         track["album"] = data["title"].clone();
+        track["ytm_album_id"] = json!(browse_id);
+        if track["ytm_artist_id"].is_null() {
+            track["ytm_artist_id"] = json!(artist_id);
+        }
         track["thumbnail"] = cover.clone();
         track["track_no"] = json!(number);
         track["available"] = json!(item["isAvailable"].as_bool().unwrap_or(true));

@@ -4,6 +4,8 @@ export interface Track {
   source?: 'local' | 'youtube'
   video_id?: string
   thumbnail?: string | null
+  ytm_album_id?: string | null
+  ytm_artist_id?: string | null
   bit_depth?: number | null
   duplicate_of?: number | null
   title: string

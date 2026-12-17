@@ -127,7 +127,37 @@ impl Player {
         player.start_output();
         let supervisor = player.clone();
         std::thread::Builder::new().name("player".into()).spawn(move || supervisor.supervise()).expect("player thread");
+        let linker = player.clone();
+        std::thread::Builder::new().name("ytm-links".into()).spawn(move || linker.fill_ytm_links()).expect("ytm links thread");
         player
+    }
+
+    fn fill_ytm_links(&self) {
+        let mut missing: Vec<String> = self
+            .inner
+            .state
+            .lock()
+            .queue
+            .iter()
+            .filter(|track| track.is_youtube() && track.ytm_album_id.is_none() && track.ytm_artist_id.is_none())
+            .filter_map(|track| track.video_id.clone())
+            .collect();
+        missing.sort();
+        missing.dedup();
+        for video_id in missing {
+            match nia_core::sources::youtube::track_links(&video_id) {
+                Ok((album, artist)) if album.is_some() || artist.is_some() => {
+                    let mut state = self.inner.state.lock();
+                    for track in state.queue.iter_mut().filter(|track| track.is_youtube() && track.video_id.as_deref() == Some(video_id.as_str())) {
+                        track.ytm_album_id = track.ytm_album_id.take().or_else(|| album.clone());
+                        track.ytm_artist_id = track.ytm_artist_id.take().or_else(|| artist.clone());
+                    }
+                    state.revision += 1;
+                }
+                Ok(_) => {}
+                Err(error) => log::warn!("ytm links {video_id}: {error:#}"),
+            }
+        }
     }
 
     pub fn attach(&self, ctx: &egui::Context) {

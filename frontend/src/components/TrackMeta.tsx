@@ -29,11 +29,19 @@ export function TrackMeta() {
         </div>
         <div className="now-playing__title">{current.title}</div>
         <div className="now-playing__credits">
-          {youtube ? <span>{current.artist}</span> : <Link to={`/artists/${current.album_artist_id}`}>{current.artist}</Link>}
+          {youtube ? (
+            current.ytm_artist_id ? <Link to={`/ytm/artist/${current.ytm_artist_id}`}>{current.artist}</Link> : <span>{current.artist}</span>
+          ) : (
+            <Link to={`/artists/${current.album_artist_id}`}>{current.artist}</Link>
+          )}
           {current.album && (
             <>
               <span className="now-playing__slash">/</span>
-              {youtube ? <span>{current.album}</span> : <Link to={`/albums/${current.album_id}`}>{current.album}</Link>}
+              {youtube ? (
+                current.ytm_album_id ? <Link to={`/ytm/album/${current.ytm_album_id}`}>{current.album}</Link> : <span>{current.album}</span>
+              ) : (
+                <Link to={`/albums/${current.album_id}`}>{current.album}</Link>
+              )}
             </>
           )}
           {albumData?.year ? (

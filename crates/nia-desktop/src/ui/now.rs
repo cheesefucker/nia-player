@@ -385,8 +385,7 @@ fn title_band(ui: &Ui, view: &mut View, state: &mut NowState, layout: &NowLayout
 /// Экран «Сейчас играет». `progress` — положение анимации открытия (0…1): фон проявляется и
 /// приподнимается, обложка перелетает из мини-плеера (`origin`) в центр, элементы управления появляются последними.
 #[allow(clippy::too_many_arguments)]
-pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &Track, player: &Player, open: bool, progress: f32, origin: Option<Rect>) {
-    let screen = ctx.content_rect();
+pub fn show(ctx: &egui::Context, view: &mut View, state: &mut NowState, track: &Track, player: &Player, open: bool, progress: f32, origin: Option<Rect>, screen: Rect) {
     let progress = progress.clamp(0.0, 1.0);
     let backdrop = bezier(EASE_OUT, progress / 0.75);
     let chrome = bezier(EASE_OUT, (progress - 0.4) / 0.6);
@@ -581,13 +580,17 @@ pub fn track_meta(ui: &mut Ui, view: &mut View, state: &mut MetaState) {
         cx += rect.width() + 10.0;
         rect.height()
     };
-    let artist_route = (!youtube && peer.is_none() && track.album_artist_id > 0).then_some(Route::Artist(track.album_artist_id));
+    let artist_route = match &track.ytm_artist_id {
+        Some(id) if youtube => Some(Route::YtmArtist(id.clone())),
+        _ => (!youtube && peer.is_none() && track.album_artist_id > 0).then_some(Route::Artist(track.album_artist_id)),
+    };
     let height = part(ui, view, &track.artist, theme::mono(13.0, 700), palette.text, None, artist_route);
     if !track.album.is_empty() {
         part(ui, view, "/", credits_font.clone(), alpha(palette.accent, 0.7), None, None);
         let album_route = match &peer {
             Some(origin) if track.album_id > 0 => Some(Route::PeerAlbum(origin.clone(), track.album_id)),
             None if !youtube && track.album_id > 0 => Some(Route::Album(track.album_id)),
+            None if youtube => track.ytm_album_id.clone().map(Route::YtmAlbum),
             _ => None,
         };
         part(ui, view, &track.album, credits_font.clone(), palette.muted(), None, album_route);

@@ -54,7 +54,13 @@ export function TrackList({ tracks, showAlbum = false, showCover = false, header
                     <>
                       {' · '}
                       {isYoutube(track) ? (
-                        track.album
+                        track.ytm_album_id ? (
+                          <Link to={`/ytm/album/${track.ytm_album_id}`} onClick={(e) => e.stopPropagation()}>
+                            {track.album}
+                          </Link>
+                        ) : (
+                          track.album
+                        )
                       ) : (
                         <Link to={`/albums/${track.album_id}`} onClick={(e) => e.stopPropagation()}>
                           {track.album}

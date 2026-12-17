@@ -98,7 +98,7 @@ object LocalYoutube {
         }
         val cover = best(info.thumbnails)
         val (type, title) = splitAlbumName(info.name)
-        val tracks = items.map { track(it, title, cover) }
+        val tracks = items.map { track(it, title, cover, id) }
         YtmAlbumPage(
             browse_id = id,
             title = title,
@@ -236,7 +236,7 @@ object LocalYoutube {
         return runCatching { service.streamLHFactory.getId(url) }.getOrDefault(url)
     }
 
-    private fun track(item: StreamInfoItem, album: String?, cover: String?): Track {
+    private fun track(item: StreamInfoItem, album: String?, cover: String?, albumId: String? = null): Track {
         val id = videoIdOf(item.url)
         return Track(
             id = 0,
@@ -247,6 +247,8 @@ object LocalYoutube {
             source = "youtube",
             video_id = id,
             thumbnail = best(item.thumbnails) ?: cover ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+            ytm_album_id = albumId,
+            ytm_artist_id = item.uploaderUrl?.takeIf { it.isNotBlank() }?.let { PREFIX + it },
         )
     }
 

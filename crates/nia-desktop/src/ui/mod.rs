@@ -40,6 +40,7 @@ const NAV_TOP: f32 = 56.0;
 const NOW_OPEN_CURVE: [f32; 4] = [0.2, 0.9, 0.25, 1.0];
 const NOW_CLOSE_CURVE: [f32; 4] = [0.4, 0.0, 0.2, 1.0];
 const NAV_BUTTON: f32 = 34.0;
+const QUEUE_WIDTH: f32 = 400.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Route {
@@ -223,6 +224,7 @@ pub struct NiaApp<'a> {
     now_from: f32,
     mini_cover: Option<Rect>,
     queue_changed: f64,
+    queue_from: f32,
     history: Vec<i64>,
     recorded: Option<i64>,
     started: Instant,
@@ -281,6 +283,7 @@ impl<'a> NiaApp<'a> {
             now_from: 0.0,
             mini_cover: None,
             queue_changed: -10.0,
+            queue_from: 0.0,
             history,
             recorded: None,
             started: Instant::now(),
@@ -342,6 +345,20 @@ impl<'a> NiaApp<'a> {
         self.now_from + (target - self.now_from) * eased
     }
 
+    fn queue_progress(&self, time: f64) -> f32 {
+        let target = if self.shared.show_queue { 1.0 } else { 0.0 };
+        let distance = (target - self.queue_from).abs();
+        let duration = if self.shared.show_queue { 0.35 } else { 0.28 } * distance.max(0.35) as f64;
+        let linear = ((time - self.queue_changed) / duration).clamp(0.0, 1.0) as f32;
+        let eased = bezier(NOW_CLOSE_CURVE, linear);
+        self.queue_from + (target - self.queue_from) * eased
+    }
+
+    fn queue_width(&self, ctx: &egui::Context, time: f64) -> f32 {
+        let width = QUEUE_WIDTH.min(ctx.content_rect().width() * 0.5);
+        width * self.queue_progress(time)
+    }
+
     fn go_back(&mut self) {
         if self.now_open {
             self.set_now_open(false);
@@ -368,8 +385,10 @@ impl<'a> NiaApp<'a> {
         if self.shared.show_queue == visible {
             return;
         }
+        let time = self.time();
+        self.queue_from = self.queue_progress(time);
         self.shared.show_queue = visible;
-        self.queue_changed = self.time();
+        self.queue_changed = time;
         self.shared.config.show_queue = visible;
         if let Err(error) = self.shared.config.save() {
             log::warn!("config save: {error}");
@@ -867,20 +886,19 @@ impl<'a> NiaApp<'a> {
 
     fn queue_panel(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         let time = self.time();
-        let elapsed = time - self.queue_changed;
-        let visible = self.shared.show_queue;
-        if !visible && elapsed > 0.22 {
-            return;
-        }
-        let t = if visible { bezier(widgets::EASE_OUT, (elapsed / 0.35) as f32) } else { 1.0 - (elapsed / 0.22) as f32 };
-        if t < 1.0 || !visible {
+        let progress = self.queue_progress(time);
+        let target = if self.shared.show_queue { 1.0 } else { 0.0 };
+        if progress != target {
             ctx.request_repaint();
+        }
+        if progress <= 0.0 {
+            return;
         }
         let screen = ctx.content_rect();
         let bottom = if self.now_open || self.shared.player.current().is_none() { 0.0 } else { PLAYER };
-        let width = 400.0f32.min(screen.width());
-        let offset = 40.0 * (1.0 - t.clamp(0.0, 1.0));
-        let rect = Rect::from_min_max(pos2(screen.right() - width + offset, screen.top()), pos2(screen.right() + offset, screen.bottom() - bottom));
+        let width = QUEUE_WIDTH.min(screen.width() * 0.5);
+        let left = screen.right() - width * progress;
+        let rect = Rect::from_min_max(pos2(left, screen.top()), pos2(left + width, screen.bottom() - bottom));
         let palette = self.palette;
         let player = self.shared.player.clone();
         queue::finish_drag(ctx, &player);
@@ -888,8 +906,7 @@ impl<'a> NiaApp<'a> {
         let mut meta = std::mem::take(&mut self.meta);
         let mut parts = self.view_parts(time);
         egui::Area::new(egui::Id::unique("queue-panel")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
-            ui.set_opacity(t.clamp(0.0, 1.0));
-            ui.set_clip_rect(rect.expand2(vec2(60.0, 0.0)));
+            ui.set_clip_rect(Rect::from_min_max(pos2(rect.left() - 60.0, rect.top()), pos2(screen.right(), rect.bottom())));
             let (rect, _) = ui.allocate_exact_size(rect.size(), Sense::click_and_drag());
             widgets::shadow(ui, rect, 0.0, 0.0, 40.0, Color32::from_black_alpha(90));
             ui.painter().rect_filled(rect, CornerRadius::ZERO, palette.elevated());
@@ -913,6 +930,7 @@ impl<'a> NiaApp<'a> {
             let line = body.cursor().min.y;
             body.painter().line_segment([pos2(rect.left(), line), pos2(rect.right(), line)], Stroke::new(1.0, palette.border()));
             body.add_space(8.0);
+            body.spacing_mut().item_spacing.y = 0.0;
             egui::ScrollArea::vertical().id_salt("queue-list").auto_shrink(false).show_rows(&mut body, queue::ROW, queue.len(), |ui, range| {
                 egui::Frame::new().inner_margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 }).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
@@ -1208,11 +1226,15 @@ impl eframe::App for NiaApp<'_> {
         let now_progress = self.now_progress(time);
         let now_visible = self.now_open || now_progress > 0.0;
         let base_fade = 1.0 - now_progress;
+        let queue_width = self.queue_width(&ctx, time);
         if base_fade > 0.0 {
             root.scope(|ui| {
                 ui.set_opacity(base_fade);
                 if let Some(track) = &track {
                     self.player_bar(ui, &mut actions, track);
+                }
+                if queue_width > 0.5 {
+                    egui::Panel::right("queue-space").exact_size(queue_width).resizable(false).show_separator_line(false).frame(egui::Frame::NONE).show(ui, |_| {});
                 }
                 self.sidebar(ui, &mut actions);
                 self.content(ui, &mut actions, track.as_ref());
@@ -1229,7 +1251,9 @@ impl eframe::App for NiaApp<'_> {
             let origin = self.mini_cover;
             let mut parts = self.view_parts(time);
             let view = &mut parts.view(&palette, &mut actions);
-            now::show(&ctx, view, &mut state, track, &player, open, now_progress, origin);
+            let mut area = ctx.content_rect();
+            area.max.x -= queue_width;
+            now::show(&ctx, view, &mut state, track, &player, open, now_progress, origin, area);
             let repaint = view.repaint.get();
             self.now = state;
             if repaint || playing {

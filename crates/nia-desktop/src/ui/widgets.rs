@@ -1059,6 +1059,17 @@ pub fn track_menu_body(ui: &mut Ui, view: &mut View, track: &Track, queue_action
         if track.album_artist_id > 0 && menu::item(ui, view, "artists", t("К артисту")) {
             view.actions.push(Action::Open(Route::Artist(track.album_artist_id)));
         }
+    } else {
+        if let Some(id) = &track.ytm_album_id
+            && menu::item(ui, view, "albums", t("К альбому"))
+        {
+            view.actions.push(Action::Open(Route::YtmAlbum(id.clone())));
+        }
+        if let Some(id) = &track.ytm_artist_id
+            && menu::item(ui, view, "artists", t("К артисту"))
+        {
+            view.actions.push(Action::Open(Route::YtmArtist(id.clone())));
+        }
     }
     menu::find(ui, view, &menu::track_query(track), track.is_youtube());
     menu::separator(ui, view);
