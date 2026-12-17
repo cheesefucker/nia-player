@@ -497,7 +497,10 @@ impl<'a> NiaApp<'a> {
             }),
             Action::Background(job) => self.background(ctx, job),
             Action::Toast(message) => self.toast(message),
-            Action::ToggleQueue => self.toggle_queue(!self.shared.show_queue),
+            Action::ToggleQueue => {
+                self.toggle_queue(!self.shared.show_queue);
+                ctx.request_repaint();
+            }
             Action::CloseNowPlaying => self.set_now_open(false),
             Action::PlayCollection(source, mode) => self.run_player_job(ctx, move |api, player| {
                 let tracks: Vec<Track> = match &source {
@@ -884,8 +887,7 @@ impl<'a> NiaApp<'a> {
         }
     }
 
-    fn queue_panel(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
-        let time = self.time();
+    fn queue_panel(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>, time: f64) {
         let progress = self.queue_progress(time);
         let target = if self.shared.show_queue { 1.0 } else { 0.0 };
         if progress != target {
@@ -905,7 +907,7 @@ impl<'a> NiaApp<'a> {
         let (queue, index) = player.with(|state| (state.queue.clone(), state.index));
         let mut meta = std::mem::take(&mut self.meta);
         let mut parts = self.view_parts(time);
-        egui::Area::new(egui::Id::unique("queue-panel")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
+        egui::Area::new(egui::Id::unique("queue-panel")).order(egui::Order::Foreground).fixed_pos(rect.min).constrain(false).show(ctx, |ui| {
             ui.set_clip_rect(Rect::from_min_max(pos2(rect.left() - 60.0, rect.top()), pos2(screen.right(), rect.bottom())));
             let (rect, _) = ui.allocate_exact_size(rect.size(), Sense::click_and_drag());
             widgets::shadow(ui, rect, 0.0, 0.0, 40.0, Color32::from_black_alpha(90));
@@ -1260,7 +1262,7 @@ impl eframe::App for NiaApp<'_> {
                 ctx.request_repaint();
             }
         }
-        self.queue_panel(&ctx, &mut actions);
+        self.queue_panel(&ctx, &mut actions, time);
         let palette = self.palette;
         let mut inbox = std::mem::replace(&mut self.inbox, pairing::Inbox::new());
         {
