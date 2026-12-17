@@ -3,6 +3,7 @@ import { api, formatDuration, isYoutube } from '../api'
 import type { Track } from '../api'
 import { usePlayer, usePlayerTime } from '../player/PlayerContext'
 import { Icon } from './Icon'
+import { SleepTimer } from './SleepTimer'
 import { t, tm } from '../i18n'
 
 export function ProgressBar({ className = '' }: { className?: string }) {
@@ -59,6 +60,7 @@ export function Controls({ large = false }: { large?: boolean }) {
         <Icon name="repeat" size={large ? 22 : 18} />
         {repeat === 'one' && <span className="badge">1</span>}
       </button>
+      <SleepTimer large={large} />
     </div>
   )
 }

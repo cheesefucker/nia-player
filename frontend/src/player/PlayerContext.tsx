@@ -17,6 +17,9 @@ interface PlayerState {
   repeat: RepeatMode
   volume: number
   quality: Quality
+  sleepMinutes: number | null
+  sleepRemaining: number
+  setSleepTimer: (minutes: number | null) => void
   playTracks: (tracks: Track[], startIndex?: number) => void
   playAt: (index: number) => void
   playNext: (tracks: Track[]) => void
@@ -44,6 +47,9 @@ interface PlayerTime {
 const STORAGE_KEY = 'nia.player.v2'
 const RESUME_KEY = 'nia.player.resume'
 const RESUME_SAVE_INTERVAL = 2000
+const SLEEP_FADE_SECONDS = 15
+
+export const SLEEP_PRESETS = [15, 30, 45, 60, 90]
 
 const PlayerContext = createContext<PlayerState | null>(null)
 const PlayerTimeContext = createContext<PlayerTime>({ position: 0, duration: 0 })
@@ -162,6 +168,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [repeat, setRepeat] = useState<RepeatMode>(persisted.repeat ?? 'off')
   const [volume, setVolumeState] = useState(persisted.volume ?? 1)
   const [quality, setQualityState] = useState<Quality>(persisted.quality ?? 'original')
+  const [sleepMinutes, setSleepMinutes] = useState<number | null>(null)
+  const [sleepRemaining, setSleepRemaining] = useState(0)
+  const sleepEndsAtRef = useRef<number | null>(null)
+  const sleepFadeRef = useRef(1)
+  const volumeRef = useRef(volume)
   const [time, setTime] = useState<PlayerTime>({ position: 0, duration: 0 })
   const [radioLoading, setRadioLoading] = useState(false)
   const [radioError, setRadioError] = useState<string | null>(null)
@@ -196,8 +207,56 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    audioRef.current.volume = volume
+    volumeRef.current = volume
+    audioRef.current.volume = volume * sleepFadeRef.current
   }, [volume])
+
+  useEffect(() => {
+    if (sleepMinutes === null) {
+      return
+    }
+    const audio = audioRef.current
+    const tick = () => {
+      const endsAt = sleepEndsAtRef.current
+      if (endsAt === null) {
+        return
+      }
+      const remaining = Math.max(0, Math.round((endsAt - Date.now()) / 1000))
+      setSleepRemaining(remaining)
+      if (remaining <= SLEEP_FADE_SECONDS) {
+        sleepFadeRef.current = remaining / SLEEP_FADE_SECONDS
+        audio.volume = volumeRef.current * sleepFadeRef.current
+      }
+      if (remaining === 0) {
+        audio.pause()
+        sleepEndsAtRef.current = null
+        sleepFadeRef.current = 1
+        audio.volume = volumeRef.current
+        setSleepMinutes(null)
+        setSleepRemaining(0)
+      }
+    }
+    tick()
+    const interval = window.setInterval(tick, 1000)
+    return () => window.clearInterval(interval)
+  }, [sleepMinutes])
+
+  const setSleepTimer = useCallback((minutes: number | null) => {
+    const audio = audioRef.current
+    if (minutes === null || minutes <= 0) {
+      sleepEndsAtRef.current = null
+      sleepFadeRef.current = 1
+      audio.volume = volumeRef.current
+      setSleepMinutes(null)
+      setSleepRemaining(0)
+      return
+    }
+    sleepEndsAtRef.current = Date.now() + minutes * 60_000
+    sleepFadeRef.current = 1
+    audio.volume = volumeRef.current
+    setSleepMinutes(minutes)
+    setSleepRemaining(minutes * 60)
+  }, [])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -548,11 +607,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const state = useMemo<PlayerState>(
     () => ({
       queue, index, current, playing, shuffle, repeat, volume, quality,
+      sleepMinutes, sleepRemaining, setSleepTimer,
       playTracks, playAt, playNext, addToQueue, removeAt, moveAt, toggle, next, prev, seek, setVolume,
       toggleShuffle, cycleRepeat, setQuality, radioLoading, radioError, startRadio,
     }),
     [
       queue, index, current, playing, shuffle, repeat, volume, quality,
+      sleepMinutes, sleepRemaining, setSleepTimer,
       playTracks, playAt, playNext, addToQueue, removeAt, moveAt, toggle, next, prev, seek, setVolume,
       toggleShuffle, cycleRepeat, setQuality, radioLoading, radioError, startRadio,
     ],

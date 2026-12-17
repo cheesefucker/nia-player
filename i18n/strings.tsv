@@ -576,3 +576,6 @@ zip-архивом в мессенджер или другое приложен�
 копирую…		copying…	copiando…	көчүрүп жатам…
 в присланном нет аудиофайлов		there are no audio files in what was sent	lo enviado no contiene archivos de audio	жөнөтүлгөн нерседе аудиофайлдар жок
 В том, чем поделились, нет magnet-ссылки или .torrent		What was shared has no magnet link or .torrent	Lo compartido no tiene enlace magnet ni .torrent	Бөлүшүлгөн нерседе magnet-шилтеме же .torrent жок
+Таймер сна		Sleep timer	Temporizador de sueño	Укуу таймери
+Отменить таймер		Cancel timer	Cancelar temporizador	Таймерди жоюу
+Остановится через {}		Stops in {}	Se detiene en {}	{} кийин токтойт
