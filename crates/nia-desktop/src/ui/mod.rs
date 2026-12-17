@@ -83,6 +83,8 @@ pub fn parse_route(text: &str) -> Option<Route> {
     }
 }
 
+const SUPER_SHORTCUT_WINDOW: Duration = Duration::from_millis(1500);
+
 pub type Job = Box<dyn FnOnce(&Api) -> anyhow::Result<String> + Send>;
 
 pub enum Action {
@@ -92,6 +94,7 @@ pub enum Action {
     Enqueue(Vec<Track>),
     PlayNext(Vec<Track>),
     Radio(Track),
+    RadioMood(nia_core::ytmusic::RadioMood),
     DownloadYoutube(Track),
     PlayAlbum(i64, bool),
     PlayArtist(i64, bool),
@@ -208,6 +211,7 @@ pub struct NiaApp<'a> {
     palette_target: Palette,
     palette_changed: Instant,
     palette_applied: Option<Palette>,
+    super_at: Option<Instant>,
     page_theme: Option<Theme>,
     background: Background,
     meta: now::MetaState,
@@ -267,6 +271,7 @@ impl<'a> NiaApp<'a> {
             palette_target: palette,
             palette_changed: Instant::now(),
             palette_applied: None,
+            super_at: None,
             page_theme: None,
             background: Background::None,
             meta: now::MetaState::default(),
@@ -446,7 +451,13 @@ impl<'a> NiaApp<'a> {
             }
             Action::Radio(track) => {
                 self.toast(t("Собираю радио…"));
-                self.run_player_job(ctx, move |_, player| player.start_radio(track));
+                let settings = self.shared.config.radio_settings();
+                self.run_player_job(ctx, move |_, player| player.start_radio(track, settings));
+            }
+            Action::RadioMood(mood) => {
+                self.toast(t("Собираю радио…"));
+                let settings = self.shared.config.radio_settings();
+                self.run_player_job(ctx, move |_, player| player.retune_radio(mood, settings));
             }
             Action::DownloadYoutube(track) => {
                 let body = json!({
@@ -624,9 +635,14 @@ impl<'a> NiaApp<'a> {
 
     fn handle_keys(&mut self, ctx: &egui::Context) {
         let typing = ctx.memory(|memory| memory.focused().is_some()) && ctx.egui_wants_keyboard_input();
-        let (space, slash, find, back, forward, next, previous, escape) = ctx.input(|input| {
+        let (space, super_seen, slash, find, back, forward, next, previous, escape) = ctx.input(|input| {
             (
-                input.key_pressed(Key::Space),
+                input.events.iter().any(|event| {
+                    matches!(event, egui::Event::Key { key: Key::Space, pressed: true, repeat: false, modifiers, .. } if modifiers.is_none())
+                }),
+                input.key_down(Key::SuperLeft)
+                    || input.key_down(Key::SuperRight)
+                    || input.events.iter().any(|event| matches!(event, egui::Event::Key { key: Key::SuperLeft | Key::SuperRight, .. })),
                 input.key_pressed(Key::Slash),
                 input.modifiers.command && input.key_pressed(Key::F),
                 (input.modifiers.alt && input.key_pressed(Key::ArrowLeft)) || input.pointer.button_pressed(PointerButton::Extra1),
@@ -636,6 +652,9 @@ impl<'a> NiaApp<'a> {
                 input.key_pressed(Key::Escape),
             )
         });
+        if super_seen {
+            self.super_at = Some(Instant::now());
+        }
         if back {
             self.go_back();
         }
@@ -657,7 +676,8 @@ impl<'a> NiaApp<'a> {
         if typing {
             return;
         }
-        if space {
+        let after_super = self.super_at.is_some_and(|at| at.elapsed() < SUPER_SHORTCUT_WINDOW);
+        if space && !after_super {
             self.shared.player.toggle();
         }
         if next {
@@ -904,7 +924,7 @@ impl<'a> NiaApp<'a> {
         let palette = self.palette;
         let player = self.shared.player.clone();
         queue::finish_drag(ctx, &player);
-        let (queue, index) = player.with(|state| (state.queue.clone(), state.index));
+        let (queue, index, radio) = player.with(|state| (state.queue.clone(), state.index, state.radio.clone()));
         let mut meta = std::mem::take(&mut self.meta);
         let mut parts = self.view_parts(time);
         egui::Area::new(egui::Id::unique("queue-panel")).order(egui::Order::Foreground).fixed_pos(rect.min).constrain(false).show(ctx, |ui| {
@@ -925,6 +945,11 @@ impl<'a> NiaApp<'a> {
                 view.actions.push(Action::ToggleQueue);
             }
             let mut body = child.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(rect.left(), header.bottom()), rect.max)));
+            if let Some(radio) = &radio {
+                egui::Frame::new().inner_margin(egui::Margin { left: 20, right: 20, top: 0, bottom: 8 }).show(&mut body, |ui| {
+                    radio_mood_select(ui, view, radio);
+                });
+            }
             egui::Frame::new().inner_margin(egui::Margin { left: 20, right: 20, top: 4, bottom: 16 }).show(&mut body, |ui| {
                 ui.set_width(ui.available_width());
                 now::track_meta(ui, view, &mut meta);
@@ -1416,4 +1441,42 @@ pub fn run_window(shared: &mut Shared) -> eframe::Result {
     };
 
     eframe::run_native("nia", options, Box::new(|cc| Ok(Box::new(NiaApp::new(cc, shared)))))
+}
+
+fn radio_mood_select(ui: &mut Ui, view: &mut View, radio: &crate::player::RadioSession) {
+    let current = radio.moods.iter().find(|mood| mood.id == radio.mood).map(|mood| radio_mood_label(&mood.id, &mood.label)).unwrap_or_else(|| radio_mood_label(&radio.mood, &radio.mood));
+    let label = tf("Радио: {}", &[&current]);
+    let response = widgets::Button::new(Some("radio"), &label).show(ui, view).on_hover_text(t("Режим радио"));
+    egui::Popup::menu(&response).show(|ui| {
+        ui.set_width(280.0);
+        ui.spacing_mut().item_spacing.y = 2.0;
+        let (main, genres): (Vec<_>, Vec<_>) = radio.moods.iter().partition(|mood| RADIO_MOODS.contains(&mood.id.as_str()));
+        for (index, group) in [main, genres].into_iter().enumerate() {
+            if group.is_empty() {
+                continue;
+            }
+            if index > 0 {
+                menu::separator(ui, view);
+            }
+            for mood in group {
+                let selected = mood.id == radio.mood;
+                if menu::choice(ui, view, &radio_mood_label(&mood.id, &mood.label), selected) && !selected {
+                    view.actions.push(Action::RadioMood(mood.clone()));
+                }
+            }
+        }
+    });
+}
+
+pub const RADIO_MOODS: [&str; 5] = ["All", "Popular", "Discover", "Deep cuts", "Party"];
+
+pub fn radio_mood_label(id: &str, label: &str) -> String {
+    match id {
+        "All" => t("Всё подряд").to_string(),
+        "Popular" => t("Популярное").to_string(),
+        "Discover" => t("Новое").to_string(),
+        "Deep cuts" => t("Редкое").to_string(),
+        "Party" => t("Вечеринка").to_string(),
+        _ => label.to_string(),
+    }
 }

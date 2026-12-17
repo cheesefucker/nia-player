@@ -96,6 +96,7 @@ fun SettingsScreen() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding()) {
         item { PageTitle(tr("Настройки"), null, back = true) }
         item { AppearanceCard() }
+        item { RadioCard() }
         item { cheese.nia.player.ui.components.UpdatesCard() }
         item {
             SettingsCard(tr("Библиотека телефона")) {

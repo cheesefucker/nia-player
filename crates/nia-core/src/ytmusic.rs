@@ -1,7 +1,9 @@
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use parking_lot::Mutex;
 use regex::Regex;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::http::client;
@@ -273,10 +275,37 @@ pub fn search(query: &str, filter: &str, limit: usize) -> anyhow::Result<Vec<Val
     Ok(results)
 }
 
+pub const MOOD_ALL: &str = "All";
+const WATCH_CONTINUATIONS: usize = 5;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RadioMood {
+    pub id: String,
+    pub label: String,
+    pub playlist_id: String,
+    pub params: Option<String>,
+}
+
 pub fn watch_playlist(video_id: &str, limit: usize) -> anyhow::Result<Value> {
-    let data = request(
-        "next",
-        json!({
+    let (tracks, _) = radio_playlist(video_id, None, limit)?;
+    Ok(json!({"tracks": tracks}))
+}
+
+pub fn radio_playlist(video_id: &str, mood: Option<&RadioMood>, limit: usize) -> anyhow::Result<(Vec<Value>, Vec<RadioMood>)> {
+    let body = match mood.filter(|mood| mood.id != MOOD_ALL) {
+        Some(mood) => {
+            let mut body = json!({
+                "enablePersistentPlaylistPanel": true,
+                "isAudioOnly": true,
+                "tunerSettingValue": "AUTOMIX_SETTING_NORMAL",
+                "playlistId": mood.playlist_id,
+            });
+            if let Some(params) = &mood.params {
+                body["params"] = Value::String(params.clone());
+            }
+            body
+        }
+        None => json!({
             "enablePersistentPlaylistPanel": true,
             "isAudioOnly": true,
             "tunerSettingValue": "AUTOMIX_SETTING_NORMAL",
@@ -284,28 +313,64 @@ pub fn watch_playlist(video_id: &str, limit: usize) -> anyhow::Result<Value> {
             "playlistId": format!("RDAMVM{video_id}"),
             "params": "wAEB",
         }),
-    )?;
-    let mut tracks = Vec::new();
-    for item in collect(&data, "playlistPanelVideoRenderer") {
-        let Some(id) = item["videoId"].as_str() else {
-            continue;
-        };
-        let subtitle = parse_subtitle(&runs(&item["longBylineText"]));
-        let length = text_of(&item["lengthText"]);
-        tracks.push(json!({
-            "videoId": id,
-            "title": text_of(&item["title"]),
-            "artists": subtitle.artists,
-            "album": subtitle.album,
-            "year": subtitle.year,
-            "length": if length.is_empty() { Value::Null } else { Value::String(length.clone()) },
-            "thumbnail": thumbnails(&item["thumbnail"]),
-        }));
-        if tracks.len() >= limit {
+    };
+    let mut data = request("next", body)?;
+    let moods = radio_moods(&data);
+    let mut tracks: Vec<Value> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut pages = 0;
+    loop {
+        for item in collect(&data, "playlistPanelVideoRenderer") {
+            let Some(id) = item["videoId"].as_str() else {
+                continue;
+            };
+            if !seen.insert(id.to_string()) {
+                continue;
+            }
+            let subtitle = parse_subtitle(&runs(&item["longBylineText"]));
+            let length = text_of(&item["lengthText"]);
+            tracks.push(json!({
+                "videoId": id,
+                "title": text_of(&item["title"]),
+                "artists": subtitle.artists,
+                "album": subtitle.album,
+                "year": subtitle.year,
+                "length": if length.is_empty() { Value::Null } else { Value::String(length.clone()) },
+                "thumbnail": thumbnails(&item["thumbnail"]),
+            }));
+        }
+        if tracks.len() >= limit || pages >= WATCH_CONTINUATIONS {
             break;
         }
+        let token = first(&data, "nextRadioContinuationData").and_then(|next| next["continuation"].as_str()).map(str::to_string);
+        let Some(token) = token else {
+            break;
+        };
+        data = request("next", json!({"enablePersistentPlaylistPanel": true, "isAudioOnly": true, "continuation": token}))?;
+        pages += 1;
     }
-    Ok(json!({"tracks": tracks}))
+    tracks.truncate(limit);
+    Ok((tracks, moods))
+}
+
+fn radio_moods(data: &Value) -> Vec<RadioMood> {
+    let mut moods: Vec<RadioMood> = Vec::new();
+    for chip in collect(data, "chipCloudChipRenderer") {
+        let watch = &chip["navigationEndpoint"]["queueUpdateCommand"]["fetchContentsCommand"]["watchEndpoint"];
+        let Some(playlist_id) = watch["playlistId"].as_str() else {
+            continue;
+        };
+        let label = text_of(&chip["text"]);
+        if label.is_empty() {
+            continue;
+        }
+        let id = chip["uniqueId"].as_str().map(str::to_string).unwrap_or_else(|| label.clone());
+        if moods.iter().any(|mood| mood.id == id) {
+            continue;
+        }
+        moods.push(RadioMood { id, label, playlist_id: playlist_id.to_string(), params: watch["params"].as_str().map(str::to_string) });
+    }
+    moods
 }
 
 pub fn album(browse_id: &str) -> anyhow::Result<Value> {

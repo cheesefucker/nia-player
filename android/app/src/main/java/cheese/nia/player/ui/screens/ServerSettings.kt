@@ -99,6 +99,64 @@ fun AppearanceCard() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+fun RadioCard() {
+    var mood by remember { mutableStateOf(AppSettings.radioMood) }
+    var blend by remember { mutableStateOf(AppSettings.radioBlend) }
+    var limit by remember { mutableStateOf(AppSettings.radioArtistLimit) }
+    var spread by remember { mutableStateOf(AppSettings.radioSpread) }
+    var drift by remember { mutableStateOf(AppSettings.radioDrift) }
+    SettingsCard(tr("Радио")) {
+        Text(tr("Режим по умолчанию"), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
+        Muted(tr("Его можно сменить и в очереди, когда играет радио."))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (id in cheese.nia.player.ui.player.RADIO_MOODS) {
+                Chip(cheese.nia.player.ui.player.radioMoodLabel(id, id), mood == id) {
+                    mood = id
+                    AppSettings.radioMood = id
+                }
+            }
+        }
+        RadioSwitch(tr("Подмешивать новое"), tr("К обычному радио добавлять ленту Discover: больше незнакомых исполнителей."), blend) {
+            blend = it
+            AppSettings.radioBlend = it
+        }
+        Text(tr("Треков одного исполнителя"), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (choice in listOf(1, 2, 3, 5, 0)) {
+                Chip(if (choice == 0) tr("Без ограничения") else choice.toString(), limit == choice) {
+                    limit = choice
+                    AppSettings.radioArtistLimit = choice
+                }
+            }
+        }
+        RadioSwitch(tr("Не ставить исполнителя подряд"), tr("Треки одного исполнителя разносятся по подборке."), spread) {
+            spread = it
+            AppSettings.radioSpread = it
+        }
+        RadioSwitch(tr("Уходить дальше"), tr("Добирать радио от пары треков из середины подборки: она уходит дальше от исходного трека."), drift) {
+            drift = it
+            AppSettings.radioDrift = it
+        }
+    }
+}
+
+@Composable
+private fun RadioSwitch(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = MonoFont)
+            Muted(hint)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = Accent, checkedThumbColor = OnAccent, uncheckedTrackColor = Surface1),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 fun SoulseekCard() {
     val status by cheese.nia.player.data.local.LocalSoulseek.status.collectAsState()
     var editing by remember { mutableStateOf(false) }

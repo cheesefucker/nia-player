@@ -27,6 +27,11 @@ pub struct DesktopConfig {
     pub language: String,
     pub check_updates: bool,
     pub skipped_update: String,
+    pub radio_mood: String,
+    pub radio_blend: bool,
+    pub radio_artist_limit: usize,
+    pub radio_spread: bool,
+    pub radio_drift: bool,
 }
 
 impl Default for DesktopConfig {
@@ -52,6 +57,11 @@ impl Default for DesktopConfig {
             language: String::new(),
             check_updates: true,
             skipped_update: String::new(),
+            radio_mood: nia_core::ytmusic::MOOD_ALL.to_string(),
+            radio_blend: true,
+            radio_artist_limit: 3,
+            radio_spread: true,
+            radio_drift: false,
         }
     }
 }
@@ -92,6 +102,16 @@ impl DesktopConfig {
         std::fs::create_dir_all(config_dir())?;
         let bytes = serde_json::to_vec_pretty(self).map_err(std::io::Error::other)?;
         nia_core::files::write_atomic(&config_path(), &bytes)
+    }
+
+    pub fn radio_settings(&self) -> crate::player::RadioSettings {
+        crate::player::RadioSettings {
+            default_mood: self.radio_mood.clone(),
+            blend: self.radio_blend,
+            artist_limit: self.radio_artist_limit,
+            spread: self.radio_spread,
+            drift: self.radio_drift,
+        }
     }
 
     pub fn needs_restart(&self, running: &DesktopConfig) -> bool {

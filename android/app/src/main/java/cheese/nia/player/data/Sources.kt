@@ -1,10 +1,12 @@
 package cheese.nia.player.data
 
-import cheese.nia.player.data.api.Track
+import cheese.nia.player.data.api.RadioMood
+import cheese.nia.player.data.api.RadioResult
 import cheese.nia.player.data.api.YtmAlbumPage
 import cheese.nia.player.data.api.YtmArtistPage
 import cheese.nia.player.data.api.YtmSearchResponse
 import cheese.nia.player.data.local.LocalYoutube
+import cheese.nia.player.data.local.Radio
 
 object Sources {
 
@@ -20,8 +22,8 @@ object Sources {
         return LocalYoutube.artist(id)
     }
 
-    suspend fun radio(trackId: Long?, videoId: String?, title: String?, artist: String?): List<Track> {
-        return LocalYoutube.radio(videoId, title, artist)
+    suspend fun radio(videoId: String?, title: String?, artist: String?, mood: RadioMood?, moods: List<RadioMood>): RadioResult {
+        return Radio.build(videoId, title, artist, mood, moods)
     }
 
     fun youtubeStream(videoId: String): String {

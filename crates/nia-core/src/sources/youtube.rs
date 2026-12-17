@@ -13,6 +13,7 @@ use lofty::picture::{MimeType, Picture, PictureType};
 use parking_lot::Mutex;
 use regex::Regex;
 use rusqlite::Connection;
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::config::settings;
@@ -20,7 +21,7 @@ use crate::db::{self, normalize, now};
 use crate::downloads::{self, Field, text};
 use crate::http::client;
 use crate::library_import::safe_name;
-use crate::ytmusic;
+use crate::ytmusic::{self, RadioMood};
 
 pub const SOURCE: &str = "youtube";
 const STREAM_FORMAT: &str = "bestaudio[acodec=opus]/bestaudio[ext=m4a]/bestaudio";
@@ -156,21 +157,128 @@ pub fn find_video_id(title: &str, artist: &str) -> anyhow::Result<Option<String>
     Ok(results.first().and_then(|result| result["videoId"].as_str()).map(str::to_string))
 }
 
-pub fn radio(video_id: &str, local_query: LocalQuery) -> anyhow::Result<Vec<Value>> {
-    let playlist = ytmusic::watch_playlist(video_id, 50)?;
-    let conn = db::connect()?;
-    let mut seen: HashSet<String> = HashSet::new();
-    let mut items = Vec::new();
-    for entry in playlist["tracks"].as_array().into_iter().flatten() {
-        let Some(id) = entry["videoId"].as_str() else {
-            continue;
-        };
-        if !seen.insert(id.to_string()) {
-            continue;
+const RADIO_LIMIT: usize = 50;
+const MOOD_DISCOVER: &str = "Discover";
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct RadioOptions {
+    pub mood: Option<RadioMood>,
+    pub moods: Vec<RadioMood>,
+    pub default_mood: Option<String>,
+    pub blend: bool,
+    pub artist_limit: usize,
+    pub spread: bool,
+    pub drift: bool,
+}
+
+pub struct RadioMix {
+    pub items: Vec<Value>,
+    pub moods: Vec<RadioMood>,
+    pub mood: String,
+}
+
+pub fn radio(video_id: &str, options: &RadioOptions, local_query: LocalQuery) -> anyhow::Result<RadioMix> {
+    let mut moods = options.moods.clone();
+    let (main, chosen) = match &options.mood {
+        None => {
+            let (base, found) = ytmusic::radio_playlist(video_id, None, RADIO_LIMIT)?;
+            moods = found;
+            let chosen = options
+                .default_mood
+                .as_deref()
+                .filter(|id| *id != ytmusic::MOOD_ALL)
+                .and_then(|id| moods.iter().find(|mood| mood.id == id).cloned());
+            let main = match &chosen {
+                Some(mood) => ytmusic::radio_playlist(video_id, Some(mood), RADIO_LIMIT).map(|(tracks, _)| tracks).unwrap_or(base),
+                None => base,
+            };
+            (main, chosen)
         }
-        items.push(localize(&conn, youtube_track(entry), local_query));
+        Some(mood) => {
+            let chosen = Some(mood.clone()).filter(|mood| mood.id != ytmusic::MOOD_ALL);
+            let (tracks, found) = ytmusic::radio_playlist(video_id, chosen.as_ref(), RADIO_LIMIT)?;
+            if moods.is_empty() {
+                moods = found;
+            }
+            (tracks, chosen)
+        }
+    };
+    let mut sources: Vec<(String, Option<RadioMood>)> = Vec::new();
+    if chosen.is_none()
+        && options.blend
+        && let Some(discover) = moods.iter().find(|mood| mood.id == MOOD_DISCOVER)
+    {
+        sources.push((video_id.to_string(), Some(discover.clone())));
     }
-    Ok(items)
+    if options.drift {
+        for seed in drift_seeds(&main) {
+            sources.push((seed, chosen.clone()));
+        }
+    }
+    let extras: Vec<Vec<Value>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = sources
+            .iter()
+            .map(|(seed, mood)| scope.spawn(move || ytmusic::radio_playlist(seed, mood.as_ref(), RADIO_LIMIT).map(|(tracks, _)| tracks).unwrap_or_default()))
+            .collect();
+        handles.into_iter().map(|handle| handle.join().unwrap_or_default()).collect()
+    });
+    let mut lists = vec![main];
+    lists.extend(extras);
+    let entries = diversify(&lists, options.artist_limit, options.spread);
+    let conn = db::connect()?;
+    let items = entries.iter().map(|entry| localize(&conn, youtube_track(entry), local_query)).collect();
+    let mood = chosen.map(|mood| mood.id).unwrap_or_else(|| ytmusic::MOOD_ALL.to_string());
+    Ok(RadioMix { items, moods, mood })
+}
+
+fn drift_seeds(tracks: &[Value]) -> Vec<String> {
+    let rest = tracks.get(1..).unwrap_or_default();
+    if rest.len() < 3 {
+        return Vec::new();
+    }
+    [rest.len() / 3, rest.len() * 2 / 3].iter().filter_map(|index| rest[*index]["videoId"].as_str().map(str::to_string)).collect()
+}
+
+fn entry_artist(entry: &Value) -> String {
+    let name = entry["artists"].as_array().and_then(|artists| artists.first()).and_then(|artist| artist["name"].as_str()).unwrap_or("");
+    ARTIST_CUT_RE.splitn(name, 2).next().unwrap_or("").trim().to_lowercase()
+}
+
+fn diversify(lists: &[Vec<Value>], artist_limit: usize, spread: bool) -> Vec<Value> {
+    let mut merged: Vec<&Value> = Vec::new();
+    let mut seen_ids: HashSet<String> = HashSet::new();
+    let mut seen_songs: HashSet<String> = HashSet::new();
+    let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
+    for position in 0..longest {
+        for entry in lists.iter().filter_map(|list| list.get(position)) {
+            let id = entry["videoId"].as_str().unwrap_or("").to_string();
+            let song = format!("{}|{}", entry_artist(entry), clean_title(entry["title"].as_str().unwrap_or("")));
+            if seen_ids.insert(id) && seen_songs.insert(song) {
+                merged.push(entry);
+            }
+        }
+    }
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    let mut capped: Vec<&Value> = Vec::new();
+    for (index, entry) in merged.into_iter().enumerate() {
+        let count = counts.entry(entry_artist(entry)).or_insert(0);
+        if index == 0 || artist_limit == 0 || *count < artist_limit {
+            *count += 1;
+            capped.push(entry);
+        }
+    }
+    if !spread || capped.len() < 3 {
+        return capped.into_iter().take(RADIO_LIMIT).cloned().collect();
+    }
+    let mut pending: Vec<&Value> = capped.split_off(1);
+    let mut result: Vec<&Value> = capped;
+    while !pending.is_empty() && result.len() < RADIO_LIMIT {
+        let last = result.last().map(|entry| entry_artist(entry)).unwrap_or_default();
+        let next = pending.iter().position(|entry| entry_artist(entry) != last).unwrap_or(0);
+        result.push(pending.remove(next));
+    }
+    result.into_iter().cloned().collect()
 }
 
 pub fn track_links(video_id: &str) -> anyhow::Result<(Option<String>, Option<String>)> {

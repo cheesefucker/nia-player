@@ -13,7 +13,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -816,6 +818,22 @@ fun QueuePanel(onClose: () -> Unit) {
             )
             Spacer(Modifier.weight(1f))
             RoundIconButton("close", onClose)
+        }
+        if (state.radioVideo != null && state.radioMoods.isNotEmpty()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (mood in state.radioMoods) {
+                    cheese.nia.player.ui.library.Chip(radioMoodLabel(mood.id, mood.label), state.radioMood == mood.id) {
+                        PlayerController.retuneRadio(mood)
+                    }
+                }
+            }
         }
         val current = state.current
         if (current != null) {

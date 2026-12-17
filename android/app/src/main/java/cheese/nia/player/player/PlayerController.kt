@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import cheese.nia.player.audio.AnalyzingRenderersFactory
+import cheese.nia.player.data.api.RadioMood
+import cheese.nia.player.data.api.RadioResult
 import cheese.nia.player.data.api.Track
 import java.io.File
 import cheese.nia.player.i18n.tr
@@ -38,6 +40,9 @@ data class PlaybackState(
     val error: String? = null,
     val radioLoading: Boolean = false,
     val radioError: String? = null,
+    val radioVideo: String? = null,
+    val radioMoods: List<RadioMood> = emptyList(),
+    val radioMood: String? = null,
 ) {
     val current: PlayItem?
         get() = items.getOrNull(index)
@@ -161,6 +166,7 @@ object PlayerController {
         player.prepare()
         player.play()
         ensureService(appContext)
+        emit { it.copy(radioVideo = null, radioMoods = emptyList(), radioMood = null) }
         sync()
     }
 
@@ -361,21 +367,39 @@ object PlayerController {
     }
 
     fun startRadio(seed: PlayItem) {
+        loadRadio(seed.videoId, seed.title, seed.artist, null) { result ->
+            applyRadio(seed, result)
+        }
+    }
+
+    fun retuneRadio(mood: RadioMood) {
+        val state = mutableState.value
+        val video = state.radioVideo ?: return
+        if (state.radioMood == mood.id) {
+            return
+        }
+        loadRadio(video, null, null, mood) { result ->
+            applyRetune(result)
+        }
+    }
+
+    private fun loadRadio(videoId: String?, title: String?, artist: String?, mood: RadioMood?, onReady: (RadioResult) -> Unit) {
         if (mutableState.value.radioLoading) {
             return
         }
+        val known = if (mood == null) emptyList() else mutableState.value.radioMoods
         emit { it.copy(radioLoading = true, radioError = null) }
         io.launch {
             try {
-                val response = cheese.nia.player.data.Sources.radio(
-                    trackId = null,
-                    videoId = seed.videoId,
-                    title = if (seed.videoId == null) seed.title else null,
-                    artist = if (seed.videoId == null) seed.artist else null,
+                val result = cheese.nia.player.data.Sources.radio(
+                    videoId = videoId,
+                    title = if (videoId == null) title else null,
+                    artist = if (videoId == null) artist else null,
+                    mood = mood,
+                    moods = known,
                 )
-                val tracks = response.map { PlayItem.fromRemote(it) }
                 withContext(Dispatchers.Main) {
-                    applyRadio(seed, tracks)
+                    onReady(result)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Радио не собралось", e)
@@ -446,10 +470,10 @@ object PlayerController {
         sync()
     }
 
-    private fun applyRadio(seed: PlayItem, tracks: List<PlayItem>) {
+    private fun applyRadio(seed: PlayItem, result: RadioResult) {
+        val tracks = result.tracks.map { PlayItem.fromRemote(it) }
         if (tracks.isEmpty()) {
-            emit { it.copy(radioLoading = false, radioError = tr("YouTube Music ничего не предложил")) }
-            main.postDelayed({ emit { s -> s.copy(radioError = null) } }, 4000L)
+            radioEmpty()
             return
         }
         val currentItem = current
@@ -463,7 +487,31 @@ object PlayerController {
         } else {
             playQueue(tracks, 0)
         }
-        emit { it.copy(radioLoading = false) }
+        emit { it.copy(radioLoading = false, radioVideo = result.videoId, radioMoods = result.moods, radioMood = result.mood) }
+    }
+
+    private fun applyRetune(result: RadioResult) {
+        val tracks = result.tracks.map { PlayItem.fromRemote(it) }
+        val items = items()
+        val index = player.currentMediaItemIndex
+        if (tracks.isEmpty() || index !in items.indices) {
+            radioEmpty()
+            return
+        }
+        val kept = items.take(index + 1)
+        val keys = kept.map { it.key }.toHashSet()
+        val videos = kept.mapNotNull { it.videoId }.toHashSet()
+        val rest = tracks.filter { it.key !in keys && (it.videoId == null || it.videoId !in videos) }
+        unshuffled = null
+        replaceAround(items.take(index), rest)
+        sync()
+        save()
+        emit { it.copy(radioLoading = false, radioMood = result.mood) }
+    }
+
+    private fun radioEmpty() {
+        emit { it.copy(radioLoading = false, radioError = tr("YouTube Music ничего не предложил")) }
+        main.postDelayed({ emit { s -> s.copy(radioError = null) } }, 4000L)
     }
 
     private fun replaceAround(before: List<PlayItem>, after: List<PlayItem>) {

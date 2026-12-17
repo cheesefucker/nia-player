@@ -56,6 +56,8 @@ struct RadioRequest {
     video_id: Option<String>,
     title: Option<String>,
     artist: Option<String>,
+    #[serde(flatten)]
+    options: youtube::RadioOptions,
 }
 
 async fn start_radio(Json(request): Json<RadioRequest>) -> ApiResult {
@@ -82,13 +84,14 @@ async fn start_radio(Json(request): Json<RadioRequest>) -> ApiResult {
             }
         }
         let video_id = video_id.unwrap_or_default();
-        let mut items = youtube::radio(&video_id, local_query).map_err(upstream)?;
+        let mix = youtube::radio(&video_id, &request.options, local_query).map_err(upstream)?;
+        let mut items = mix.items;
         if let Some(seed) = seed {
             let seed_id = seed.get("id").cloned();
             items.retain(|item| item["video_id"].as_str() != Some(video_id.as_str()) && Some(&item["id"]) != seed_id.as_ref());
             items.insert(0, Value::Object(seed));
         }
-        Ok(json!({"video_id": video_id, "tracks": items}))
+        Ok(json!({"video_id": video_id, "tracks": items, "moods": mix.moods, "mood": mix.mood}))
     })
     .await
 }

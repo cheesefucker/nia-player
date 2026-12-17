@@ -132,6 +132,17 @@ data class RadioResponse(
     val tracks: List<Track>,
 )
 
+data class RadioMood(
+    val id: String,
+    val label: String,
+    val playlistId: String,
+    val params: String?,
+)
+
+class RadioPage(val tracks: List<Track>, val moods: List<RadioMood>)
+
+class RadioResult(val videoId: String, val tracks: List<Track>, val moods: List<RadioMood>, val mood: String)
+
 @Serializable
 data class YtmArtistCard(
     val browse_id: String,

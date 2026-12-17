@@ -1,3 +1,4 @@
+use nia_core::ytmusic::RadioMood;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -518,6 +519,8 @@ pub struct YtmAlbum {
 pub struct Radio {
     pub video_id: Option<String>,
     pub tracks: Vec<Track>,
+    pub moods: Vec<RadioMood>,
+    pub mood: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

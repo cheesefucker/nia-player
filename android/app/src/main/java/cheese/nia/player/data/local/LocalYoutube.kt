@@ -47,7 +47,6 @@ object LocalYoutube {
     private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
     private const val STREAM_TTL_MS = 3L * 3600 * 1000
     private const val SEARCH_LIMIT = 20
-    private const val RADIO_LIMIT = 50
 
     private val ALBUM_PREFIX = Regex("""^(Album|EP|Single|Альбом|Сингл|Мини-альбом)\s*[–—-]\s*(.+)$""", RegexOption.IGNORE_CASE)
 
@@ -165,25 +164,16 @@ object LocalYoutube {
         )
     }
 
-    suspend fun radio(videoId: String?, title: String?, artist: String?): List<Track> = withContext(Dispatchers.IO) {
-        ensure()
-        val seed = videoId ?: findVideo("${artist.orEmpty()} ${title.orEmpty()}".trim()) ?: throw IllegalStateException(tr("трек не найден на YouTube"))
-        val result = ArrayList<StreamInfoItem>()
-        for (list in listOf("RDAMVM$seed", "RD$seed")) {
-            val url = "https://www.youtube.com/watch?v=$seed&list=$list"
-            val info = runCatching { PlaylistInfo.getInfo(service, url) }.getOrNull() ?: continue
-            result.addAll(info.relatedItems)
-            var next = info.nextPage
-            while (next != null && result.size < RADIO_LIMIT) {
-                val more = runCatching { PlaylistInfo.getMoreItems(service, url, next) }.getOrNull() ?: break
-                result.addAll(more.items)
-                next = more.nextPage
-            }
-            if (result.isNotEmpty()) {
-                break
-            }
+    fun findSong(title: String, artist: String): String? {
+        if (title.isBlank()) {
+            return null
         }
-        result.distinctBy { videoIdOf(it.url) }.take(RADIO_LIMIT).map { track(it, null, null) }
+        val found = runCatching { LocalYtMusic.findSong(title, artist) }.getOrNull()
+        if (found != null) {
+            return found
+        }
+        ensure()
+        return findVideo("$artist $title".trim())
     }
 
     fun resolve(videoId: String): ResolvedAudio {

@@ -475,6 +475,19 @@ fun YtBadge() {
     )
 }
 
+val RADIO_MOODS = listOf("All", "Popular", "Discover", "Deep cuts", "Party")
+
+fun radioMoodLabel(id: String, label: String): String {
+    return when (id) {
+        "All" -> tr("Всё подряд")
+        "Popular" -> tr("Популярное")
+        "Discover" -> tr("Новое")
+        "Deep cuts" -> tr("Редкое")
+        "Party" -> tr("Вечеринка")
+        else -> label
+    }
+}
+
 @Composable
 fun RadioToast(modifier: Modifier = Modifier) {
     val state by PlayerController.state.collectAsState()

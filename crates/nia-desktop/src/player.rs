@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::api::{Api, Radio, Track};
+use nia_core::ytmusic::RadioMood;
 
 const ANALYSIS: usize = 4096;
 const BUFFER_SECONDS: usize = 3;
@@ -50,6 +51,36 @@ pub struct PlayerState {
     pub failures: u32,
     #[serde(skip)]
     pub revision: u64,
+    #[serde(skip)]
+    pub radio: Option<RadioSession>,
+}
+
+#[derive(Debug, Clone)]
+pub struct RadioSession {
+    pub video_id: String,
+    pub moods: Vec<RadioMood>,
+    pub mood: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct RadioSettings {
+    pub default_mood: String,
+    pub blend: bool,
+    pub artist_limit: usize,
+    pub spread: bool,
+    pub drift: bool,
+}
+
+impl RadioSettings {
+    fn body(&self) -> serde_json::Value {
+        json!({
+            "default_mood": self.default_mood,
+            "blend": self.blend,
+            "artist_limit": self.artist_limit,
+            "spread": self.spread,
+            "drift": self.drift,
+        })
+    }
 }
 
 impl PlayerState {
@@ -533,6 +564,7 @@ impl Player {
         }
         let mut state = self.inner.state.lock();
         state.queue = tracks;
+        state.radio = None;
         state.index = Some(start.min(state.queue.len() - 1));
         state.failures = 0;
         if state.shuffle {
@@ -755,12 +787,14 @@ impl Player {
         Self::bump(&mut state);
     }
 
-    pub fn start_radio(&self, seed: Track) -> anyhow::Result<()> {
-        let body = match (&seed.video_id, seed.is_youtube()) {
-            (Some(video_id), true) => json!({"video_id": video_id}),
-            _ => json!({"track_id": seed.id}),
-        };
+    pub fn start_radio(&self, seed: Track, settings: RadioSettings) -> anyhow::Result<()> {
+        let mut body = settings.body();
+        match (&seed.video_id, seed.is_youtube()) {
+            (Some(video_id), true) => body["video_id"] = json!(video_id),
+            _ => body["track_id"] = json!(seed.id),
+        }
         let radio: Radio = self.inner.api.post("/api/radio", Some(body))?;
+        let session = Self::session(&radio);
         let mut state = self.inner.state.lock();
         let playing_seed = state.current().is_some_and(|track| track.key() == seed.key());
         let mut tracks: Vec<Track> = radio.tracks.into_iter().filter(|track| track.key() != seed.key()).collect();
@@ -768,15 +802,56 @@ impl Player {
             let index = state.index.unwrap_or(0);
             state.queue.truncate(index + 1);
             state.queue.append(&mut tracks);
+            state.radio = session;
             Self::bump(&mut state);
             return Ok(());
         }
         tracks.insert(0, seed);
         state.queue = tracks;
+        state.radio = session;
         state.index = Some(0);
         state.failures = 0;
         self.launch(&mut state, 0.0);
         Ok(())
+    }
+
+    pub fn retune_radio(&self, mood: RadioMood, settings: RadioSettings) -> anyhow::Result<()> {
+        let Some(session) = self.with(|state| state.radio.clone()) else {
+            return Ok(());
+        };
+        if session.mood == mood.id {
+            return Ok(());
+        }
+        let mut body = settings.body();
+        body["video_id"] = json!(session.video_id);
+        body["mood"] = json!(mood);
+        body["moods"] = json!(session.moods);
+        let radio: Radio = self.inner.api.post("/api/radio", Some(body))?;
+        let mut state = self.inner.state.lock();
+        if state.radio.as_ref().map(|current| &current.video_id) != Some(&session.video_id) {
+            return Ok(());
+        }
+        let keep = state.index.map_or(0, |index| index + 1).min(state.queue.len());
+        state.queue.truncate(keep);
+        let kept: std::collections::HashSet<String> = state.queue.iter().map(Track::key).collect();
+        let videos: std::collections::HashSet<String> = state.queue.iter().filter_map(|track| track.video_id.clone()).collect();
+        let fresh: Vec<Track> = radio
+            .tracks
+            .into_iter()
+            .filter(|track| !kept.contains(&track.key()) && track.video_id.as_ref().is_none_or(|video| !videos.contains(video)))
+            .collect();
+        state.queue.extend(fresh);
+        state.radio = Some(RadioSession { video_id: session.video_id, moods: session.moods, mood: radio.mood.unwrap_or(mood.id) });
+        Self::bump(&mut state);
+        Ok(())
+    }
+
+    fn session(radio: &Radio) -> Option<RadioSession> {
+        let video_id = radio.video_id.clone()?;
+        if radio.moods.is_empty() {
+            return None;
+        }
+        Some(RadioSession { video_id, moods: radio.moods.clone(), mood: radio.mood.clone().unwrap_or_else(|| nia_core::ytmusic::MOOD_ALL.to_string()) })
     }
 
     pub fn shutdown(&self) {

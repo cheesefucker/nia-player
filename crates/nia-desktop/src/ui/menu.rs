@@ -71,6 +71,27 @@ pub fn item(ui: &mut Ui, view: &mut View, icon: &str, label: &str) -> bool {
     clicked
 }
 
+/// A row of a single-choice list: a check mark marks the selected value.
+pub fn choice(ui: &mut Ui, view: &mut View, label: &str, selected: bool) -> bool {
+    let (rect, response) = ui.allocate_exact_size(vec2(WIDTH, ROW), Sense::click());
+    let hovered = response.hovered();
+    if hovered || selected {
+        ui.painter().rect_filled(rect, CornerRadius::same(8), view.palette.accent_soft());
+    }
+    if selected {
+        widgets::paint_icon(ui, view, "check", pos2(rect.left() + 20.0, rect.center().y), 18.0, view.palette.accent);
+    }
+    let text_color = if hovered || selected { view.palette.text } else { alpha(view.palette.text, 0.9) };
+    let galley = widgets::elided(ui, label, theme::mono(14.0, 500), text_color, rect.width() - 52.0);
+    let galley_height = galley.size().y;
+    ui.painter().galley(pos2(rect.left() + 40.0, rect.center().y - galley_height / 2.0), galley, text_color);
+    let clicked = response.on_hover_cursor(CursorIcon::PointingHand).clicked();
+    if clicked {
+        ui.close();
+    }
+    clicked
+}
+
 pub fn note(ui: &mut Ui, view: &View, text: &str) {
     let galley = widgets::elided(ui, text, theme::mono(12.0, 400), view.palette.faint(), WIDTH - 12.0);
     let (rect, _) = ui.allocate_exact_size(vec2(WIDTH, galley.size().y + 6.0), Sense::hover());

@@ -15,6 +15,11 @@ object AppSettings {
     private const val KEY_PEER_SERVER_PORT = "nia.peerServerPort"
     private const val KEY_SYNC_PEERS = "nia.syncPeers"
     private const val KEY_PEER_PULLED = "nia.peerPulled."
+    private const val KEY_RADIO_MOOD = "nia.radio.mood"
+    private const val KEY_RADIO_BLEND = "nia.radio.blend"
+    private const val KEY_RADIO_ARTIST_LIMIT = "nia.radio.artistLimit"
+    private const val KEY_RADIO_SPREAD = "nia.radio.spread"
+    private const val KEY_RADIO_DRIFT = "nia.radio.drift"
 
     private const val KEY_SLSK_USER = "slsk_user"
     private const val KEY_SLSK_PASSWORD = "slsk_password"
@@ -91,6 +96,31 @@ object AppSettings {
             prefs.edit().putStringSet(KEY_PEER_PULLED + peerId, keys).apply()
         }
     }
+
+    /** Режим радио YouTube Music по умолчанию (All, Popular, Discover, Deep cuts, Party). */
+    var radioMood: String
+        get() = prefs.getString(KEY_RADIO_MOOD, "All") ?: "All"
+        set(value) = prefs.edit().putString(KEY_RADIO_MOOD, value).apply()
+
+    /** Подмешивать к обычному радио ленту Discover. */
+    var radioBlend: Boolean
+        get() = prefs.getBoolean(KEY_RADIO_BLEND, true)
+        set(value) = prefs.edit().putBoolean(KEY_RADIO_BLEND, value).apply()
+
+    /** Сколько треков одного исполнителя пускать в радио; 0 — без ограничения. */
+    var radioArtistLimit: Int
+        get() = prefs.getInt(KEY_RADIO_ARTIST_LIMIT, 3)
+        set(value) = prefs.edit().putInt(KEY_RADIO_ARTIST_LIMIT, value).apply()
+
+    /** Не ставить треки одного исполнителя подряд. */
+    var radioSpread: Boolean
+        get() = prefs.getBoolean(KEY_RADIO_SPREAD, true)
+        set(value) = prefs.edit().putBoolean(KEY_RADIO_SPREAD, value).apply()
+
+    /** Добирать радио от треков из середины подборки, чтобы она уходила дальше от исходного. */
+    var radioDrift: Boolean
+        get() = prefs.getBoolean(KEY_RADIO_DRIFT, false)
+        set(value) = prefs.edit().putBoolean(KEY_RADIO_DRIFT, value).apply()
 
     var checkUpdates: Boolean
         get() = prefs.getBoolean(KEY_CHECK_UPDATES, true)

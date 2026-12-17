@@ -579,3 +579,18 @@ zip-архивом в мессенджер или другое приложен�
 Таймер сна		Sleep timer	Temporizador de sueño	Укуу таймери
 Отменить таймер		Cancel timer	Cancelar temporizador	Таймерди жоюу
 Остановится через {}		Stops in {}	Se detiene en {}	{} кийин токтойт
+Всё подряд		Everything	Todo	Баары
+Новое		Discover	Descubrir	Жаңы
+Редкое		Deep cuts	Joyas ocultas	Сейрек
+Вечеринка		Party	Fiesta	Кече
+Режим по умолчанию		Default mode	Modo predeterminado	Демейки режим
+Его можно сменить и в очереди, когда играет радио.		You can also change it in the queue while radio is playing.	También puedes cambiarlo en la cola mientras suena la radio.	Радио ойноп жатканда аны кезекте да алмаштырса болот.
+Подмешивать новое		Blend in new music	Mezclar música nueva	Жаңы музыканы аралаштыруу
+К обычному радио добавлять ленту Discover: больше незнакомых исполнителей.		Mix the Discover feed into regular radio: more artists you don't know yet.	Añade el feed Discover a la radio normal: más artistas que aún no conoces.	Кадимки радиого Discover лентасын кошуу: тааныш эмес аткаруучулар көбүрөөк.
+Треков одного исполнителя		Tracks per artist	Canciones por artista	Бир аткаруучунун тректери
+Без ограничения		No limit	Sin límite	Чексиз
+Не ставить исполнителя подряд		Don't repeat an artist back to back	No repetir artista seguido	Аткаруучуну катары менен койбоо
+Треки одного исполнителя разносятся по подборке.		Tracks by the same artist are spread across the mix.	Las canciones del mismo artista se reparten por la selección.	Бир аткаруучунун тректери подборка боюнча таратылат.
+Уходить дальше		Wander further	Ir más lejos	Алысыраак кетүү
+Добирать радио от пары треков из середины подборки: она уходит дальше от исходного трека.		Also pull radio from a couple of tracks in the middle of the mix, so it drifts further from the starting track.	Añade la radio de un par de canciones de mitad de la selección para alejarse más de la canción inicial.	Подборканын ортосундагы бир нече тректен да радио алуу: ал баштапкы тректен алысыраак кетет.
+Режим радио		Radio mode	Modo de radio	Радио режими

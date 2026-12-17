@@ -11,6 +11,8 @@ import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import cheese.nia.player.data.api.Api
+import cheese.nia.player.data.api.RadioMood
+import cheese.nia.player.data.api.RadioPage
 import cheese.nia.player.data.api.Track
 import cheese.nia.player.data.api.YtmAlbumCard
 import cheese.nia.player.data.api.YtmArtistCard
@@ -21,17 +23,23 @@ import java.util.Locale
 import java.util.TimeZone
 
 object LocalYtMusic {
-    private const val BROWSE_URL = "https://music.youtube.com/youtubei/v1/browse?alt=json"
+    private const val API_URL = "https://music.youtube.com/youtubei/v1/"
+    private const val SONGS_PARAMS = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
     private const val ORIGIN = "https://music.youtube.com"
     private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
     private const val SEPARATOR = " • "
     private const val SONGS_LIMIT = 50
     private const val CONTINUATION_PAGES = 5
+    const val MOOD_ALL = "All"
 
     private val CHANNEL_ID = Regex("""UC[\w-]{22}""")
     private val YEAR = Regex("""^\d{4}$""")
     private val DURATION = Regex("""^\d+(:\d{2})+$""")
     private val KINDS = setOf("Album", "Single", "EP")
+    private val BRACKETS = Regex("""\s*[(\[][^)\]]*[)\]]""")
+    private val NOISE_BRACKETS = Regex("""\s*[(\[][^)\]]*(remaster|digital master|anniversary|deluxe|bonus|explicit|version|mono|stereo)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
+    private val SUFFIX = Regex("""\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo).*$""", RegexOption.IGNORE_CASE)
+    private val NON_WORD = Regex("""[^\p{L}\p{N}]+""")
 
     fun channelId(url: String): String? {
         return CHANNEL_ID.find(url)?.value
@@ -75,6 +83,60 @@ object LocalYtMusic {
             songs = songs,
             related = related,
         )
+    }
+
+    fun radio(videoId: String, limit: Int, mood: RadioMood?): RadioPage {
+        val tune = mood?.takeIf { it.id != MOOD_ALL }
+        var data = request("next", buildJsonObject {
+            put("enablePersistentPlaylistPanel", true)
+            put("isAudioOnly", true)
+            put("tunerSettingValue", "AUTOMIX_SETTING_NORMAL")
+            if (tune != null) {
+                put("playlistId", tune.playlistId)
+                tune.params?.let { put("params", it) }
+            } else {
+                put("videoId", videoId)
+                put("playlistId", "RDAMVM$videoId")
+                put("params", "wAEB")
+            }
+        })
+        val moods = moods(data)
+        val result = LinkedHashMap<String, Track>()
+        var pages = 0
+        while (true) {
+            for (element in collect(data, "playlistPanelVideoRenderer")) {
+                val track = (element as? JsonObject)?.let { panelTrack(it) } ?: continue
+                result.putIfAbsent(track.video_id.orEmpty(), track)
+            }
+            if (result.size >= limit || pages >= CONTINUATION_PAGES) {
+                break
+            }
+            val token = (first(data, "nextRadioContinuationData") as? JsonObject)?.get("continuation")?.let { str(it) } ?: break
+            data = request("next", buildJsonObject {
+                put("enablePersistentPlaylistPanel", true)
+                put("isAudioOnly", true)
+                put("continuation", token)
+            })
+            pages += 1
+        }
+        return RadioPage(result.values.take(limit), moods)
+    }
+
+    fun cleanTitle(title: String): String {
+        return NON_WORD.replace(SUFFIX.replace(BRACKETS.replace(title, ""), "").lowercase(), " ").trim()
+    }
+
+    fun findSong(title: String, artist: String): String? {
+        val data = request("search", buildJsonObject {
+            put("query", "$artist ${displayTitle(title)}".trim())
+            put("params", SONGS_PARAMS)
+        })
+        val songs = collect(data, "musicResponsiveListItemRenderer").mapNotNull { (it as? JsonObject)?.let { item -> song(item, "") } }.take(5)
+        val titleKey = cleanTitle(title)
+        val artistKey = cleanTitle(artist)
+        val exact = songs.firstOrNull { cleanTitle(it.title) == titleKey && (artistKey.isEmpty() || sharesArtist(it.artist, artistKey)) }
+            ?: songs.firstOrNull { cleanTitle(it.title) == titleKey }
+        return (exact ?: songs.firstOrNull())?.video_id
     }
 
     fun upscale(url: String): String {
@@ -189,6 +251,63 @@ object LocalYtMusic {
         )
     }
 
+    private fun panelTrack(item: JsonObject): Track? {
+        val videoId = item["videoId"]?.let { str(it) } ?: return null
+        val artists = ArrayList<String>()
+        var artistId: String? = null
+        var album: String? = null
+        for (run in runs(item["longBylineText"])) {
+            val text = obj(run, null)?.get("text")?.let { str(it) }.orEmpty()
+            val id = browseEndpoint(obj(run, "navigationEndpoint"))?.get("browseId")?.let { str(it) }.orEmpty()
+            if (id.startsWith("UC")) {
+                artists.add(text)
+                if (artistId == null) {
+                    artistId = id
+                }
+            } else if (id.startsWith("MPRE")) {
+                album = text
+            }
+        }
+        val byline = segments(runs(item["longBylineText"]))
+        return Track(
+            id = 0,
+            title = textOf(item["title"]),
+            artist = artists.joinToString(", ").ifBlank { byline.firstOrNull().orEmpty() },
+            duration = durationSeconds(textOf(item["lengthText"])),
+            album = album,
+            source = "youtube",
+            video_id = videoId,
+            thumbnail = lastThumbnail(item["thumbnail"])?.let { upscale(it) } ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+            ytm_artist_id = artistId?.let { LocalYoutube.PREFIX + "https://www.youtube.com/channel/$it" },
+        )
+    }
+
+    private fun displayTitle(title: String): String {
+        return SUFFIX.replace(NOISE_BRACKETS.replace(title, ""), "").trim()
+    }
+
+    private fun moods(data: JsonObject): List<RadioMood> {
+        val result = ArrayList<RadioMood>()
+        for (element in collect(data, "chipCloudChipRenderer")) {
+            val chip = element as? JsonObject ?: continue
+            val command = obj(obj(chip["navigationEndpoint"], "queueUpdateCommand"), "fetchContentsCommand") ?: continue
+            val watch = obj(command, "watchEndpoint") ?: continue
+            val playlistId = watch["playlistId"]?.let { str(it) } ?: continue
+            val label = textOf(chip["text"])
+            if (label.isBlank()) {
+                continue
+            }
+            val id = chip["uniqueId"]?.let { str(it) } ?: label
+            result.add(RadioMood(id, label, playlistId, watch["params"]?.let { str(it) }))
+        }
+        return result.distinctBy { it.id }
+    }
+
+    private fun sharesArtist(candidate: String, artistKey: String): Boolean {
+        val key = cleanTitle(candidate)
+        return key.isNotEmpty() && (key.contains(artistKey) || artistKey.contains(key))
+    }
+
     private fun playlistItems(browseId: String, limit: Int): List<JsonObject> {
         val playlistId = if (browseId.startsWith("VL")) browseId else "VL$browseId"
         var data = browse(buildJsonObject { put("browseId", playlistId) })
@@ -207,6 +326,10 @@ object LocalYtMusic {
     }
 
     private fun browse(body: JsonObject): JsonObject {
+        return request("browse", body)
+    }
+
+    private fun request(endpoint: String, body: JsonObject): JsonObject {
         val payload = buildJsonObject {
             for ((key, element) in body) {
                 put(key, element)
@@ -221,7 +344,7 @@ object LocalYtMusic {
             }
         }
         val request = okhttp3.Request.Builder()
-            .url(BROWSE_URL)
+            .url("$API_URL$endpoint?alt=json")
             .header("User-Agent", USER_AGENT)
             .header("Origin", ORIGIN)
             .post(payload.toString().toRequestBody("application/json".toMediaType()))

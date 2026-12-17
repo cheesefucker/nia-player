@@ -1450,6 +1450,57 @@ impl SettingsPage {
             });
         });
 
+        widgets::card(ui, view, t("Радио"), |ui, view| {
+            widgets::label(ui, t("Режим по умолчанию"), theme::mono(16.0, 700), view.palette.text);
+            widgets::label(ui, t("Его можно сменить и в очереди, когда играет радио."), theme::mono(14.0, 400), view.palette.muted());
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+                for id in super::RADIO_MOODS {
+                    let active = view.config.radio_mood == id;
+                    if widgets::chip(ui, view, &super::radio_mood_label(id, id), active).clicked() && !active {
+                        view.config.radio_mood = id.to_string();
+                        self.draft.radio_mood = id.to_string();
+                        let _ = view.config.save();
+                    }
+                }
+            });
+            ui.add_space(12.0);
+            let mut blend = view.config.radio_blend;
+            if switch_row(ui, view, &mut blend, t("Подмешивать новое"), t("К обычному радио добавлять ленту Discover: больше незнакомых исполнителей.")) {
+                view.config.radio_blend = blend;
+                self.draft.radio_blend = blend;
+                let _ = view.config.save();
+            }
+            widgets::label(ui, t("Треков одного исполнителя"), theme::mono(16.0, 700), view.palette.text);
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+                for choice in [1usize, 2, 3, 5, 0] {
+                    let label = if choice == 0 { t("Без ограничения").to_string() } else { choice.to_string() };
+                    let active = view.config.radio_artist_limit == choice;
+                    if widgets::chip(ui, view, &label, active).clicked() && !active {
+                        view.config.radio_artist_limit = choice;
+                        self.draft.radio_artist_limit = choice;
+                        let _ = view.config.save();
+                    }
+                }
+            });
+            ui.add_space(12.0);
+            let mut spread = view.config.radio_spread;
+            if switch_row(ui, view, &mut spread, t("Не ставить исполнителя подряд"), t("Треки одного исполнителя разносятся по подборке.")) {
+                view.config.radio_spread = spread;
+                self.draft.radio_spread = spread;
+                let _ = view.config.save();
+            }
+            let mut drift = view.config.radio_drift;
+            if switch_row(ui, view, &mut drift, t("Уходить дальше"), t("Добирать радио от пары треков из середины подборки: она уходит дальше от исходного трека.")) {
+                view.config.radio_drift = drift;
+                self.draft.radio_drift = drift;
+                let _ = view.config.save();
+            }
+        });
+
         widgets::card(ui, view, t("Библиотека"), |ui, view| {
             let music = view.config.music_dir.clone();
             if let Some(folder) = folder_row(ui, view, t("Папка с музыкой"), &music) {
