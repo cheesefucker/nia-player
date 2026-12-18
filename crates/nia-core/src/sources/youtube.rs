@@ -27,6 +27,8 @@ pub const SOURCE: &str = "youtube";
 const STREAM_FORMAT: &str = "bestaudio[acodec=opus]/bestaudio[ext=m4a]/bestaudio";
 const URL_TTL_SECONDS: f64 = 3.0 * 3600.0;
 const PLAYER_CLIENTS: &str = "youtube:player_client=visionos,default";
+const STREAM_ATTEMPTS: usize = 4;
+const STREAM_PROBE_OFFSET: u64 = 2 << 20;
 
 const ARTIST_SONGS_LIMIT: usize = 50;
 
@@ -307,6 +309,18 @@ pub fn resolve_stream(video_id: &str) -> anyhow::Result<StreamInfo> {
     {
         return Ok(info.clone());
     }
+    for _ in 0..STREAM_ATTEMPTS {
+        let (info, size) = fetch_stream(video_id)?;
+        if stream_reachable(&info, size) {
+            URL_CACHE.lock().insert(video_id.to_string(), (now() + URL_TTL_SECONDS, info.clone()));
+            return Ok(info);
+        }
+        log::warn!("youtube stream {video_id}: restricted URL, resolving again");
+    }
+    anyhow::bail!("stream URL is restricted (403)")
+}
+
+fn fetch_stream(video_id: &str) -> anyhow::Result<(StreamInfo, Option<u64>)> {
     let output = yt_dlp().args(["-j", "--skip-download", "-f", STREAM_FORMAT]).arg(format!("https://music.youtube.com/watch?v={video_id}")).output()?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -321,8 +335,20 @@ pub fn resolve_stream(video_id: &str) -> anyhow::Result<StreamInfo> {
             .map(|headers| headers.iter().filter_map(|(key, value)| value.as_str().map(|text| (key.clone(), text.to_string()))).collect())
             .unwrap_or_default(),
     };
-    URL_CACHE.lock().insert(video_id.to_string(), (now() + URL_TTL_SECONDS, info.clone()));
-    Ok(info)
+    Ok((info, data["filesize"].as_u64()))
+}
+
+/// Some URLs YouTube hands out serve only the first ~1 MB and answer 403 past it; probe a byte further in.
+fn stream_reachable(info: &StreamInfo, size: Option<u64>) -> bool {
+    let offset = size.map_or(STREAM_PROBE_OFFSET, |size| size / 2);
+    let mut request = client().get(&info.url).header("Range", format!("bytes={offset}-{offset}"));
+    for (name, value) in &info.headers {
+        request = request.header(name, value);
+    }
+    match request.send() {
+        Ok(response) => !matches!(response.status().as_u16(), 403 | 410),
+        Err(_) => true,
+    }
 }
 
 pub fn forget_stream(video_id: &str) {
