@@ -83,8 +83,6 @@ pub fn parse_route(text: &str) -> Option<Route> {
     }
 }
 
-const SUPER_SHORTCUT_WINDOW: Duration = Duration::from_millis(1500);
-
 pub type Job = Box<dyn FnOnce(&Api) -> anyhow::Result<String> + Send>;
 
 pub enum Action {
@@ -211,7 +209,6 @@ pub struct NiaApp<'a> {
     palette_target: Palette,
     palette_changed: Instant,
     palette_applied: Option<Palette>,
-    super_at: Option<Instant>,
     page_theme: Option<Theme>,
     background: Background,
     meta: now::MetaState,
@@ -271,7 +268,6 @@ impl<'a> NiaApp<'a> {
             palette_target: palette,
             palette_changed: Instant::now(),
             palette_applied: None,
-            super_at: None,
             page_theme: None,
             background: Background::None,
             meta: now::MetaState::default(),
@@ -635,14 +631,11 @@ impl<'a> NiaApp<'a> {
 
     fn handle_keys(&mut self, ctx: &egui::Context) {
         let typing = ctx.memory(|memory| memory.focused().is_some()) && ctx.egui_wants_keyboard_input();
-        let (space, super_seen, slash, find, back, forward, next, previous, escape) = ctx.input(|input| {
+        let (space, slash, find, back, forward, next, previous, escape) = ctx.input(|input| {
             (
                 input.events.iter().any(|event| {
                     matches!(event, egui::Event::Key { key: Key::Space, pressed: true, repeat: false, modifiers, .. } if modifiers.is_none())
-                }),
-                input.key_down(Key::SuperLeft)
-                    || input.key_down(Key::SuperRight)
-                    || input.events.iter().any(|event| matches!(event, egui::Event::Key { key: Key::SuperLeft | Key::SuperRight, .. })),
+                }) && input.events.iter().any(|event| matches!(event, egui::Event::Text(text) if text == " ")),
                 input.key_pressed(Key::Slash),
                 input.modifiers.command && input.key_pressed(Key::F),
                 (input.modifiers.alt && input.key_pressed(Key::ArrowLeft)) || input.pointer.button_pressed(PointerButton::Extra1),
@@ -652,9 +645,6 @@ impl<'a> NiaApp<'a> {
                 input.key_pressed(Key::Escape),
             )
         });
-        if super_seen {
-            self.super_at = Some(Instant::now());
-        }
         if back {
             self.go_back();
         }
@@ -676,8 +666,7 @@ impl<'a> NiaApp<'a> {
         if typing {
             return;
         }
-        let after_super = self.super_at.is_some_and(|at| at.elapsed() < SUPER_SHORTCUT_WINDOW);
-        if space && !after_super {
+        if space {
             self.shared.player.toggle();
         }
         if next {
