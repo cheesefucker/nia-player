@@ -75,6 +75,14 @@ Después nia aparecerá en el menú de aplicaciones. Para YouTube instala tambi�
 
 ### Arch Linux
 
+Este comando descarga la última versión y la instala. Ejecútalo de nuevo para actualizar:
+
+```bash
+curl -fLo /tmp/nia.pkg.tar.zst "$(curl -fsSL https://api.github.com/repos/cheesefucker/nia-player/releases/latest | grep -o '"browser_download_url": *"[^"]*\.pkg\.tar\.zst' | cut -d'"' -f4)" && sudo pacman -U /tmp/nia.pkg.tar.zst
+```
+
+O instala un archivo ya descargado:
+
 ```bash
 sudo pacman -U ./nia-…-x86_64.pkg.tar.zst
 ```

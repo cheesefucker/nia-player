@@ -77,6 +77,14 @@ sudo apt install ./nia_*_amd64.deb
 
 ### Arch Linux
 
+Команда скачает последний релиз и установит его. Для обновления запусти её ещё раз:
+
+```bash
+curl -fLo /tmp/nia.pkg.tar.zst "$(curl -fsSL https://api.github.com/repos/cheesefucker/nia-player/releases/latest | grep -o '"browser_download_url": *"[^"]*\.pkg\.tar\.zst' | cut -d'"' -f4)" && sudo pacman -U /tmp/nia.pkg.tar.zst
+```
+
+Или установи уже скачанный файл:
+
 ```bash
 sudo pacman -U ./nia-…-x86_64.pkg.tar.zst
 ```
