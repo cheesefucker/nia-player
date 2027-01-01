@@ -17,6 +17,8 @@ object Radio {
 
     private const val LIMIT = 50
     private const val SOURCE_LIMIT = 50
+    private const val NEIGHBOURS = 6
+    private const val MIN_VOTES = 2
 
     private val ARTIST_CUT = Regex(""",|&| feat\.?| ft\.?| x """, RegexOption.IGNORE_CASE)
 
@@ -37,25 +39,45 @@ object Radio {
                 moods = main.moods
             }
         }
-        val extras = coroutineScope {
-            val jobs = ArrayList<kotlinx.coroutines.Deferred<List<Track>>>()
+        val lists = coroutineScope {
+            val neighbours = if (chosen == null) neighbourSeeds(main.tracks).map { async { fetch(it, null) } } else emptyList()
             val discover = moods.firstOrNull { it.id == MOOD_DISCOVER }
-            if (chosen == null && discover != null && AppSettings.radioBlend) {
-                jobs.add(async { fetch(seed, discover) })
-            }
+            val blend = if (chosen == null && discover != null && AppSettings.radioBlend) async { fetch(seed, discover) } else null
+            val jobs = ArrayList<kotlinx.coroutines.Deferred<List<Track>>>()
             if (AppSettings.radioDrift) {
                 for (driftSeed in driftSeeds(main.tracks)) {
                     jobs.add(async { fetch(driftSeed, chosen) })
                 }
             }
-            jobs.awaitAll()
+            if (chosen == null) {
+                val votes = ArtistVotes(main.tracks, neighbours.awaitAll())
+                val (supported, rest) = main.tracks.partition { votes.supports(it) }
+                val fresh = blend?.await().orEmpty().filter { votes.supports(it) }
+                listOf(supported + rest, fresh) + jobs.awaitAll()
+            } else {
+                listOf(main.tracks) + jobs.awaitAll()
+            }
         }
-        val tracks = diversify(listOf(main.tracks) + extras, AppSettings.radioArtistLimit, AppSettings.radioSpread)
+        val tracks = diversify(lists, AppSettings.radioArtistLimit, AppSettings.radioSpread)
         RadioResult(seed, tracks, moods, chosen?.id ?: LocalYtMusic.MOOD_ALL)
     }
 
     private fun fetch(seed: String, mood: RadioMood?): List<Track> {
         return runCatching { LocalYtMusic.radio(seed, SOURCE_LIMIT, mood).tracks }.getOrDefault(emptyList())
+    }
+
+    private fun neighbourSeeds(tracks: List<Track>): List<String> {
+        val used = tracks.firstOrNull()?.let { artistKeys(it) }.orEmpty().toHashSet()
+        val seeds = ArrayList<String>()
+        for (track in tracks.drop(1)) {
+            val artists = artistKeys(track)
+            val videoId = track.video_id
+            if (seeds.size < NEIGHBOURS && videoId != null && artists.isNotEmpty() && artists.none { it in used }) {
+                seeds.add(videoId)
+                used.addAll(artists)
+            }
+        }
+        return seeds
     }
 
     private fun driftSeeds(tracks: List<Track>): List<String> {
@@ -105,5 +127,30 @@ object Radio {
 
     private fun artistKey(track: Track): String {
         return ARTIST_CUT.split(track.artist).first().trim().lowercase()
+    }
+
+    private fun artistKeys(track: Track): List<String> {
+        return ARTIST_CUT.split(track.artist).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+    }
+
+    private class ArtistVotes(main: List<Track>, neighbours: List<List<Track>>) {
+        private val seed = main.firstOrNull()?.let { artistKeys(it) }.orEmpty().toSet()
+        private val votes = HashMap<String, Int>()
+        private val required: Int
+
+        init {
+            val voters = (listOf(main) + neighbours).filter { it.isNotEmpty() }
+            for (list in voters) {
+                for (name in list.flatMap { artistKeys(it) }.toSet()) {
+                    votes[name] = votes.getOrDefault(name, 0) + 1
+                }
+            }
+            required = minOf(MIN_VOTES, voters.size)
+        }
+
+        fun supports(track: Track): Boolean {
+            val artists = artistKeys(track)
+            return artists.any { it in seed } || artists.firstOrNull()?.let { votes.getOrDefault(it, 0) >= required } == true
+        }
     }
 }

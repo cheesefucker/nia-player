@@ -148,19 +148,28 @@ fn localize(conn: &Connection, track: Value, local_query: LocalQuery) -> Value {
 
 pub fn find_video_id(title: &str, artist: &str) -> anyhow::Result<Option<String>> {
     let results = ytmusic::search(&format!("{artist} {}", display_title(title)), "songs", 5)?;
+    Ok(pick_song(&results, title, artist))
+}
+
+fn pick_song(results: &[Value], title: &str, artist: &str) -> Option<String> {
     let title_key = clean_title(title);
-    for result in &results {
-        if clean_title(result["title"].as_str().unwrap_or("")) == title_key
-            && let Some(id) = result["videoId"].as_str()
-        {
-            return Ok(Some(id.to_string()));
-        }
-    }
-    Ok(results.first().and_then(|result| result["videoId"].as_str()).map(str::to_string))
+    let wanted = artist_keys(artist);
+    let same_title = |result: &&Value| clean_title(result["title"].as_str().unwrap_or("")) == title_key;
+    let same_artist = |result: &&Value| entry_artists(result).iter().any(|name| wanted.contains(name));
+    results
+        .iter()
+        .find(|result| same_title(result) && same_artist(result))
+        .or_else(|| results.iter().find(same_artist))
+        .or_else(|| results.iter().find(same_title))
+        .or_else(|| results.first())
+        .and_then(|result| result["videoId"].as_str())
+        .map(str::to_string)
 }
 
 const RADIO_LIMIT: usize = 50;
 const MOOD_DISCOVER: &str = "Discover";
+const RADIO_NEIGHBOURS: usize = 6;
+const RADIO_MIN_VOTES: usize = 2;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
@@ -207,10 +216,12 @@ pub fn radio(video_id: &str, options: &RadioOptions, local_query: LocalQuery) ->
         }
     };
     let mut sources: Vec<(String, Option<RadioMood>)> = Vec::new();
-    if chosen.is_none()
-        && options.blend
-        && let Some(discover) = moods.iter().find(|mood| mood.id == MOOD_DISCOVER)
-    {
+    if chosen.is_none() {
+        sources.extend(neighbour_seeds(&main).into_iter().map(|seed| (seed, None)));
+    }
+    let neighbours = sources.len();
+    let discover = moods.iter().find(|mood| chosen.is_none() && options.blend && mood.id == MOOD_DISCOVER);
+    if let Some(discover) = discover {
         sources.push((video_id.to_string(), Some(discover.clone())));
     }
     if options.drift {
@@ -218,13 +229,24 @@ pub fn radio(video_id: &str, options: &RadioOptions, local_query: LocalQuery) ->
             sources.push((seed, chosen.clone()));
         }
     }
-    let extras: Vec<Vec<Value>> = std::thread::scope(|scope| {
+    let mut fetched: Vec<Vec<Value>> = std::thread::scope(|scope| {
         let handles: Vec<_> = sources
             .iter()
             .map(|(seed, mood)| scope.spawn(move || ytmusic::radio_playlist(seed, mood.as_ref(), RADIO_LIMIT).map(|(tracks, _)| tracks).unwrap_or_default()))
             .collect();
         handles.into_iter().map(|handle| handle.join().unwrap_or_default()).collect()
     });
+    let mut extras = fetched.split_off(neighbours);
+    let main = if chosen.is_none() {
+        let votes = ArtistVotes::new(&main, &fetched);
+        if discover.is_some() {
+            extras[0].retain(|entry| votes.supports(entry));
+        }
+        let (supported, rest): (Vec<Value>, Vec<Value>) = main.into_iter().partition(|entry| votes.supports(entry));
+        supported.into_iter().chain(rest).collect()
+    } else {
+        main
+    };
     let mut lists = vec![main];
     lists.extend(extras);
     let entries = diversify(&lists, options.artist_limit, options.spread);
@@ -240,6 +262,59 @@ fn drift_seeds(tracks: &[Value]) -> Vec<String> {
         return Vec::new();
     }
     [rest.len() / 3, rest.len() * 2 / 3].iter().filter_map(|index| rest[*index]["videoId"].as_str().map(str::to_string)).collect()
+}
+
+fn neighbour_seeds(tracks: &[Value]) -> Vec<String> {
+    let mut used: HashSet<String> = tracks.first().map(entry_artists).unwrap_or_default().into_iter().collect();
+    let mut seeds = Vec::new();
+    for entry in tracks.iter().skip(1) {
+        let artists = entry_artists(entry);
+        if seeds.len() < RADIO_NEIGHBOURS
+            && !artists.is_empty()
+            && artists.iter().all(|name| !used.contains(name))
+            && let Some(id) = entry["videoId"].as_str()
+        {
+            seeds.push(id.to_string());
+            used.extend(artists);
+        }
+    }
+    seeds
+}
+
+struct ArtistVotes {
+    seed: HashSet<String>,
+    votes: HashMap<String, usize>,
+    required: usize,
+}
+
+impl ArtistVotes {
+    fn new(main: &[Value], neighbours: &[Vec<Value>]) -> Self {
+        let mut votes: HashMap<String, usize> = HashMap::new();
+        let mut voters = 0;
+        for list in std::iter::once(main).chain(neighbours.iter().map(Vec::as_slice)).filter(|list| !list.is_empty()) {
+            voters += 1;
+            let names: HashSet<String> = list.iter().flat_map(entry_artists).collect();
+            for name in names {
+                *votes.entry(name).or_insert(0) += 1;
+            }
+        }
+        let seed = main.first().map(entry_artists).unwrap_or_default().into_iter().collect();
+        Self { seed, votes, required: RADIO_MIN_VOTES.min(voters) }
+    }
+
+    fn supports(&self, entry: &Value) -> bool {
+        let artists = entry_artists(entry);
+        artists.iter().any(|name| self.seed.contains(name))
+            || artists.first().is_some_and(|name| self.votes.get(name).copied().unwrap_or(0) >= self.required)
+    }
+}
+
+fn artist_keys(names: &str) -> Vec<String> {
+    ARTIST_CUT_RE.split(names).map(|name| name.trim().to_lowercase()).filter(|name| !name.is_empty()).collect()
+}
+
+fn entry_artists(entry: &Value) -> Vec<String> {
+    artist_keys(&artist_names(&entry["artists"]))
 }
 
 fn entry_artist(entry: &Value) -> String {
@@ -724,5 +799,52 @@ fn album_worker(id: i64, title: &str, artist: &str, year: Option<&str>, thumbnai
 pub fn recover_interrupted() {
     for item in downloads::active(SOURCE) {
         downloads::mark_error(item["id"].as_i64().unwrap_or(0), "прервано перезапуском сервера, нажми ещё раз");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(id: &str, artists: &str, title: &str) -> Value {
+        json!({"videoId": id, "title": title, "artists": [{"name": artists}]})
+    }
+
+    #[test]
+    fn votes_drop_artists_unknown_to_neighbours() {
+        let main = vec![entry("1", "madk1d", "a"), entry("2", "FORTUNA 812", "b"), entry("3", "Random", "c")];
+        let neighbours = vec![
+            vec![entry("2", "FORTUNA 812", "b"), entry("4", "VILLIAN & Aarne", "d")],
+            vec![entry("5", "VILLIAN", "e"), entry("6", "MIA BOYKA", "f")],
+            Vec::new(),
+        ];
+        let votes = ArtistVotes::new(&main, &neighbours);
+        assert!(votes.supports(&entry("7", "FORTUNA 812", "g")));
+        assert!(votes.supports(&entry("8", "VILLIAN", "h")));
+        assert!(votes.supports(&entry("9", "Unknown & madk1d", "i")));
+        assert!(!votes.supports(&entry("6", "MIA BOYKA", "f")));
+        assert!(!votes.supports(&entry("10", "Artik & Asti", "j")));
+        assert!(!votes.supports(&main[2]));
+    }
+
+    #[test]
+    fn votes_fall_back_to_main_without_neighbours() {
+        let main = vec![entry("1", "madk1d", "a"), entry("2", "FORTUNA 812", "b")];
+        let votes = ArtistVotes::new(&main, &[]);
+        assert!(votes.supports(&main[1]));
+        assert!(!votes.supports(&entry("3", "MIA BOYKA", "c")));
+    }
+
+    #[test]
+    fn neighbour_seeds_use_distinct_artists() {
+        let main = vec![entry("1", "madk1d", "a"), entry("2", "greyrock & madk1d", "b"), entry("3", "CUPSIZE", "c"), entry("4", "CUPSIZE", "d"), entry("5", "VILLIAN", "e")];
+        assert_eq!(neighbour_seeds(&main), vec!["3", "5"]);
+    }
+
+    #[test]
+    fn song_pick_prefers_matching_artist() {
+        let results = vec![entry("1", "Other", "Танцор"), entry("2", "madk1d", "танцор")];
+        assert_eq!(pick_song(&results, "танцор", "madk1d").as_deref(), Some("2"));
+        assert_eq!(pick_song(&results, "танцор", "nobody").as_deref(), Some("1"));
     }
 }
