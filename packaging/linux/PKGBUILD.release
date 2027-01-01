@@ -8,7 +8,7 @@ arch=('x86_64')
 url="https://github.com/cheesefucker/nia-player"
 license=('custom')
 install=nia-server.install
-depends=('alsa-lib' 'ffmpeg' 'yt-dlp' 'gcc-libs' 'glibc')
+depends=('alsa-lib' 'ffmpeg' 'yt-dlp' 'libgcc' 'libstdc++' 'glibc')
 optdepends=('deno: JavaScript runtime for yt-dlp YouTube extraction'
             'xdg-desktop-portal: file and folder pickers'
             'libayatana-appindicator: tray on some desktops')
